@@ -1,0 +1,120 @@
+using System.Collections;
+using UnityEngine;
+using Simulation.Compiler;
+
+namespace Simulation
+{
+    /// <summary>
+    /// 블록 명령 배열을 순서대로 실행하는 명령 분배 기능입니다.
+    ///
+    /// 각 블록 타입은 전용 실행 함수로 전달되어
+    /// 기능별 파일에서 처리됩니다.
+    /// </summary>
+    public partial class SimulationRunner
+    {
+        /// <summary>
+        /// 전달받은 명령을 앞에서부터 순차적으로 실행합니다.
+        /// 현재 명령이 끝난 뒤 다음 블록으로 이동합니다.
+        /// </summary>
+        private IEnumerator ExecuteCommands(
+            CommandData[] rawCommands
+        )
+        {
+            CommandData[] commands = rawCommands;
+
+            Debug.Log(
+                $"[SimulationRunner] 명령 수: " +
+                $"{commands.Length}"
+            );
+
+            foreach (CommandData cmd in commands)
+            {
+                Debug.Log(
+                    $"SimulationRunner: 명령어 " +
+                    $"[{cmd.type}] 실행 시작"
+                );
+
+                switch (cmd.type)
+                {
+                    case "PopulationGuest":
+                        yield return StartCoroutine(
+                            ExecutePopulationGuestBlock(cmd)
+                        );
+                        break;
+
+                    case "SpawnGuest":
+                        yield return StartCoroutine(
+                            ExecuteSpawnGuestBlock(cmd)
+                        );
+                        break;
+
+                    case "ChooseFood":
+                        yield return StartCoroutine(
+                            ExecuteChooseFoodBlock(cmd)
+                        );
+                        break;
+
+                    case "OrderFood":
+                        yield return StartCoroutine(
+                            ExecuteOrderFoodBlock(cmd)
+                        );
+                        break;
+
+                    case "MoveToTable":
+                        yield return StartCoroutine(
+                            ExecuteMoveToTableBlock(cmd)
+                        );
+                        break;
+
+                    case "Sit":
+                        yield return StartCoroutine(
+                            ExecuteSitBlock(cmd)
+                        );
+                        break;
+
+                    case "MakeFood":
+                        yield return StartCoroutine(
+                            ExecuteMakeFoodBlock(cmd)
+                        );
+                        break;
+
+                    case "WaitFood":
+                        yield return StartCoroutine(
+                            ExecuteWaitFoodBlock(cmd)
+                        );
+                        break;
+
+                    case "WaitNextGuest":
+                        yield return StartCoroutine(
+                            ExecuteWaitNextGuestBlock(cmd)
+                        );
+                        break;
+
+                    case "EatFood":
+                        yield return StartCoroutine(
+                            ExecuteEatFoodBlock(cmd)
+                        );
+                        break;
+
+                    default:
+                        Debug.LogWarning(
+                            $"알 수 없는 명령어: {cmd.type}"
+                        );
+                        break;
+                }
+
+                Debug.Log(
+                    $"SimulationRunner: 명령어 " +
+                    $"[{cmd.type}] 완료"
+                );
+
+                yield return new WaitForSeconds(0.5f);
+            }
+
+            Debug.Log(
+                "SimulationRunner: 시뮬레이션의 " +
+                "모든 명령이 종료되었습니다."
+            );
+        }
+    }
+}

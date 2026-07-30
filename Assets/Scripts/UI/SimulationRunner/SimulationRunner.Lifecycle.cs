@@ -1,0 +1,83 @@
+using UnityEngine;
+using Simulation.Compiler;
+
+namespace Simulation
+{
+    /// <summary>
+    /// SimulationRunner의 시작 및 초기 실행 흐름을 담당
+    ///
+    /// 주요 기능
+    /// - 환경 기준점 검색
+    /// - 플레이어 이동 활성화
+    /// - 주방과 테이블 생성
+    /// - 저장된 명령 데이터 불러오기
+    /// - 명령 실행 코루틴 시작
+    /// </summary>
+    public partial class SimulationRunner
+    {
+        /// <summary>
+        /// 시뮬레이션 시작에 필요한 환경과 UI를 준비하고,
+        /// PlayerPrefs에 저장된 명령을 불러와 실행
+        /// </summary>
+        private void Start()
+        {
+            CreateEnvironment();
+
+            if (Camera.main != null)
+            {
+                Transform xrRoot = Camera.main.transform.root;
+                xrRoot.rotation = Quaternion.identity;
+
+                PlayerLocomotion loco =
+                    xrRoot.GetComponent<PlayerLocomotion>();
+
+                if (loco == null)
+                {
+                    loco =
+                        xrRoot.gameObject.AddComponent<PlayerLocomotion>();
+                }
+
+                loco.isInteractivePhase = true;
+            }
+
+            CreateKitchen();
+
+            for (int i = 0; i < 4; i++)
+            {
+                CreatePreplacedTable(i);
+            }
+
+            CreateSubtitleUI();
+
+            string json =
+                PlayerPrefs.GetString("SimulationData", "");
+
+            if (string.IsNullOrEmpty(json))
+            {
+                Debug.LogError(
+                    "SimulationRunner: 시뮬레이션 데이터가 없습니다."
+                );
+
+                return;
+            }
+
+            Debug.Log(
+                $"SimulationRunner: 데이터 로드 완료\n{json}"
+            );
+
+            CommandDataList cmdList =
+                JsonUtility.FromJson<CommandDataList>(json);
+
+            if (
+                cmdList != null &&
+                cmdList.commands != null &&
+                cmdList.commands.Length > 0
+            )
+            {
+                StartCoroutine(
+                    ExecuteCommands(cmdList.commands)
+                );
+            }
+        }
+    }
+}

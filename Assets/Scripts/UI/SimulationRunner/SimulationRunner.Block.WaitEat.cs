@@ -1,0 +1,89 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using Simulation.Compiler;
+
+namespace Simulation
+{
+    /// <summary>
+    /// 대기 및 식사 완료 블록 실행 기능입니다.
+    ///
+    /// 담당 블록
+    /// - WaitNextGuest
+    /// - EatFood
+    /// </summary>
+    public partial class SimulationRunner
+    {
+        /// <summary>
+        /// 다음 손님 진행 전 지정된 시간만큼 대기합니다.
+        /// </summary>
+        private IEnumerator ExecuteWaitNextGuestBlock(
+            CommandData cmd
+        )
+        {
+            Debug.Log(
+                $"다음 손님 {cmd.count}초 대기"
+            );
+
+            yield return new WaitForSeconds(
+                cmd.count
+            );
+        }
+
+        /// <summary>
+        /// 식사 시간을 대기하고 종료 대화를 표시한 뒤,
+        /// 현재 손님과 테이블 점유 정보를 초기화합니다.
+        /// </summary>
+        private IEnumerator ExecuteEatFoodBlock(
+            CommandData cmd
+        )
+        {
+            ShowGuestSubtitle(
+                "손님: 맛있게 먹겠습니다."
+            );
+
+            yield return new WaitForSeconds(
+                Mathf.Max(1, cmd.count)
+            );
+
+            ShowGuestSubtitle(
+                "손님: 감사합니다! 잘 먹었습니다."
+            );
+
+            yield return StartCoroutine(
+                WaitDialogueAdvance(true)
+            );
+
+            HideGuestSubtitle();
+
+            foreach (TestGuest guest in activeGuests)
+            {
+                if (guest == null)
+                {
+                    continue;
+                }
+
+                Destroy(guest.gameObject);
+            }
+
+            activeGuests.Clear();
+            currentTeamGuests.Clear();
+
+            foreach (
+                int tableId
+                in new List<int>(
+                    tableOccupancies.Keys
+                )
+            )
+            {
+                tableOccupancies[tableId] = 0;
+            }
+
+            if (guestCanvasObj != null)
+            {
+                Destroy(guestCanvasObj);
+                guestCanvasObj = null;
+            }
+        }
+    }
+}
