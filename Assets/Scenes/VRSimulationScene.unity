@@ -2407,7 +2407,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3923555230367292365, guid: 3bfcfcd89c76b98479ec6cbec39eb3c4, type: 3}
       propertyPath: m_Name
-      value: SM_Long_Dining_Table_URP (2)
+      value: Table_5
       objectReference: {fileID: 0}
     - target: {fileID: 3923555230367292365, guid: 3bfcfcd89c76b98479ec6cbec39eb3c4, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -14159,7 +14159,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3923555230367292365, guid: 3bfcfcd89c76b98479ec6cbec39eb3c4, type: 3}
       propertyPath: m_Name
-      value: SM_Long_Dining_Table_URP (1)
+      value: Table_4
       objectReference: {fileID: 0}
     - target: {fileID: 3923555230367292365, guid: 3bfcfcd89c76b98479ec6cbec39eb3c4, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -45282,11 +45282,18 @@ MonoBehaviour:
   kitchenCounterPrefab: {fileID: 788754586}
   tablePrefab: {fileID: 625589536}
   chickenPrefab: {fileID: 7575422191923684707, guid: 20f932fc035f7e24e830fdd9ce8cfea1, type: 3}
+  burgerFoodPrefab: {fileID: 7140938111324787816, guid: f91e798fbad836942b7eb2ef4b726a66, type: 3}
+  beefDishFoodPrefab: {fileID: 6132613991512069422, guid: 4ea7da35ec2b58b4f80079e3e60a95fd, type: 3}
+  chickenDishFoodPrefab: {fileID: 380518833166979570, guid: ff9a4a9e23951684295ad1734c6e9a9f, type: 3}
+  fishDishFoodPrefab: {fileID: 8580946691053519242, guid: c474b4db1db2b9247b25f87e5453520a, type: 3}
+  octopusDishFoodPrefab: {fileID: 3443004790445348585, guid: d35ea59e46490644a942ece01d40a5bd, type: 3}
   guestSpawnPoint: {fileID: 1609523630}
   kitchenUIPoint: {fileID: 1124789179}
   kitchenSignLocalPosition: {x: 2, y: -2, z: 2}
   cookingUILocalPosition: {x: 2, y: 0.7, z: 2}
   isDialogueTouched: 0
+  complaintBubblePrefab: {fileID: 0}
+  complaintCheckInterval: 1
 --- !u!4 &888663885
 Transform:
   m_ObjectHideFlags: 0
@@ -60984,7 +60991,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_Name
-      value: SM_CS_table_02_URP
+      value: Table_3
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -81309,7 +81316,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_Name
-      value: SM_CS_table_02_URP (15)
+      value: Table_6
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -93915,7 +93922,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_Name
-      value: SM_CS_table_02_URP (9)
+      value: Table_2
       objectReference: {fileID: 0}
     - target: {fileID: 8768213933835869992, guid: 7024e8311aa892349963409781529938, type: 3}
       propertyPath: m_StaticEditorFlags

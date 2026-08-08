@@ -65,6 +65,8 @@ namespace Simulation.Compiler
             List<CommandData> commands =
                 TraverseGraph(startNodes);
 
+            AddComplaintRulesRegardlessOfOrder(allNodes, commands);
+
             MergeSpawnGuestAndSetGender(commands);
 
             CommandDataList commandList =
@@ -241,6 +243,42 @@ namespace Simulation.Compiler
             return commands;
         }
 
+        private static void AddComplaintRulesRegardlessOfOrder(
+            BlockNode[] allNodes,
+            List<CommandData> commands
+        )
+        {
+            foreach (BlockNode node in allNodes)
+            {
+                if (node == null)
+                {
+                    continue;
+                }
+
+                string type = GetNodeType(node);
+                if (!type.Contains("FoodComplaint") &&
+                    !type.Contains("ComplaintRule"))
+                {
+                    continue;
+                }
+
+                CommandData complaint = ParseFoodComplaintCommand(node);
+                if (complaint == null || commands.Exists(
+                    command => command != null &&
+                        (command.type == "FoodComplaint" ||
+                         command.type == "ComplaintRule") &&
+                        command.complaintRuleId == complaint.complaintRuleId))
+                {
+                    continue;
+                }
+
+                complaint.type = type.Contains("ComplaintRule")
+                    ? "ComplaintRule"
+                    : "FoodComplaint";
+                commands.Insert(0, complaint);
+            }
+        }
+
         /// <summary>
         /// SpawnGuest 바로 다음 명령이 SetGender이면
         /// 성별 인원수를 SpawnGuest 명령에 합칩니다.
@@ -328,11 +366,20 @@ namespace Simulation.Compiler
                 );
             }
 
-            if (type.Contains("FoodComplaint"))
+            if (
+                type.Contains("FoodComplaint") ||
+                type.Contains("ComplaintRule")
+            )
             {
-                return ParseFoodComplaintCommand(
-                    node
-                );
+                CommandData complaint =
+                    ParseFoodComplaintCommand(node);
+
+                if (complaint != null && type.Contains("ComplaintRule"))
+                {
+                    complaint.type = "ComplaintRule";
+                }
+
+                return complaint;
             }
 
             int nodeValue =
@@ -345,7 +392,152 @@ namespace Simulation.Compiler
             int tableId = nodeValue;
             string textParam = string.Empty;
 
-            if (type.Contains("WaitNextGuest"))
+            if (type.Contains("GuestArrival"))
+            {
+                CommandData arrival = new CommandData("GuestArrival");
+                GuestArrivalBlock arrivalBlock =
+                    node.GetComponent<GuestArrivalBlock>();
+
+                if (arrivalBlock != null)
+                {
+                    arrivalBlock.SyncValuesFromUI();
+                    arrival.totalPopulation = arrivalBlock.TotalPopulation;
+                    arrival.guestPercent = arrivalBlock.GuestPercent;
+                    arrival.totalGuestCount = arrivalBlock.TotalGuestCount;
+                    arrival.allowedTeamSizes = arrivalBlock.SelectedGroupSizes;
+                    arrival.teamInterval = Mathf.Max(0.5f, arrivalBlock.ArrivalInterval * 0.5f);
+                    arrival.maxTeamInterval = arrivalBlock.ArrivalInterval;
+                    return arrival;
+                }
+
+                arrival.teamCount = Mathf.Clamp(nodeValue, 1, 20);
+
+                string[] arrivalParts =
+                    node.GetParameterStringValue2().Split('/');
+
+                string[] sizeRange = arrivalParts[0].Trim().Split('-');
+
+                int minSize = 3;
+                int maxSize = 4;
+
+                if (sizeRange.Length > 0)
+                {
+                    int.TryParse(sizeRange[0].Trim(), out minSize);
+                }
+
+                if (sizeRange.Length > 1)
+                {
+                    int.TryParse(sizeRange[1].Trim(), out maxSize);
+                }
+                else
+                {
+                    maxSize = minSize;
+                }
+
+                arrival.minTeamSize = Mathf.Clamp(minSize, 1, 6);
+                arrival.maxTeamSize = Mathf.Clamp(
+                    maxSize,
+                    arrival.minTeamSize,
+                    6
+                );
+                float minInterval = 5f;
+                float maxInterval = 10f;
+
+                if (arrivalParts.Length > 1)
+                {
+                    string[] intervalRange =
+                        arrivalParts[1].Trim().Split('-');
+
+                    if (intervalRange.Length > 0)
+                    {
+                        float.TryParse(intervalRange[0].Trim(), out minInterval);
+                    }
+
+                    if (intervalRange.Length > 1)
+                    {
+                        float.TryParse(intervalRange[1].Trim(), out maxInterval);
+                    }
+                    else
+                    {
+                        maxInterval = minInterval;
+                    }
+                }
+
+                arrival.teamInterval = Mathf.Max(0f, minInterval);
+                arrival.maxTeamInterval = Mathf.Max(
+                    arrival.teamInterval,
+                    maxInterval
+                );
+                return arrival;
+            }
+            else if (type.Contains("GuestOrder"))
+            {
+                CommandData order = new CommandData("GuestOrder");
+                string[] rawMenus = node.GetMenuOptions();
+
+                if (rawMenus == null || rawMenus.Length == 0)
+                {
+                    rawMenus = new string[] { "치킨:12" };
+                }
+
+                order.menuOptions = new string[rawMenus.Length];
+                order.menuCookTimes = new float[rawMenus.Length];
+
+                for (int i = 0; i < rawMenus.Length; i++)
+                {
+                    string[] menuParts = rawMenus[i].Split(':');
+                    order.menuOptions[i] = menuParts[0].Trim();
+
+                    float cookTime = 10f;
+                    if (menuParts.Length > 1)
+                    {
+                        float.TryParse(menuParts[1].Trim(), out cookTime);
+                    }
+
+                    order.menuCookTimes[i] = Mathf.Max(1f, cookTime);
+                }
+
+                return order;
+            }
+            else if (type.Contains("SeatGuest"))
+            {
+                type = "SeatGuest";
+            }
+            else if (type.Contains("CookFood"))
+            {
+                CommandData cooking = new CommandData("CookFood");
+                string[] cookRange = textValue.Split('-');
+                float minCook = 5f;
+                float maxCook = 10f;
+
+                if (cookRange.Length > 0)
+                {
+                    float.TryParse(cookRange[0].Trim(), out minCook);
+                }
+
+                if (cookRange.Length > 1)
+                {
+                    float.TryParse(cookRange[1].Trim(), out maxCook);
+                }
+                else
+                {
+                    maxCook = minCook;
+                }
+
+                cooking.minCookTime = Mathf.Max(1f, minCook);
+                cooking.maxCookTime = Mathf.Max(cooking.minCookTime, maxCook);
+                return cooking;
+            }
+            else if (type.Contains("ServeAndEat"))
+            {
+                type = "ServeAndEat";
+                count = nodeValue > 0 ? nodeValue : 5;
+            }
+            else if (type == "Wait")
+            {
+                count = nodeValue > 0 ? nodeValue : 5;
+            }
+            else if (type.Contains("WaitNextGuest"))
             {
                 type = "WaitNextGuest";
 

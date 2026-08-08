@@ -24,6 +24,8 @@ namespace NodeSystem
         public RectTransform rectTransform;
         public InputField parameterInput;
         public InputField parameterInput2;
+        public List<InputField> menuSlotInputs = new List<InputField>();
+        public List<Dropdown> menuSlotDropdowns = new List<Dropdown>();
 
         [Header("Pins")]
         public List<NodePin> inputPins =
@@ -54,6 +56,11 @@ namespace NodeSystem
             }
 
             UpdateInputFieldVisibility();
+            if (!string.IsNullOrEmpty(blockType))
+            {
+                UpdateBlockTitle(blockType);
+            }
+            ApplyComplaintBlockVisualStyle();
         }
     }
 }

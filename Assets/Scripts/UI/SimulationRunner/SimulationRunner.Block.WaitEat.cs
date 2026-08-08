@@ -68,6 +68,7 @@ namespace Simulation
 
             activeGuests.Clear();
             currentTeamGuests.Clear();
+            guestTeams.Clear();
 
             foreach (
                 int tableId
@@ -77,6 +78,14 @@ namespace Simulation
             )
             {
                 tableOccupancies[tableId] = 0;
+            }
+
+            foreach (RestaurantTable table in restaurantTables.Values)
+            {
+                if (table != null)
+                {
+                    table.Release();
+                }
             }
 
             if (guestCanvasObj != null)

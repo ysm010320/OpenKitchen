@@ -31,6 +31,13 @@ namespace Simulation
         public GameObject tablePrefab;
         public GameObject chickenPrefab;
 
+        [Header("메뉴 음식 프리팹")]
+        public GameObject burgerFoodPrefab;
+        public GameObject beefDishFoodPrefab;
+        public GameObject chickenDishFoodPrefab;
+        public GameObject fishDishFoodPrefab;
+        public GameObject octopusDishFoodPrefab;
+
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
         public Transform kitchenUIPoint;
@@ -38,6 +45,10 @@ namespace Simulation
         [Header("주방 UI 세부 위치")]
         public Vector3 kitchenSignLocalPosition = new Vector3(0f, 0.35f, 0f);
         public Vector3 cookingUILocalPosition = new Vector3(0f, -0.15f, 0f);
+
+        [Header("음식 생성 높이")]
+        [Tooltip("조리대 표면을 기준으로 한 음식 바닥 높이입니다.")]
+        public float foodSpawnHeightOffset = -0.18f;
 
         private List<TestGuest> currentTeamGuests = new List<TestGuest>();
         private List<TestGuest> activeGuests = new List<TestGuest>();
@@ -47,6 +58,21 @@ namespace Simulation
 
         private Dictionary<int, int> tableOccupancies =
             new Dictionary<int, int>();
+
+        private Dictionary<int, RestaurantTable> restaurantTables =
+            new Dictionary<int, RestaurantTable>();
+
+        private List<List<TestGuest>> guestTeams =
+            new List<List<TestGuest>>();
+
+        private Dictionary<int, TableOrderData> tableOrders =
+            new Dictionary<int, TableOrderData>();
+
+        private int expectedTableOrderCount;
+        private int initialConfiguredGuestCount;
+        private bool arrivalSequenceCompleted = true;
+        private int heldTableOrderId = -1;
+        private float tableEatingDuration = 5f;
 
         private Text subtitleText;
         private Text guestSubtitleText;
@@ -80,7 +106,12 @@ namespace Simulation
         private void Update()
         {
             UpdateGuestCanvasRotation();
+            UpdateReadyFoodPickupInput();
+            UpdateHeldFoodTableContact();
             UpdateFoodServingInput();
+            UpdateTableOrderPanels();
+            UpdateSimulationDashboard();
+            UpdateComplaintSystem();
         }
     }
 }

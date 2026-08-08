@@ -29,6 +29,11 @@ namespace NodeSystem
                 return;
             }
 
+            if (CreateCompressedBlockButtons(canvas.transform))
+            {
+                return;
+            }
+
             CreateSpawnButtonIfMissing(
                 canvas.transform,
                 "ChooseFood_Button",
@@ -94,6 +99,53 @@ namespace NodeSystem
             );
         }
 
+        private bool CreateCompressedBlockButtons(Transform parent)
+        {
+            string[] oldButtons =
+            {
+                "ChooseFood_Button", "OrderFood_Button", "SetGender_Button",
+                "WaitFood_Button", "WaitNextGuest_Button", "EatFood_Button",
+                "PopulationGuest_Button", "FoodComplaint_Button",
+                "SpawnGuest_Button", "MoveToTable_Button", "Sit_Button",
+                "MakeFood_Button"
+            };
+
+            foreach (string oldName in oldButtons)
+            {
+                Transform oldButton = parent.Find(oldName);
+                if (oldButton != null)
+                {
+                    oldButton.gameObject.SetActive(false);
+                }
+            }
+
+            string[] types =
+            {
+                "GuestArrival", "SeatGuest", "GuestOrder", "CookFood",
+                "ServeAndEat", "Wait", "ComplaintRule"
+            };
+
+            Color[] colors =
+            {
+                new Color(0.2f, 0.8f, 1f), Color.green, Color.yellow,
+                Color.gray, Color.magenta, Color.cyan,
+                new Color(1f, 0.45f, 0.15f)
+            };
+
+            for (int i = 0; i < types.Length; i++)
+            {
+                CreateSpawnButtonIfMissing(
+                    parent,
+                    types[i] + "_Button",
+                    types[i],
+                    new Vector2(280f + i * 135f, -20f),
+                    colors[i]
+                );
+            }
+
+            return true;
+        }
+
         /// <summary>
         /// 지정한 이름의 버튼이 없을 때만 새 블록 생성 버튼을 만듭니다.
         /// </summary>
@@ -109,6 +161,12 @@ namespace NodeSystem
                 parent.Find(buttonName) != null
             )
             {
+                Text existingText =
+                    parent.Find(buttonName).GetComponentInChildren<Text>(true);
+                if (existingText != null)
+                {
+                    existingText.text = GetKoreanBlockLabel(blockType);
+                }
                 return;
             }
 
@@ -192,7 +250,7 @@ namespace NodeSystem
             Text text =
                 textObject.GetComponent<Text>();
 
-            text.text = label;
+            text.text = GetKoreanBlockLabel(label);
             text.font =
                 Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf"
@@ -212,6 +270,31 @@ namespace NodeSystem
             button.onClick.AddListener(
                 spawner.SpawnRandomNode
             );
+        }
+
+        private static string GetKoreanBlockLabel(string blockType)
+        {
+            switch (blockType)
+            {
+                case "GuestArrival": return "손님 입장";
+                case "SeatGuest": return "자동 착석";
+                case "GuestOrder": return "메뉴 주문";
+                case "CookFood": return "음식 조리";
+                case "ServeAndEat": return "서빙·식사";
+                case "Wait": return "기다리기";
+                case "ComplaintRule": return "돌발상황";
+                case "PopulationGuest": return "손님 비율";
+                case "FoodComplaint": return "돌발상황";
+                case "SpawnGuest": return "손님 생성";
+                case "MoveToTable": return "테이블 이동";
+                case "Sit": return "착석";
+                case "ChooseFood": return "메뉴 선택";
+                case "OrderFood": return "주문 받기";
+                case "WaitFood": return "음식 대기";
+                case "MakeFood": return "음식 만들기";
+                case "EatFood": return "식사";
+                default: return blockType;
+            }
         }
 
         /// <summary>

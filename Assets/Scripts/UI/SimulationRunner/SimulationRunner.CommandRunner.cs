@@ -22,6 +22,17 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
+            complaintRules.Clear();
+            foreach (CommandData command in commands)
+            {
+                if (command != null &&
+                    (command.type == "FoodComplaint" ||
+                     command.type == "ComplaintRule"))
+                {
+                    RegisterComplaintRule(command);
+                }
+            }
+
             Debug.Log(
                 $"[SimulationRunner] 명령 수: " +
                 $"{commands.Length}"
@@ -36,6 +47,46 @@ namespace Simulation
 
                 switch (cmd.type)
                 {
+                    case "GuestArrival":
+                        StartCoroutine(ExecuteGuestArrivalBlock(cmd));
+                        yield return null;
+                        break;
+
+                    case "GuestOrder":
+                        yield return StartCoroutine(
+                            ExecuteGuestOrderBlock(cmd)
+                        );
+                        break;
+
+                    case "SeatGuest":
+                        yield return StartCoroutine(
+                            ExecuteAutoSeatBlock(cmd)
+                        );
+                        break;
+
+                    case "CookFood":
+                        yield return StartCoroutine(
+                            ExecuteCookFoodBlock(cmd)
+                        );
+                        break;
+
+                    case "ServeAndEat":
+                        yield return StartCoroutine(
+                            ExecuteServeAndEatBlock(cmd)
+                        );
+                        break;
+
+                    case "Wait":
+                        yield return new WaitForSeconds(
+                            Mathf.Max(0f, cmd.count)
+                        );
+                        break;
+
+                    case "FoodComplaint":
+                    case "ComplaintRule":
+                        RegisterComplaintRule(cmd);
+                        break;
+
                     case "PopulationGuest":
                         yield return StartCoroutine(
                             ExecutePopulationGuestBlock(cmd)

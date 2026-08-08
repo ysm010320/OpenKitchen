@@ -1,33 +1,47 @@
-using System;
+ï»¿using System;
 using UnityEngine;
 
 namespace Simulation.Compiler
 {
     /// <summary>
-    /// ºí·Ï ±×·¡ÇÁ¿¡¼­ »ı¼ºµÈ ¸í·É ÇÏ³ªÀÇ Á÷·ÄÈ­ µ¥ÀÌÅÍ¸¦ ÀúÀåÇÕ´Ï´Ù.
-    /// ±âÁ¸ ¸í·É ÇÊµå¿Í À½½Ä ºÒ¸¸ ºí·Ï ÇÊµå¸¦ Æ÷ÇÔÇÑ ÀüÃ¼ ÄÚµåÀÔ´Ï´Ù.
+    /// ë¸”ë¡ ê·¸ë˜í”„ì—ì„œ ìƒì„±ëœ ëª…ë ¹ í•˜ë‚˜ì˜ ì§ë ¬í™” ë°ì´í„°ë¥¼ ì €ì¥í•©ë‹ˆë‹¤.
+    /// ê¸°ì¡´ ëª…ë ¹ í•„ë“œì™€ ìŒì‹ ë¶ˆë§Œ ë¸”ë¡ í•„ë“œë¥¼ í¬í•¨í•œ ì „ì²´ ì½”ë“œì…ë‹ˆë‹¤.
     /// </summary>
     [Serializable]
     public class CommandData
     {
-        [Header("±âº» ¸í·É Á¤º¸")]
+        [Header("ê¸°ë³¸ ëª…ë ¹ ì •ë³´")]
         public string type;
         public int count;
         public int tableId;
         public string textParam;
 
-        [Header("¼ºº° ¼Õ´Ô ¼ö")]
+        [Header("ì„±ë³„ ì†ë‹˜ ìˆ˜")]
         public int maleCount;
         public int femaleCount;
 
-        [Header("PopulationGuest ºí·Ï Á¤º¸")]
+        [Header("PopulationGuest ë¸”ë¡ ì •ë³´")]
         public int totalPopulation;
         public float guestPercent;
         public float malePercent;
         public int totalGuestCount;
         public float spawnInterval;
 
-        [Header("FoodComplaint ºí·Ï Á¤º¸")]
+        [Header("GuestArrival ë¸”ë¡ ê°’")]
+        public int teamCount;
+        public int minTeamSize;
+        public int maxTeamSize;
+        public float teamInterval;
+        public float maxTeamInterval;
+        public int[] allowedTeamSizes;
+
+        [Header("ë©”ë‰´ ë° í…Œì´ë¸”ë³„ ì¡°ë¦¬ ê°’")]
+        public string[] menuOptions;
+        public float[] menuCookTimes;
+        public float minCookTime;
+        public float maxCookTime;
+
+        [Header("FoodComplaint ë¸”ë¡ ì •ë³´")]
         public int complaintRuleId;
         public string complaintTarget;
         public string complaintType;
@@ -37,7 +51,7 @@ namespace Simulation.Compiler
         public int maxConcurrentComplaints;
 
         /// <summary>
-        /// ¸í·É Á¾·ù¿Í °øÅë ÆÄ¶ó¹ÌÅÍ¸¦ ÃÊ±âÈ­ÇÏ°í ºí·Ïº° ¾ÈÀüÇÑ ±âº»°ªÀ» ÁöÁ¤ÇÕ´Ï´Ù.
+        /// ëª…ë ¹ ì¢…ë¥˜ì™€ ê³µí†µ íŒŒë¼ë¯¸í„°ë¥¼ ì´ˆê¸°í™”í•˜ê³  ë¸”ë¡ë³„ ì•ˆì „í•œ ê¸°ë³¸ê°’ì„ ì§€ì •í•©ë‹ˆë‹¤.
         /// </summary>
         public CommandData(
             string type,
@@ -60,19 +74,33 @@ namespace Simulation.Compiler
             totalGuestCount = 0;
             spawnInterval = 5f;
 
+            teamCount = 1;
+            minTeamSize = 3;
+            maxTeamSize = 4;
+            teamInterval = 2f;
+            maxTeamInterval = 5f;
+            allowedTeamSizes = new int[] { 3, 4 };
+            menuOptions = new string[]
+            {
+                "ë²„ê±°", "ì†Œê³ ê¸° ìš”ë¦¬", "ì¹˜í‚¨ ìš”ë¦¬", "ìƒì„  ìš”ë¦¬", "ë¬¸ì–´ ìš”ë¦¬"
+            };
+            menuCookTimes = new float[] { 8f, 14f, 12f, 10f, 16f };
+            minCookTime = 5f;
+            maxCookTime = 10f;
+
             complaintRuleId = 0;
-            complaintTarget = "ÇöÀç ¼Õ´Ô";
-            complaintType = "À½½Ä Áö¿¬";
+            complaintTarget = "í˜„ì¬ ì†ë‹˜";
+            complaintType = "ìŒì‹ ì§€ì—°";
             occurrenceChance = 20f;
             complaintTimeLimit = 30f;
             complaintMessage =
-                "À½½ÄÀÌ ¾ÆÁ÷ ¾È ³ª¿Ô¾î¿ä!";
+                "ìŒì‹ì´ ì•„ì§ ì•ˆ ë‚˜ì™”ì–´ìš”!";
             maxConcurrentComplaints = 1;
         }
     }
 
     /// <summary>
-    /// JsonUtility°¡ ¸í·É ¹è¿­À» Á÷·ÄÈ­ÇÒ ¼ö ÀÖµµ·Ï °¨½Î´Â ÃÖ»óÀ§ µ¥ÀÌÅÍÀÔ´Ï´Ù.
+    /// JsonUtilityê°€ ëª…ë ¹ ë°°ì—´ì„ ì§ë ¬í™”í•  ìˆ˜ ìˆë„ë¡ ê°ì‹¸ëŠ” ìµœìƒìœ„ ë°ì´í„°ì…ë‹ˆë‹¤.
     /// </summary>
     [Serializable]
     public class CommandDataList
@@ -80,7 +108,7 @@ namespace Simulation.Compiler
         public CommandData[] commands;
 
         /// <summary>
-        /// ÄÄÆÄÀÏµÈ ¸í·É ¹è¿­À» ÀúÀåÇÕ´Ï´Ù.
+        /// ì»´íŒŒì¼ëœ ëª…ë ¹ ë°°ì—´ì„ ì €ì¥í•©ë‹ˆë‹¤.
         /// </summary>
         public CommandDataList(
             CommandData[] commands
@@ -90,3 +118,4 @@ namespace Simulation.Compiler
         }
     }
 }
+

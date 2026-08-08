@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using System.Collections.Generic;
 
 namespace NodeSystem
 {
@@ -200,6 +201,252 @@ namespace NodeSystem
             }
 
             return string.Empty;
+        }
+
+        public string GetParameterStringValue2()
+        {
+            return parameterInput2 != null
+                ? parameterInput2.text
+                : string.Empty;
+        }
+
+        public string[] GetMenuOptions()
+        {
+            List<string> options = new List<string>();
+
+            foreach (Dropdown dropdown in menuSlotDropdowns)
+            {
+                if (dropdown == null || dropdown.options.Count == 0)
+                {
+                    continue;
+                }
+
+                string value = dropdown.options[dropdown.value].text.Trim();
+                if (!string.IsNullOrEmpty(value))
+                {
+                    options.Add(value);
+                }
+            }
+
+            return options.ToArray();
+        }
+
+        public void SetMenuOptions(string[] options)
+        {
+            ConfigureMenuSlotInputs();
+
+            for (int i = 0; i < menuSlotDropdowns.Count; i++)
+            {
+                Dropdown dropdown = menuSlotDropdowns[i];
+                string wanted = options != null && i < options.Length
+                    ? options[i]
+                    : dropdown.options[i % dropdown.options.Count].text;
+
+                int selected = dropdown.options.FindIndex(
+                    option => option.text == wanted ||
+                        option.text.StartsWith(wanted.Split(':')[0] + ":")
+                );
+                dropdown.value = selected >= 0 ? selected : 0;
+                dropdown.RefreshShownValue();
+            }
+        }
+
+        private void ConfigureMenuSlotInputs()
+        {
+            HideParameterInputs();
+
+            foreach (InputField oldInput in menuSlotInputs)
+            {
+                if (oldInput != null)
+                {
+                    oldInput.gameObject.SetActive(false);
+                }
+            }
+
+            if (rectTransform != null)
+            {
+                rectTransform.sizeDelta = new Vector2(520f, 150f);
+            }
+
+            if (menuSlotDropdowns.Count == 0)
+            {
+                string[] defaults =
+                {
+                    "버거:8", "소고기:14", "치킨:12", "생선:10", "문어:16"
+                };
+
+                for (int i = 0; i < defaults.Length; i++)
+                {
+                    menuSlotDropdowns.Add(CreateMenuSlotDropdown(i, defaults, i));
+                }
+            }
+
+            foreach (Dropdown dropdown in menuSlotDropdowns)
+            {
+                if (dropdown != null)
+                {
+                    dropdown.gameObject.SetActive(true);
+                }
+            }
+        }
+
+        private Dropdown CreateMenuSlotDropdown(
+            int index,
+            string[] menuOptions,
+            int defaultIndex
+        )
+        {
+            Font font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 24);
+            GameObject root = new GameObject($"MenuDropdown_{index}");
+            root.transform.SetParent(transform, false);
+            RectTransform rootRect = root.AddComponent<RectTransform>();
+            float start = 0.025f + index * 0.195f;
+            rootRect.anchorMin = new Vector2(start, 0.08f);
+            rootRect.anchorMax = new Vector2(start + 0.18f, 0.38f);
+            rootRect.offsetMin = Vector2.zero;
+            rootRect.offsetMax = Vector2.zero;
+            Image background = root.AddComponent<Image>();
+            background.color = new Color(0.9608f, 0.9608f, 0.9608f, 1f);
+
+            GameObject captionObject = new GameObject("Label");
+            captionObject.transform.SetParent(root.transform, false);
+            RectTransform captionRect = captionObject.AddComponent<RectTransform>();
+            captionRect.anchorMin = Vector2.zero;
+            captionRect.anchorMax = Vector2.one;
+            captionRect.offsetMin = new Vector2(5f, 2f);
+            captionRect.offsetMax = new Vector2(-20f, -2f);
+            Text caption = captionObject.AddComponent<Text>();
+            caption.font = font;
+            caption.fontSize = 14;
+            caption.color = Color.black;
+            caption.alignment = TextAnchor.MiddleLeft;
+            caption.raycastTarget = false;
+
+            GameObject arrowObject = new GameObject("Arrow");
+            arrowObject.transform.SetParent(root.transform, false);
+            RectTransform arrowRect = arrowObject.AddComponent<RectTransform>();
+            arrowRect.anchorMin = new Vector2(1f, 0.5f);
+            arrowRect.anchorMax = new Vector2(1f, 0.5f);
+            arrowRect.sizeDelta = new Vector2(18f, 18f);
+            arrowRect.anchoredPosition = new Vector2(-10f, 0f);
+            Text arrow = arrowObject.AddComponent<Text>();
+            arrow.font = font;
+            arrow.text = "▼";
+            arrow.fontSize = 13;
+            arrow.color = Color.gray;
+            arrow.alignment = TextAnchor.MiddleCenter;
+            arrow.raycastTarget = false;
+
+            GameObject templateObject = new GameObject("Template");
+            templateObject.transform.SetParent(root.transform, false);
+            RectTransform templateRect = templateObject.AddComponent<RectTransform>();
+            templateRect.anchorMin = new Vector2(0f, 0f);
+            templateRect.anchorMax = new Vector2(1f, 0f);
+            templateRect.pivot = new Vector2(0.5f, 1f);
+            templateRect.anchoredPosition = Vector2.zero;
+            templateRect.sizeDelta = new Vector2(0f, 150f);
+            Image templateImage = templateObject.AddComponent<Image>();
+            templateImage.color = Color.white;
+            ScrollRect scrollRect = templateObject.AddComponent<ScrollRect>();
+
+            GameObject viewportObject = new GameObject("Viewport");
+            viewportObject.transform.SetParent(templateObject.transform, false);
+            RectTransform viewportRect = viewportObject.AddComponent<RectTransform>();
+            viewportRect.anchorMin = Vector2.zero;
+            viewportRect.anchorMax = Vector2.one;
+            viewportRect.offsetMin = Vector2.zero;
+            viewportRect.offsetMax = Vector2.zero;
+            viewportObject.AddComponent<Image>().color = Color.white;
+            viewportObject.AddComponent<Mask>().showMaskGraphic = false;
+
+            GameObject contentObject = new GameObject("Content");
+            contentObject.transform.SetParent(viewportObject.transform, false);
+            RectTransform contentRect = contentObject.AddComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0f, 1f);
+            contentRect.anchorMax = new Vector2(1f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.sizeDelta = new Vector2(0f, 30f);
+
+            GameObject itemObject = new GameObject("Item");
+            itemObject.transform.SetParent(contentObject.transform, false);
+            RectTransform itemRect = itemObject.AddComponent<RectTransform>();
+            itemRect.anchorMin = new Vector2(0f, 0.5f);
+            itemRect.anchorMax = new Vector2(1f, 0.5f);
+            itemRect.sizeDelta = new Vector2(0f, 30f);
+            Image itemBackground = itemObject.AddComponent<Image>();
+            itemBackground.color = new Color(0.93f, 0.93f, 0.93f, 1f);
+            Toggle itemToggle = itemObject.AddComponent<Toggle>();
+            itemToggle.targetGraphic = itemBackground;
+
+            GameObject itemLabelObject = new GameObject("Item Label");
+            itemLabelObject.transform.SetParent(itemObject.transform, false);
+            RectTransform itemLabelRect = itemLabelObject.AddComponent<RectTransform>();
+            itemLabelRect.anchorMin = Vector2.zero;
+            itemLabelRect.anchorMax = Vector2.one;
+            itemLabelRect.offsetMin = new Vector2(6f, 0f);
+            itemLabelRect.offsetMax = new Vector2(-4f, 0f);
+            Text itemLabel = itemLabelObject.AddComponent<Text>();
+            itemLabel.font = font;
+            itemLabel.fontSize = 14;
+            itemLabel.color = Color.black;
+            itemLabel.alignment = TextAnchor.MiddleLeft;
+            itemLabel.raycastTarget = false;
+
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = contentRect;
+            scrollRect.horizontal = false;
+            templateObject.SetActive(false);
+
+            Dropdown dropdown = root.AddComponent<Dropdown>();
+            dropdown.targetGraphic = background;
+            dropdown.template = templateRect;
+            dropdown.captionText = caption;
+            dropdown.itemText = itemLabel;
+            dropdown.options.Clear();
+            foreach (string option in menuOptions)
+            {
+                dropdown.options.Add(new Dropdown.OptionData(option));
+            }
+            dropdown.value = Mathf.Clamp(defaultIndex, 0, menuOptions.Length - 1);
+            dropdown.RefreshShownValue();
+            return dropdown;
+        }
+
+        private InputField CreateMenuSlotInput(int index, string defaultValue)
+        {
+            GameObject inputObject = new GameObject($"MenuSlot_{index}");
+            inputObject.transform.SetParent(transform, false);
+
+            RectTransform rect = inputObject.AddComponent<RectTransform>();
+            float width = 0.17f;
+            float start = 0.035f + index * 0.19f;
+            rect.anchorMin = new Vector2(start, 0.08f);
+            rect.anchorMax = new Vector2(start + width, 0.38f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            Image image = inputObject.AddComponent<Image>();
+            image.color = new Color(1f, 0.98f, 0.82f);
+
+            GameObject textObject = new GameObject("Text");
+            textObject.transform.SetParent(inputObject.transform, false);
+            RectTransform textRect = textObject.AddComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(3f, 3f);
+            textRect.offsetMax = new Vector2(-3f, -3f);
+
+            Text text = textObject.AddComponent<Text>();
+            text.font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 24);
+            text.fontSize = 16;
+            text.color = Color.black;
+            text.alignment = TextAnchor.MiddleCenter;
+
+            InputField input = inputObject.AddComponent<InputField>();
+            input.textComponent = text;
+            input.contentType = InputField.ContentType.Standard;
+            input.text = defaultValue;
+            return input;
         }
 
         /// <summary>

@@ -17,6 +17,10 @@ namespace Simulation
         [SerializeField]
         private float complaintCheckInterval = 1f;
 
+        [SerializeField]
+        [Tooltip("주문을 받은 뒤 돌발상황 판정을 시작하기까지 기다리는 시간입니다.")]
+        private float complaintDelayAfterOrder = 3f;
+
         private readonly List<ComplaintRuleRuntime>
             complaintRules =
                 new List<ComplaintRuleRuntime>();
@@ -28,6 +32,8 @@ namespace Simulation
         private float complaintCheckTimer;
         private int resolvedComplaintCount;
         private int failedComplaintCount;
+        private readonly List<string> missionFailureMessages =
+            new List<string>();
 
         public int ResolvedComplaintCount =>
             resolvedComplaintCount;
@@ -109,41 +115,39 @@ namespace Simulation
             ComplaintRuleRuntime rule
         )
         {
-            if (
-                rule == null ||
-                rule.Command == null
-            )
+            if (rule == null || rule.Command == null)
             {
                 return;
             }
 
-            int activeRuleCount =
-                activeComplaints.FindAll(
-                    complaint =>
-                        !complaint.IsFinished &&
-                        complaint.RuleId ==
-                        rule.Command.complaintRuleId
-                ).Count;
+            bool appliesToEveryone =
+                rule.Command.occurrenceChance >= 99.999f;
 
-            int maximum =
-                Mathf.Max(
-                    1,
-                    rule.Command
-                        .maxConcurrentComplaints
-                );
-
-            if (activeRuleCount >= maximum)
+            if (!appliesToEveryone && !arrivalSequenceCompleted)
             {
                 return;
+            }
+
+            if (!appliesToEveryone)
+            {
+                rule.InitializeSelection(
+                    activeGuests,
+                    initialConfiguredGuestCount,
+                    rule.Command.occurrenceChance
+                );
             }
 
             foreach (TestGuest guest in activeGuests)
             {
                 if (
                     guest == null ||
-                    guest.State !=
-                        GuestState.WaitingForFood ||
+                    guest.State != GuestState.WaitingForFood ||
+                    guest.FoodWaitingStartedAt < 0f ||
+                    Time.time - guest.FoodWaitingStartedAt <
+                        Mathf.Max(0f, complaintDelayAfterOrder) ||
                     guest.HasActiveComplaint ||
+                    (!appliesToEveryone &&
+                     !rule.IsSelected(guest.guestId)) ||
                     rule.HasEvaluated(guest.guestId)
                 )
                 {
@@ -152,24 +156,10 @@ namespace Simulation
 
                 rule.MarkEvaluated(guest.guestId);
 
-                float chance =
-                    Mathf.Clamp(
-                        rule.Command.occurrenceChance,
-                        0f,
-                        100f
-                    );
-
-                if (Random.Range(0f, 100f) > chance)
-                {
-                    continue;
-                }
-
                 CreateComplaint(
                     rule.Command,
                     guest
                 );
-
-                return;
             }
         }
 
@@ -193,24 +183,12 @@ namespace Simulation
             guest.ActiveComplaint = complaint;
             activeComplaints.Add(complaint);
 
-            if (complaintBubblePrefab != null)
-            {
-                ComplaintBubble bubble =
-                    Instantiate(
-                        complaintBubblePrefab,
-                        guest.transform
-                    );
+            ComplaintBubble bubble = complaintBubblePrefab != null
+                ? Instantiate(complaintBubblePrefab, guest.transform)
+                : ComplaintBubble.CreateRuntime(guest.transform);
 
-                bubble.Initialize(complaint);
-                complaint.Bubble = bubble;
-            }
-            else
-            {
-                Debug.LogWarning(
-                    "[FoodComplaint] 말풍선 프리팹이 " +
-                    "Inspector에 연결되지 않았습니다."
-                );
-            }
+            bubble.Initialize(complaint);
+            complaint.Bubble = bubble;
 
             Debug.Log(
                 $"[FoodComplaint] 손님 {guest.guestId}에게 " +
@@ -319,14 +297,23 @@ namespace Simulation
             )
             {
                 failedComplaintCount++;
+                string failure = complaint.Guest != null
+                    ? $"Table_{complaint.Guest.currentTableId} | {complaint.Message}"
+                    : complaint.Message;
+                missionFailureMessages.Add(failure);
             }
 
             if (complaint.Bubble != null)
             {
-                Destroy(
-                    complaint.Bubble.gameObject
-                );
-                complaint.Bubble = null;
+                if (complaint.Status == ComplaintStatus.Failed)
+                {
+                    complaint.Bubble.ShowMissionFailed();
+                }
+                else
+                {
+                    Destroy(complaint.Bubble.gameObject);
+                    complaint.Bubble = null;
+                }
             }
 
             if (
@@ -356,6 +343,9 @@ namespace Simulation
             private readonly HashSet<int>
                 evaluatedGuestIds =
                     new HashSet<int>();
+            private readonly HashSet<int> selectedGuestIds =
+                new HashSet<int>();
+            private bool selectionInitialized;
 
             public CommandData Command { get; }
 
@@ -376,6 +366,50 @@ namespace Simulation
             public void MarkEvaluated(int guestId)
             {
                 evaluatedGuestIds.Add(guestId);
+            }
+
+            public bool IsSelected(int guestId)
+            {
+                return selectedGuestIds.Contains(guestId);
+            }
+
+            public void InitializeSelection(
+                List<TestGuest> guests,
+                int configuredGuestCount,
+                float occurrenceChance
+            )
+            {
+                if (selectionInitialized)
+                {
+                    return;
+                }
+
+                selectionInitialized = true;
+                List<TestGuest> candidates = guests.FindAll(
+                    guest => guest != null
+                );
+
+                int targetCount = Mathf.Clamp(
+                    Mathf.RoundToInt(
+                        Mathf.Max(0, configuredGuestCount) *
+                        Mathf.Clamp01(occurrenceChance / 100f)
+                    ),
+                    0,
+                    candidates.Count
+                );
+
+                for (int i = candidates.Count - 1; i > 0; i--)
+                {
+                    int swapIndex = Random.Range(0, i + 1);
+                    TestGuest temp = candidates[i];
+                    candidates[i] = candidates[swapIndex];
+                    candidates[swapIndex] = temp;
+                }
+
+                for (int i = 0; i < targetCount; i++)
+                {
+                    selectedGuestIds.Add(candidates[i].guestId);
+                }
             }
         }
     }

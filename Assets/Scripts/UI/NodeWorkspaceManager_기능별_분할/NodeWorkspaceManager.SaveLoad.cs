@@ -60,6 +60,26 @@ namespace NodeSystem
                         ? node.parameterInput2.text
                         : string.Empty;
 
+                if (node.blockType == "GuestOrder")
+                {
+                    nodeData.menuOptions = node.GetMenuOptions();
+                }
+
+                if (node.blockType == "GuestArrival")
+                {
+                    GuestArrivalBlock arrivalBlock =
+                        node.GetComponent<GuestArrivalBlock>();
+
+                    if (arrivalBlock != null)
+                    {
+                        arrivalBlock.SyncValuesFromUI();
+                        nodeData.totalPopulation = arrivalBlock.TotalPopulation;
+                        nodeData.guestPercent = arrivalBlock.GuestPercent;
+                        nodeData.spawnInterval = arrivalBlock.ArrivalInterval;
+                        nodeData.selectedGroupSizes = arrivalBlock.SelectedGroupSizes;
+                    }
+                }
+
                 if (node.blockType == "PopulationGuest")
                 {
                     PopulationGuestBlock populationBlock =
@@ -95,6 +115,24 @@ namespace NodeSystem
                             $"남성비율={nodeData.malePercent}, " +
                             $"간격={nodeData.spawnInterval}"
                         );
+                    }
+                }
+
+                if (
+                    node.blockType == "FoodComplaint" ||
+                    node.blockType == "ComplaintRule"
+                )
+                {
+                    FoodComplaintBlock complaintBlock =
+                        node.GetComponentInChildren<FoodComplaintBlock>(true);
+
+                    if (complaintBlock != null)
+                    {
+                        nodeData.complaintTarget = complaintBlock.Target;
+                        nodeData.complaintType = complaintBlock.ComplaintType;
+                        nodeData.occurrenceChance = complaintBlock.Chance;
+                        nodeData.complaintTimeLimit = complaintBlock.TimeLimit;
+                        nodeData.complaintMessage = complaintBlock.Message;
                     }
                 }
 
@@ -275,6 +313,27 @@ namespace NodeSystem
                         nodeData.parameter2;
                 }
 
+                if (nodeData.blockType == "GuestOrder")
+                {
+                    node.SetMenuOptions(nodeData.menuOptions);
+                }
+
+                if (nodeData.blockType == "GuestArrival")
+                {
+                    GuestArrivalBlock arrivalBlock =
+                        node.GetComponent<GuestArrivalBlock>();
+
+                    if (arrivalBlock != null)
+                    {
+                        arrivalBlock.SetValues(
+                            nodeData.totalPopulation > 0 ? nodeData.totalPopulation : 100,
+                            nodeData.guestPercent > 0f ? nodeData.guestPercent : 30f,
+                            nodeData.spawnInterval > 0f ? nodeData.spawnInterval : 8f,
+                            nodeData.selectedGroupSizes
+                        );
+                    }
+                }
+
                 // PopulationGuest 전용 저장값 복구
                 if (nodeData.blockType == "PopulationGuest")
                 {
@@ -337,6 +396,26 @@ namespace NodeSystem
                         Debug.LogError(
                             "PopulationGuest 값을 불러올 수 없습니다. " +
                             "프리팹에 PopulationGuestBlock 컴포넌트가 없습니다."
+                        );
+                    }
+                }
+
+                if (
+                    nodeData.blockType == "FoodComplaint" ||
+                    nodeData.blockType == "ComplaintRule"
+                )
+                {
+                    FoodComplaintBlock complaintBlock =
+                        node.GetComponentInChildren<FoodComplaintBlock>(true);
+
+                    if (complaintBlock != null)
+                    {
+                        complaintBlock.SetValues(
+                            nodeData.complaintTarget,
+                            nodeData.complaintType,
+                            nodeData.occurrenceChance,
+                            nodeData.complaintTimeLimit,
+                            nodeData.complaintMessage
                         );
                     }
                 }

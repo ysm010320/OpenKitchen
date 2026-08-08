@@ -113,7 +113,10 @@ namespace NodeSystem
             string blockType
         )
         {
-            if (blockType == "PopulationGuest")
+            if (
+                blockType == "PopulationGuest" ||
+                blockType == "GuestArrival"
+            )
             {
                 if (
                     populationGuestBlockPrefab != null
@@ -130,7 +133,10 @@ namespace NodeSystem
                 return blockPrefab;
             }
 
-            if (blockType == "FoodComplaint")
+            if (
+                blockType == "FoodComplaint" ||
+                blockType == "ComplaintRule"
+            )
             {
                 if (
                     foodComplaintBlockPrefab != null
