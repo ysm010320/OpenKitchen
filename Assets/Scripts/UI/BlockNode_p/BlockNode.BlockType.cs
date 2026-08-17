@@ -133,7 +133,17 @@ namespace NodeSystem
                 Image headerImage = header.GetComponent<Image>();
                 if (headerImage != null)
                 {
-                    headerImage.color = new Color(0.5415f, 0.7708f, 1f, 1f);
+                    switch (blockType)
+                    {
+                        case "GuestArrival": headerImage.color = new Color(0.62f, 0.82f, 0.96f); break;
+                        case "SeatGuest": headerImage.color = new Color(0.68f, 0.88f, 0.76f); break;
+                        case "GuestOrder": headerImage.color = new Color(0.98f, 0.86f, 0.62f); break;
+                        case "CookFood": headerImage.color = new Color(0.76f, 0.80f, 0.86f); break;
+                        case "ServeAndEat": headerImage.color = new Color(0.91f, 0.72f, 0.86f); break;
+                        case "Wait": headerImage.color = new Color(0.65f, 0.88f, 0.88f); break;
+                        case "ComplaintRule": headerImage.color = new Color(0.98f, 0.73f, 0.62f); break;
+                        default: headerImage.color = new Color(0.70f, 0.82f, 0.94f); break;
+                    }
                 }
 
                 RectTransform headerRect = header.GetComponent<RectTransform>();
@@ -145,9 +155,9 @@ namespace NodeSystem
                 Text title = header.GetComponentInChildren<Text>(true);
                 if (title != null)
                 {
-                    title.color = Color.white;
+                    title.color = new Color(0.16f, 0.18f, 0.22f);
                     title.fontStyle = FontStyle.Bold;
-                    title.fontSize = Mathf.Max(title.fontSize, 18);
+                    title.fontSize = 16;
                 }
             }
 

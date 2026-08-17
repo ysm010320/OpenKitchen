@@ -106,16 +106,16 @@ namespace NodeSystem
                 "ChooseFood_Button", "OrderFood_Button", "SetGender_Button",
                 "WaitFood_Button", "WaitNextGuest_Button", "EatFood_Button",
                 "PopulationGuest_Button", "FoodComplaint_Button",
+                "PopulationGuestButton",
                 "SpawnGuest_Button", "MoveToTable_Button", "Sit_Button",
                 "MakeFood_Button"
             };
 
-            foreach (string oldName in oldButtons)
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
             {
-                Transform oldButton = parent.Find(oldName);
-                if (oldButton != null)
+                if (System.Array.IndexOf(oldButtons, child.name) >= 0)
                 {
-                    oldButton.gameObject.SetActive(false);
+                    child.gameObject.SetActive(false);
                 }
             }
 
@@ -125,11 +125,24 @@ namespace NodeSystem
                 "ServeAndEat", "Wait", "ComplaintRule"
             };
 
+            foreach (TestSpawner oldSpawner in parent.GetComponentsInChildren<TestSpawner>(true))
+            {
+                if (oldSpawner != null &&
+                    System.Array.IndexOf(types, oldSpawner.targetBlockType) < 0)
+                {
+                    oldSpawner.gameObject.SetActive(false);
+                }
+            }
+
             Color[] colors =
             {
-                new Color(0.2f, 0.8f, 1f), Color.green, Color.yellow,
-                Color.gray, Color.magenta, Color.cyan,
-                new Color(1f, 0.45f, 0.15f)
+                new Color(0.62f, 0.82f, 0.96f),
+                new Color(0.68f, 0.88f, 0.76f),
+                new Color(0.98f, 0.86f, 0.62f),
+                new Color(0.76f, 0.80f, 0.86f),
+                new Color(0.91f, 0.72f, 0.86f),
+                new Color(0.65f, 0.88f, 0.88f),
+                new Color(0.98f, 0.73f, 0.62f)
             };
 
             for (int i = 0; i < types.Length; i++)
@@ -138,7 +151,7 @@ namespace NodeSystem
                     parent,
                     types[i] + "_Button",
                     types[i],
-                    new Vector2(280f + i * 135f, -20f),
+                    new Vector2(280f + i * 140f, -20f),
                     colors[i]
                 );
             }
@@ -161,11 +174,38 @@ namespace NodeSystem
                 parent.Find(buttonName) != null
             )
             {
-                Text existingText =
-                    parent.Find(buttonName).GetComponentInChildren<Text>(true);
+                Transform existingButton = parent.Find(buttonName);
+                Text existingText = existingButton.GetComponentInChildren<Text>(true);
                 if (existingText != null)
                 {
                     existingText.text = GetKoreanBlockLabel(blockType);
+                    existingText.fontSize = 14;
+                    existingText.fontStyle = FontStyle.Bold;
+                    existingText.color = new Color(0.16f, 0.18f, 0.22f);
+                }
+
+                RectTransform existingRect = existingButton.GetComponent<RectTransform>();
+                if (existingRect != null)
+                {
+                    existingRect.anchoredPosition = position;
+                    existingRect.sizeDelta = new Vector2(130f, 42f);
+                }
+
+                Image existingImage = existingButton.GetComponent<Image>();
+                if (existingImage != null) existingImage.color = color;
+                existingButton.gameObject.SetActive(true);
+
+                TestSpawner spawner = existingButton.GetComponent<TestSpawner>();
+                if (spawner == null) spawner = existingButton.gameObject.AddComponent<TestSpawner>();
+                spawner.manager = this;
+                spawner.targetBlockType = blockType;
+
+                Button unityButton = existingButton.GetComponent<Button>();
+                if (unityButton != null && Application.isPlaying)
+                {
+                    unityButton.onClick.RemoveListener(spawner.SpawnRandomNode);
+                    unityButton.onClick.AddListener(spawner.SpawnRandomNode);
+                    unityButton.interactable = true;
                 }
                 return;
             }
@@ -216,7 +256,7 @@ namespace NodeSystem
             buttonRect.anchoredPosition =
                 position;
             buttonRect.sizeDelta =
-                new Vector2(120f, 40f);
+                new Vector2(130f, 42f);
 
             Image buttonImage =
                 buttonObject.GetComponent<Image>();
@@ -256,6 +296,8 @@ namespace NodeSystem
                     "LegacyRuntime.ttf"
                 );
             text.color = Color.black;
+            text.fontSize = 14;
+            text.fontStyle = FontStyle.Bold;
             text.alignment =
                 TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = true;
@@ -274,6 +316,18 @@ namespace NodeSystem
 
         private static string GetKoreanBlockLabel(string blockType)
         {
+            // UTF-8 한글 이름을 먼저 반환해 기존 파일에 남은 깨진 문자열을 화면에 사용하지 않게 했음.
+            switch (blockType)
+            {
+                case "GuestArrival": return "손님 입장";
+                case "SeatGuest": return "자동 착석";
+                case "GuestOrder": return "메뉴 주문";
+                case "CookFood": return "음식 조리";
+                case "ServeAndEat": return "서빙·식사";
+                case "Wait": return "기다리기";
+                case "ComplaintRule": return "돌발상황";
+            }
+
             switch (blockType)
             {
                 case "GuestArrival": return "손님 입장";

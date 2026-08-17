@@ -1,4 +1,7 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 
 namespace NodeSystem
 {
@@ -62,9 +65,61 @@ namespace NodeSystem
                 return;
             }
 
+            RepairUIInputForMouseAndTouch();
             CreateInGameRunButton();
             CreateFoodButtons();
             LoadGraph();
+
+            // 블록 에디터의 기존 글자와 이후 생성되는 글자를 TMP 화면 출력으로 통일했음.
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                TMPUIRuntimeConverter.InstallOn(canvas);
+            }
+        }
+
+        /// <summary>마우스와 터치가 Button, TMP UI, 블록 핀에 전달되도록 복구합니다.</summary>
+        private void RepairUIInputForMouseAndTouch()
+        {
+            EventSystem eventSystem = FindFirstObjectByType<EventSystem>();
+            if (eventSystem == null)
+            {
+                GameObject eventObject = new GameObject("EventSystem_Auto");
+                eventSystem = eventObject.AddComponent<EventSystem>();
+            }
+            eventSystem.enabled = true;
+
+            InputSystemUIInputModule inputModule =
+                eventSystem.GetComponent<InputSystemUIInputModule>();
+            if (inputModule == null)
+            {
+                inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+
+            inputModule.UnassignActions();
+            inputModule.actionsAsset = null;
+            inputModule.AssignDefaultActions();
+            inputModule.enabled = true;
+
+            Image workspaceImage = GetComponent<Image>();
+            if (workspaceImage != null)
+            {
+                workspaceImage.raycastTarget = false;
+            }
+
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None))
+            {
+                GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+                if (raycaster == null)
+                {
+                    raycaster = canvas.gameObject.AddComponent<GraphicRaycaster>();
+                }
+                raycaster.enabled = true;
+            }
+
+            Debug.Log("[UI 터치 테스트] EventSystem / 마우스 / 터치 입력 복구 완료");
         }
 
         /// <summary>
