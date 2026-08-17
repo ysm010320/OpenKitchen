@@ -245,20 +245,19 @@ namespace NodeSystem
                 return;
             }
 
-            foreach (
-                Transform child
-                in nodeLayer
-            )
+            // 에디터에서는 즉시 삭제해야 기존 노드가 남은 채 중복 생성되지 않음.
+            for (int i = nodeLayer.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                GameObject child = nodeLayer.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
             }
 
-            foreach (
-                Transform child
-                in lineLayer
-            )
+            for (int i = lineLayer.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                GameObject child = lineLayer.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
             }
 
             NodeGraphSaveData saveData =

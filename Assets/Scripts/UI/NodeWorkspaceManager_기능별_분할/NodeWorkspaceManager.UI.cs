@@ -8,6 +8,13 @@ namespace NodeSystem
     /// </summary>
     public partial class NodeWorkspaceManager
     {
+        /// <summary>임의의 Canvas가 아니라 현재 작업공간이 실제로 속한 Canvas를 사용했음.</summary>
+        private Canvas GetBlockEditorCanvas()
+        {
+            Canvas ownCanvas = GetComponentInParent<Canvas>(true);
+            return ownCanvas != null ? ownCanvas : FindObjectOfType<Canvas>();
+        }
+
         /// <summary>
         /// 블록 에디터 위쪽에 필요한 블록 생성 버튼을 만듭니다.
         ///
@@ -16,8 +23,7 @@ namespace NodeSystem
         /// </summary>
         private void CreateFoodButtons()
         {
-            Canvas canvas =
-                FindObjectOfType<Canvas>();
+            Canvas canvas = GetBlockEditorCanvas();
 
             if (canvas == null)
             {
@@ -29,7 +35,17 @@ namespace NodeSystem
                 return;
             }
 
-            if (CreateCompressedBlockButtons(canvas.transform))
+            // 작업공간 패널 밖에 잘못 생성된 중복 버튼은 끄고, 패널 안의 고정 버튼만 사용했음.
+            foreach (TestSpawner spawner in FindObjectsByType<TestSpawner>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (spawner != null && !spawner.transform.IsChildOf(transform))
+                {
+                    spawner.gameObject.SetActive(false);
+                }
+            }
+
+            if (CreateCompressedBlockButtons(transform))
             {
                 return;
             }
@@ -154,6 +170,18 @@ namespace NodeSystem
                     new Vector2(280f + i * 140f, -20f),
                     colors[i]
                 );
+
+                // 같은 Canvas에 같은 종류의 버튼이 여러 개 저장된 경우 하나만 남겼음.
+                Transform canonicalButton = parent.Find(types[i] + "_Button");
+                foreach (TestSpawner duplicate in parent.GetComponentsInChildren<TestSpawner>(true))
+                {
+                    if (duplicate != null &&
+                        duplicate.targetBlockType == types[i] &&
+                        (canonicalButton == null || duplicate.transform != canonicalButton))
+                    {
+                        duplicate.gameObject.SetActive(false);
+                    }
+                }
             }
 
             return true;
@@ -192,8 +220,13 @@ namespace NodeSystem
                 }
 
                 Image existingImage = existingButton.GetComponent<Image>();
-                if (existingImage != null) existingImage.color = color;
+                if (existingImage != null)
+                {
+                    existingImage.color = color;
+                    existingImage.raycastTarget = true;
+                }
                 existingButton.gameObject.SetActive(true);
+                existingButton.SetAsLastSibling();
 
                 TestSpawner spawner = existingButton.GetComponent<TestSpawner>();
                 if (spawner == null) spawner = existingButton.gameObject.AddComponent<TestSpawner>();
@@ -243,6 +276,7 @@ namespace NodeSystem
                 parent,
                 false
             );
+            buttonObject.transform.SetAsLastSibling();
 
             RectTransform buttonRect =
                 buttonObject.GetComponent<RectTransform>();
@@ -358,7 +392,7 @@ namespace NodeSystem
         private void CreateInGameRunButton()
         {
             Canvas canvas =
-                FindObjectOfType<Canvas>();
+                GetBlockEditorCanvas();
 
             if (canvas == null)
             {
@@ -366,7 +400,7 @@ namespace NodeSystem
             }
 
             RunButton existingRunButton =
-                canvas.GetComponentInChildren<RunButton>(true);
+                transform.GetComponentInChildren<RunButton>(true);
 
             if (existingRunButton != null)
             {
@@ -400,7 +434,7 @@ namespace NodeSystem
                 );
 
             buttonObject.transform.SetParent(
-                canvas.transform,
+                transform,
                 false
             );
 
@@ -480,10 +514,10 @@ namespace NodeSystem
         /// <summary>블록을 끌어다 놓아 삭제하는 휴지통 영역을 만들었음.</summary>
         private void CreateTrashZone()
         {
-            Canvas canvas = FindObjectOfType<Canvas>();
+            Canvas canvas = GetBlockEditorCanvas();
             if (canvas == null) return;
 
-            Transform existing = canvas.transform.Find("BlockTrashZone");
+            Transform existing = transform.Find("BlockTrashZone");
             GameObject trashObject;
             if (existing != null)
             {
@@ -493,7 +527,7 @@ namespace NodeSystem
             {
                 trashObject = new GameObject(
                     "BlockTrashZone", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                trashObject.transform.SetParent(canvas.transform, false);
+                trashObject.transform.SetParent(transform, false);
             }
 
             trashZoneRect = trashObject.GetComponent<RectTransform>();
