@@ -145,6 +145,19 @@ public static class BlockEditorEditModeUpdater
             string typeName = behaviour.GetType().FullName;
             if (typeName == "NodeSystem.NodeWorkspaceManager")
             {
+                // 플레이하지 않아도 압축 블록 버튼을 씬 오브젝트로 생성해서 그대로 저장했음.
+                behaviour.SendMessage(
+                    "CreateFoodButtons",
+                    SendMessageOptions.DontRequireReceiver
+                );
+                behaviour.SendMessage(
+                    "CreateInGameRunButton",
+                    SendMessageOptions.DontRequireReceiver
+                );
+                behaviour.SendMessage(
+                    "CreateTrashZone",
+                    SendMessageOptions.DontRequireReceiver
+                );
                 behaviour.SendMessage(
                     "RefreshExistingEditorUI",
                     SendMessageOptions.DontRequireReceiver
