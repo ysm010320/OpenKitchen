@@ -365,12 +365,28 @@ namespace NodeSystem
                 return;
             }
 
-            if (
-                canvas.GetComponentInChildren<RunButton>(
-                    true
-                ) != null
-            )
+            RunButton existingRunButton =
+                canvas.GetComponentInChildren<RunButton>(true);
+
+            if (existingRunButton != null)
             {
+                existingRunButton.targetSceneName = "VRSimulationScene";
+
+                // 에디터에 고정 저장된 버튼은 플레이 시작 시 클릭 동작을 다시 연결했음.
+                if (Application.isPlaying)
+                {
+                    Button existingButton = existingRunButton.GetComponent<Button>();
+                    if (existingButton != null)
+                    {
+                        existingButton.onClick.RemoveListener(
+                            existingRunButton.ExecuteSimulation
+                        );
+                        existingButton.onClick.AddListener(
+                            existingRunButton.ExecuteSimulation
+                        );
+                        existingButton.interactable = true;
+                    }
+                }
                 return;
             }
 
@@ -417,9 +433,12 @@ namespace NodeSystem
             runButton.targetSceneName =
                 "VRSimulationScene";
 
-            button.onClick.AddListener(
-                runButton.ExecuteSimulation
-            );
+            if (Application.isPlaying)
+            {
+                button.onClick.AddListener(
+                    runButton.ExecuteSimulation
+                );
+            }
 
             GameObject textObject =
                 new GameObject(
