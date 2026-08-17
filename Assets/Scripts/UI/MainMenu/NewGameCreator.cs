@@ -5,18 +5,18 @@ using TMPro;
 
 
 /// <summary>
-/// »õ ÇÁ·ÎÁ§Æ®¸¦ »ý¼ºÇÏ´Â Å¬·¡½º
+/// ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ®ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ Å¬ï¿½ï¿½ï¿½ï¿½
 ///
-/// ÁÖ¿ä ±â´É
-/// - ÇÁ·ÎÁ§Æ® ÀÌ¸§ ÀÔ·Â
-/// - ÇÁ·ÎÁ§Æ® ÀÌ¸§ ÀúÀå(PlayerPrefs)
-/// - ±âÁ¸ ºí·Ï ÀúÀå µ¥ÀÌÅÍ ÃÊ±âÈ­
-/// - Block UI(Scene)·Î ÀÌµ¿
+/// ï¿½Ö¿ï¿½ ï¿½ï¿½ï¿½
+/// - ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ® ï¿½Ì¸ï¿½ ï¿½Ô·ï¿½
+/// - ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ® ï¿½Ì¸ï¿½ ï¿½ï¿½ï¿½ï¿½(PlayerPrefs)
+/// - ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Ê±ï¿½È­
+/// - Block UI(Scene)ï¿½ï¿½ ï¿½Ìµï¿½
 /// </summary>
 
 public class NewGameCreator : MonoBehaviour
 {
-    [SerializeField] private InputField restaurantNameInput;
+    [SerializeField] private TMP_InputField restaurantNameInput;
     [SerializeField] private Button saveButton;
 
     [SerializeField] private string nextScene = "SampleScene";
@@ -27,27 +27,35 @@ public class NewGameCreator : MonoBehaviour
             saveButton.onClick.AddListener(CreateProject);
     }
 
+    private void Update()
+{
+    if (restaurantNameInput != null)
+    {
+        Debug.Log("í˜„ìž¬ ìž…ë ¥ê°’: " + restaurantNameInput.text);
+    }
+}
+
     private void CreateProject()
     {
         string projectName = restaurantNameInput.text.Trim();
 
         if (string.IsNullOrEmpty(projectName))
         {
-            Debug.LogWarning("ÇÁ·ÎÁ§Æ® ÀÌ¸§À» ÀÔ·ÂÇÏ¼¼¿ä.");
+            Debug.LogWarning("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ® ï¿½Ì¸ï¿½ï¿½ï¿½ ï¿½Ô·ï¿½ï¿½Ï¼ï¿½ï¿½ï¿½.");
             return;
         }
 
-        // ÇÁ·ÎÁ§Æ®¸í ÀúÀå
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ®ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½
         PlayerPrefs.SetString("ProjectName", projectName);
 
-        // »õ ÇÁ·ÎÁ§Æ® »ý¼º ½Ã ±âÁ¸ ºí·Ï ÀúÀå µ¥ÀÌÅÍ »èÁ¦
+        // ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ® ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½
         PlayerPrefs.DeleteKey("BlockSaveData");
 
         PlayerPrefs.Save();
 
-        Debug.Log("ÀúÀå ¿Ï·á : " + projectName);
+        Debug.Log("ï¿½ï¿½ï¿½ï¿½ ï¿½Ï·ï¿½ : " + projectName);
 
-        // ºí·Ï ¾À ÀÌµ¿
+        // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ ï¿½Ìµï¿½
         SceneManager.LoadScene(nextScene);
     }
 }
