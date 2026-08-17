@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace NodeSystem
 {
@@ -12,7 +13,7 @@ namespace NodeSystem
     /// - 드래그 중 임시 연결선 표시
     /// - 연결선이 핀의 드롭 입력을 가로채지 않도록 처리
     /// </summary>
-    public class ConnectionLine : MonoBehaviour
+    public class ConnectionLine : MonoBehaviour, IPointerClickHandler
     {
         [Header("연결선")]
         public RectTransform rectTransform;
@@ -33,14 +34,43 @@ namespace NodeSystem
                     GetComponent<RectTransform>();
             }
 
-            DisableRaycastTarget();
+            SetRaycastEnabled(false);
+            NormalizeRectTransform();
+        }
+
+        /// <summary>
+        /// 레이아웃 그룹이나 프리팹의 앵커 설정에 영향을 받지 않도록
+        /// 연결선을 부모 중앙 기준의 자유 배치 RectTransform으로 정규화합니다.
+        /// </summary>
+        private void NormalizeRectTransform()
+        {
+            if (rectTransform == null)
+            {
+                return;
+            }
+
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        /// <summary>
+        /// UI 레이아웃과 블록 이동이 모두 적용된 뒤 확정 연결선을 갱신합니다.
+        /// 드래그 이벤트 외의 레이아웃 변경에도 선이 핀을 계속 따라갑니다.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (startPin != null && endPin != null)
+            {
+                UpdateLinePosition();
+            }
         }
 
         /// <summary>
         /// 연결선에 붙은 Image 등의 Graphic이
         /// 입력 핀의 OnDrop 이벤트를 방해하지 않도록 합니다.
         /// </summary>
-        private void DisableRaycastTarget()
+        private void SetRaycastEnabled(bool enabled)
         {
             Graphic[] graphics =
                 GetComponentsInChildren<Graphic>(
@@ -51,9 +81,20 @@ namespace NodeSystem
             {
                 if (graphic != null)
                 {
-                    graphic.raycastTarget = false;
+                    graphic.raycastTarget = enabled;
                 }
             }
+        }
+
+        public void EnableRightClick()
+        {
+            SetRaycastEnabled(true);
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData != null && eventData.button == PointerEventData.InputButton.Right)
+                NodeWorkspaceManager.Instance?.DisconnectLine(this);
         }
 
         /// <summary>
@@ -162,46 +203,19 @@ namespace NodeSystem
                 return;
             }
 
-            Camera eventCamera =
-                GetCanvasCamera(parentRect);
-
-            Vector2 startScreenPosition =
-                RectTransformUtility.WorldToScreenPoint(
-                    eventCamera,
+            // 같은 UI 계층 안의 월드 좌표는 화면 좌표와 카메라를
+            // 거치지 않고 연결선 부모의 로컬 좌표로 직접 변환합니다.
+            // Canvas 모드, CanvasScaler, 중첩 RectTransform 스케일에
+            // 관계없이 두 핀과 정확히 같은 좌표계를 사용합니다.
+            Vector2 startLocalPosition =
+                parentRect.InverseTransformPoint(
                     startWorldPosition
                 );
 
-            Vector2 endScreenPosition =
-                RectTransformUtility.WorldToScreenPoint(
-                    eventCamera,
+            Vector2 endLocalPosition =
+                parentRect.InverseTransformPoint(
                     endWorldPosition
                 );
-
-            bool startConverted =
-                RectTransformUtility
-                    .ScreenPointToLocalPointInRectangle(
-                        parentRect,
-                        startScreenPosition,
-                        eventCamera,
-                        out Vector2 startLocalPosition
-                    );
-
-            bool endConverted =
-                RectTransformUtility
-                    .ScreenPointToLocalPointInRectangle(
-                        parentRect,
-                        endScreenPosition,
-                        eventCamera,
-                        out Vector2 endLocalPosition
-                    );
-
-            if (
-                !startConverted ||
-                !endConverted
-            )
-            {
-                return;
-            }
 
             DrawLocalLine(
                 startLocalPosition,

@@ -29,6 +29,11 @@ namespace NodeSystem
                 return;
             }
 
+            if (CreateCompressedBlockButtons(canvas.transform))
+            {
+                return;
+            }
+
             CreateSpawnButtonIfMissing(
                 canvas.transform,
                 "ChooseFood_Button",
@@ -94,6 +99,66 @@ namespace NodeSystem
             );
         }
 
+        private bool CreateCompressedBlockButtons(Transform parent)
+        {
+            string[] oldButtons =
+            {
+                "ChooseFood_Button", "OrderFood_Button", "SetGender_Button",
+                "WaitFood_Button", "WaitNextGuest_Button", "EatFood_Button",
+                "PopulationGuest_Button", "FoodComplaint_Button",
+                "PopulationGuestButton",
+                "SpawnGuest_Button", "MoveToTable_Button", "Sit_Button",
+                "MakeFood_Button"
+            };
+
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>(true))
+            {
+                if (System.Array.IndexOf(oldButtons, child.name) >= 0)
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
+
+            string[] types =
+            {
+                "GuestArrival", "SeatGuest", "GuestOrder", "CookFood",
+                "ServeAndEat", "Wait", "ComplaintRule"
+            };
+
+            foreach (TestSpawner oldSpawner in parent.GetComponentsInChildren<TestSpawner>(true))
+            {
+                if (oldSpawner != null &&
+                    System.Array.IndexOf(types, oldSpawner.targetBlockType) < 0)
+                {
+                    oldSpawner.gameObject.SetActive(false);
+                }
+            }
+
+            Color[] colors =
+            {
+                new Color(0.30f, 0.48f, 0.63f),
+                new Color(0.31f, 0.55f, 0.48f),
+                new Color(0.68f, 0.53f, 0.27f),
+                new Color(0.41f, 0.42f, 0.49f),
+                new Color(0.61f, 0.40f, 0.55f),
+                new Color(0.28f, 0.55f, 0.57f),
+                new Color(0.68f, 0.38f, 0.30f)
+            };
+
+            for (int i = 0; i < types.Length; i++)
+            {
+                CreateSpawnButtonIfMissing(
+                    parent,
+                    types[i] + "_Button",
+                    types[i],
+                    new Vector2(280f + i * 140f, -20f),
+                    colors[i]
+                );
+            }
+
+            return true;
+        }
+
         /// <summary>
         /// 지정한 이름의 버튼이 없을 때만 새 블록 생성 버튼을 만듭니다.
         /// </summary>
@@ -109,6 +174,39 @@ namespace NodeSystem
                 parent.Find(buttonName) != null
             )
             {
+                Transform existingButton = parent.Find(buttonName);
+                Text existingText = existingButton.GetComponentInChildren<Text>(true);
+                if (existingText != null)
+                {
+                    existingText.text = GetKoreanBlockLabel(blockType);
+                    existingText.fontSize = 14;
+                    existingText.fontStyle = FontStyle.Bold;
+                    existingText.color = Color.white;
+                }
+
+                RectTransform existingRect = existingButton.GetComponent<RectTransform>();
+                if (existingRect != null)
+                {
+                    existingRect.anchoredPosition = position;
+                    existingRect.sizeDelta = new Vector2(130f, 42f);
+                }
+
+                Image existingImage = existingButton.GetComponent<Image>();
+                if (existingImage != null) existingImage.color = color;
+                existingButton.gameObject.SetActive(true);
+
+                TestSpawner spawner = existingButton.GetComponent<TestSpawner>();
+                if (spawner == null) spawner = existingButton.gameObject.AddComponent<TestSpawner>();
+                spawner.manager = this;
+                spawner.targetBlockType = blockType;
+
+                Button unityButton = existingButton.GetComponent<Button>();
+                if (unityButton != null && Application.isPlaying)
+                {
+                    unityButton.onClick.RemoveListener(spawner.SpawnRandomNode);
+                    unityButton.onClick.AddListener(spawner.SpawnRandomNode);
+                    unityButton.interactable = true;
+                }
                 return;
             }
 
@@ -158,7 +256,7 @@ namespace NodeSystem
             buttonRect.anchoredPosition =
                 position;
             buttonRect.sizeDelta =
-                new Vector2(120f, 40f);
+                new Vector2(130f, 42f);
 
             Image buttonImage =
                 buttonObject.GetComponent<Image>();
@@ -192,12 +290,14 @@ namespace NodeSystem
             Text text =
                 textObject.GetComponent<Text>();
 
-            text.text = label;
+            text.text = GetKoreanBlockLabel(label);
             text.font =
                 Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf"
                 );
-            text.color = Color.black;
+            text.color = Color.white;
+            text.fontSize = 14;
+            text.fontStyle = FontStyle.Bold;
             text.alignment =
                 TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = true;
@@ -212,6 +312,43 @@ namespace NodeSystem
             button.onClick.AddListener(
                 spawner.SpawnRandomNode
             );
+        }
+
+        private static string GetKoreanBlockLabel(string blockType)
+        {
+            // UTF-8 한글 이름을 먼저 반환해 기존 파일에 남은 깨진 문자열을 화면에 사용하지 않게 했음.
+            switch (blockType)
+            {
+                case "GuestArrival": return "손님 입장";
+                case "SeatGuest": return "자동 착석";
+                case "GuestOrder": return "메뉴 주문";
+                case "CookFood": return "음식 조리";
+                case "ServeAndEat": return "서빙·식사";
+                case "Wait": return "기다리기";
+                case "ComplaintRule": return "돌발상황";
+            }
+
+            switch (blockType)
+            {
+                case "GuestArrival": return "손님 입장";
+                case "SeatGuest": return "자동 착석";
+                case "GuestOrder": return "메뉴 주문";
+                case "CookFood": return "음식 조리";
+                case "ServeAndEat": return "서빙·식사";
+                case "Wait": return "기다리기";
+                case "ComplaintRule": return "돌발상황";
+                case "PopulationGuest": return "손님 비율";
+                case "FoodComplaint": return "돌발상황";
+                case "SpawnGuest": return "손님 생성";
+                case "MoveToTable": return "테이블 이동";
+                case "Sit": return "착석";
+                case "ChooseFood": return "메뉴 선택";
+                case "OrderFood": return "주문 받기";
+                case "WaitFood": return "음식 대기";
+                case "MakeFood": return "음식 만들기";
+                case "EatFood": return "식사";
+                default: return blockType;
+            }
         }
 
         /// <summary>
@@ -269,7 +406,7 @@ namespace NodeSystem
                 buttonObject.GetComponent<Image>();
 
             image.color =
-                new Color(1f, 0.8f, 0.2f);
+                new Color(1f, 0.9569f, 0.8392f);
 
             Button button =
                 buttonObject.GetComponent<Button>();
@@ -319,6 +456,63 @@ namespace NodeSystem
                 TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = true;
             text.raycastTarget = false;
+        }
+
+        /// <summary>블록을 끌어다 놓아 삭제하는 휴지통 영역을 만들었음.</summary>
+        private void CreateTrashZone()
+        {
+            Canvas canvas = FindObjectOfType<Canvas>();
+            if (canvas == null) return;
+
+            Transform existing = canvas.transform.Find("BlockTrashZone");
+            GameObject trashObject;
+            if (existing != null)
+            {
+                trashObject = existing.gameObject;
+            }
+            else
+            {
+                trashObject = new GameObject(
+                    "BlockTrashZone", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                trashObject.transform.SetParent(canvas.transform, false);
+            }
+
+            trashZoneRect = trashObject.GetComponent<RectTransform>();
+            trashZoneRect.anchorMin = new Vector2(1f, 0f);
+            trashZoneRect.anchorMax = new Vector2(1f, 0f);
+            trashZoneRect.pivot = new Vector2(1f, 0f);
+            // 오른쪽 아래 저장 버튼과 겹치지 않도록 그 위에 배치했음.
+            trashZoneRect.anchoredPosition = new Vector2(-24f, 112f);
+            trashZoneRect.sizeDelta = new Vector2(180f, 72f);
+
+            Image image = trashObject.GetComponent<Image>();
+            image.color = new Color(0.45f, 0.20f, 0.22f, 0.96f);
+            image.raycastTarget = false;
+
+            Transform labelTransform = trashObject.transform.Find("Label");
+            Text label;
+            if (labelTransform == null)
+            {
+                GameObject labelObject = new GameObject(
+                    "Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                labelObject.transform.SetParent(trashObject.transform, false);
+                label = labelObject.GetComponent<Text>();
+            }
+            else label = labelTransform.GetComponent<Text>();
+
+            RectTransform labelRect = label.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            label.text = "블록 휴지통";
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 20;
+            label.fontStyle = FontStyle.Bold;
+            label.color = Color.white;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+            trashObject.SetActive(true);
         }
     }
 }

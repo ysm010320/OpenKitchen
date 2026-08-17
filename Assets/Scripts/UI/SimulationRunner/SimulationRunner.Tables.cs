@@ -1,4 +1,4 @@
-
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,6 +21,12 @@ namespace Simulation
         /// </summary>
         public void OnTableTouched(int tableId)
         {
+            if (heldTableOrderId >= 0)
+            {
+                ServeTableOrder(tableId);
+                return;
+            }
+
             if (isHoldingFood && !isFoodServed)
             {
                 if (
@@ -124,6 +130,92 @@ namespace Simulation
 
             tables[tableId] = tableObj;
             tableOccupancies[tableId] = 0;
+
+            RestaurantTable restaurantTable =
+                tableObj.GetComponent<RestaurantTable>();
+
+            if (restaurantTable == null)
+            {
+                restaurantTable =
+                    tableObj.AddComponent<RestaurantTable>();
+            }
+
+            int capacity = tableId <= 3 ? 4 : 6;
+            restaurantTable.Initialize(tableId, capacity);
+            restaurantTables[tableId] = restaurantTable;
+        }
+
+        private RestaurantTable FindBestAvailableTable(int teamSize)
+        {
+            RestaurantTable best = null;
+
+            foreach (RestaurantTable table in restaurantTables.Values)
+            {
+                if (table == null || !table.CanFit(teamSize))
+                {
+                    continue;
+                }
+
+                if (best == null || table.capacity < best.capacity)
+                {
+                    best = table;
+                }
+                else if (
+                    table.capacity == best.capacity &&
+                    Random.value < 0.5f
+                )
+                {
+                    best = table;
+                }
+            }
+
+            return best;
+        }
+
+        private IEnumerator MoveTeamToTable(
+            List<TestGuest> team,
+            RestaurantTable table
+        )
+        {
+            table.Reserve();
+            tableOccupancies[table.tableId] = team.Count;
+
+            int pending = 0;
+
+            for (int i = 0; i < team.Count; i++)
+            {
+                TestGuest guest = team[i];
+                Transform seat = table.GetSeat(i);
+
+                if (guest == null || seat == null)
+                {
+                    continue;
+                }
+
+                pending++;
+                guest.MoveToSeat(table.tableId, i, seat, () => pending--);
+            }
+
+            while (pending > 0)
+            {
+                yield return null;
+            }
+
+            foreach (TestGuest guest in team)
+            {
+                if (guest == null)
+                {
+                    continue;
+                }
+
+                pending++;
+                guest.Sit(() => pending--);
+            }
+
+            while (pending > 0)
+            {
+                yield return null;
+            }
         }
 
         /// <summary>

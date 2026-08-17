@@ -1,10 +1,10 @@
-using System.Collections.Generic;
+ï»¿using System.Collections.Generic;
 using UnityEngine;
 
 namespace NodeSystem
 {
     /// <summary>
-    /// ³ëµå ±×·¡ÇÁ ÀüÃ¼ ÀúÀå µ¥ÀÌÅÍÀÔ´Ï´Ù.
+    /// ë…¸ë“œ ê·¸ë˜í”„ ì „ì²´ ì €ì¥ ë°ì´í„°ì…ë‹ˆë‹¤.
     /// </summary>
     [System.Serializable]
     public class NodeGraphSaveData
@@ -17,8 +17,8 @@ namespace NodeSystem
     }
 
     /// <summary>
-    /// ³ëµå ÇÏ³ªÀÇ °øÅë °ª°ú Àü¿ë ºí·Ï °ªÀ» ÀúÀåÇÕ´Ï´Ù.
-    /// À½½Ä ºÒ¸¸ ºí·Ï ÀúÀå ÇÊµå¸¦ Æ÷ÇÔÇÑ ÀüÃ¼ ÄÚµåÀÔ´Ï´Ù.
+    /// ë…¸ë“œ í•˜ë‚˜ì˜ ê³µí†µ ê°’ê³¼ ì „ìš© ë¸”ë¡ ê°’ì„ ì €ì¥í•©ë‹ˆë‹¤.
+    /// ìŒì‹ ë¶ˆë§Œ ë¸”ë¡ ì €ì¥ í•„ë“œë¥¼ í¬í•¨í•œ ì „ì²´ ì½”ë“œì…ë‹ˆë‹¤.
     /// </summary>
     [System.Serializable]
     public class NodeSaveData
@@ -28,14 +28,16 @@ namespace NodeSystem
         public Vector2 position;
         public string parameter1;
         public string parameter2;
+        public string[] menuOptions;
+        public int[] selectedGroupSizes;
 
-        [Header("PopulationGuest ÀúÀå°ª")]
+        [Header("PopulationGuest ì €ì¥ê°’")]
         public int totalPopulation;
         public float guestPercent;
         public float malePercent;
         public float spawnInterval;
 
-        [Header("FoodComplaint ÀúÀå°ª")]
+        [Header("FoodComplaint ì €ì¥ê°’")]
         public string complaintTarget;
         public string complaintType;
         public float occurrenceChance;
@@ -44,7 +46,7 @@ namespace NodeSystem
     }
 
     /// <summary>
-    /// µÎ ³ëµå ÇÉ »çÀÌÀÇ ¿¬°á Á¤º¸¸¦ ÀúÀåÇÕ´Ï´Ù.
+    /// ë‘ ë…¸ë“œ í•€ ì‚¬ì´ì˜ ì—°ê²° ì •ë³´ë¥¼ ì €ì¥í•©ë‹ˆë‹¤.
     /// </summary>
     [System.Serializable]
     public class ConnectionSaveData
@@ -55,3 +57,4 @@ namespace NodeSystem
         public int endPinIndex;
     }
 }
+

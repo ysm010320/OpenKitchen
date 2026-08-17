@@ -1,4 +1,8 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+using TMPro;
 
 namespace NodeSystem
 {
@@ -42,9 +46,20 @@ namespace NodeSystem
         [Tooltip("노드 사이의 연결선을 표시하는 프리팹")]
         public GameObject connectionLinePrefab;
 
+        [Header("블록 에디터 글꼴")]
+        [Tooltip("메인 메뉴와 동일한 HiKR ExtraBold TMP 폰트")]
+        public TMP_FontAsset blockEditorFont;
+
         [Header("현재 연결 상태")]
         private NodePin currentDraggingPin;
         private ConnectionLine tempLine;
+        private RectTransform trashZoneRect;
+
+        public bool IsPointerOverTrash(Vector2 screenPosition, Camera eventCamera)
+        {
+            return trashZoneRect != null && trashZoneRect.gameObject.activeInHierarchy &&
+                RectTransformUtility.RectangleContainsScreenPoint(trashZoneRect, screenPosition, eventCamera);
+        }
 
         /// <summary>
         /// 싱글턴을 설정하고 블록 생성 버튼과 실행 버튼을 만든 후,
@@ -62,9 +77,63 @@ namespace NodeSystem
                 return;
             }
 
+            RepairUIInputForMouseAndTouch();
             CreateInGameRunButton();
             CreateFoodButtons();
+            CreateTrashZone();
             LoadGraph();
+
+            // 블록 에디터의 기존 글자와 이후 생성되는 글자를 TMP 화면 출력으로 통일했음.
+            TMPUIRuntimeConverter.ConfigureFont(blockEditorFont);
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                TMPUIRuntimeConverter.InstallOn(canvas);
+            }
+        }
+
+        /// <summary>마우스와 터치가 Button, TMP UI, 블록 핀에 전달되도록 복구합니다.</summary>
+        private void RepairUIInputForMouseAndTouch()
+        {
+            EventSystem eventSystem = FindFirstObjectByType<EventSystem>();
+            if (eventSystem == null)
+            {
+                GameObject eventObject = new GameObject("EventSystem_Auto");
+                eventSystem = eventObject.AddComponent<EventSystem>();
+            }
+            eventSystem.enabled = true;
+
+            InputSystemUIInputModule inputModule =
+                eventSystem.GetComponent<InputSystemUIInputModule>();
+            if (inputModule == null)
+            {
+                inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+
+            inputModule.UnassignActions();
+            inputModule.actionsAsset = null;
+            inputModule.AssignDefaultActions();
+            inputModule.enabled = true;
+
+            Image workspaceImage = GetComponent<Image>();
+            if (workspaceImage != null)
+            {
+                workspaceImage.raycastTarget = false;
+            }
+
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None))
+            {
+                GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+                if (raycaster == null)
+                {
+                    raycaster = canvas.gameObject.AddComponent<GraphicRaycaster>();
+                }
+                raycaster.enabled = true;
+            }
+
+            Debug.Log("[UI 터치 테스트] EventSystem / 마우스 / 터치 입력 복구 완료");
         }
 
         /// <summary>

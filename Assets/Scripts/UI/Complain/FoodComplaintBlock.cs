@@ -166,6 +166,19 @@ namespace NodeSystem
         /// </summary>
         private void InitializeDefaultOptions()
         {
+            // 프리팹에 예전 영어 옵션이 저장되어 있어도 실행 즉시 한국어로 바꿨음.
+            if (targetDropdown != null && targetDropdown.options.Count > 0)
+            {
+                targetDropdown.options[0].text = "현재 손님";
+                targetDropdown.RefreshShownValue();
+            }
+
+            if (complaintTypeDropdown != null && complaintTypeDropdown.options.Count > 0)
+            {
+                complaintTypeDropdown.options[0].text = "음식 지연";
+                complaintTypeDropdown.RefreshShownValue();
+            }
+
             if (
                 targetDropdown != null &&
                 targetDropdown.options.Count == 0

@@ -22,6 +22,31 @@ namespace NodeSystem
 
             switch (newType)
             {
+                case "GuestArrival":
+                    if (GetComponent<GuestArrivalBlock>() == null)
+                    {
+                        gameObject.AddComponent<GuestArrivalBlock>();
+                    }
+                    break;
+
+                case "GuestOrder":
+                    ConfigureMenuSlotInputs();
+                    break;
+
+                case "SeatGuest":
+                case "ComplaintRule":
+                    HideParameterInputs();
+                    break;
+
+                case "CookFood":
+                    SetPrimaryInput("5-10", InputField.ContentType.Standard);
+                    break;
+
+                case "ServeAndEat":
+                case "Wait":
+                    SetPrimaryInput("5", InputField.ContentType.IntegerNumber);
+                    break;
+
                 case "OrderFood":
                     SetPrimaryInput(
                         "",
@@ -86,12 +111,82 @@ namespace NodeSystem
                     );
                     break;
             }
+
+            ApplyComplaintBlockVisualStyle();
         }
 
         /// <summary>
         /// 블록 타입에 따라 Header/Title에 표시되는 블록 제목을 변경
         /// </summary>
         /// <param name="newType">제목에 반영할 블록 타입.</param>
+        private void ApplyComplaintBlockVisualStyle()
+        {
+            Image rootImage = GetComponent<Image>();
+            if (rootImage != null)
+            {
+                rootImage.color = new Color(0.25f, 0.25f, 0.25f, 1f);
+            }
+
+            Transform header = transform.Find("Header");
+            if (header != null)
+            {
+                Image headerImage = header.GetComponent<Image>();
+                if (headerImage != null)
+                {
+                    switch (blockType)
+                    {
+                        case "GuestArrival": headerImage.color = new Color(0.30f, 0.48f, 0.63f); break;
+                        case "SeatGuest": headerImage.color = new Color(0.31f, 0.55f, 0.48f); break;
+                        case "GuestOrder": headerImage.color = new Color(0.68f, 0.53f, 0.27f); break;
+                        case "CookFood": headerImage.color = new Color(0.41f, 0.42f, 0.49f); break;
+                        case "ServeAndEat": headerImage.color = new Color(0.61f, 0.40f, 0.55f); break;
+                        case "Wait": headerImage.color = new Color(0.28f, 0.55f, 0.57f); break;
+                        case "ComplaintRule": headerImage.color = new Color(0.68f, 0.38f, 0.30f); break;
+                        default: headerImage.color = new Color(0.41f, 0.42f, 0.49f); break;
+                    }
+                }
+
+                RectTransform headerRect = header.GetComponent<RectTransform>();
+                if (headerRect != null)
+                {
+                    headerRect.sizeDelta = new Vector2(headerRect.sizeDelta.x, 38f);
+                }
+
+                Text title = header.GetComponentInChildren<Text>(true);
+                if (title != null)
+                {
+                    title.color = Color.white;
+                    title.fontStyle = FontStyle.Bold;
+                    title.fontSize = 16;
+                }
+            }
+
+            foreach (InputField input in GetComponentsInChildren<InputField>(true))
+            {
+                Image image = input.GetComponent<Image>();
+                if (image != null)
+                {
+                    image.color = new Color(0.9608f, 0.9608f, 0.9608f, 1f);
+                }
+            }
+
+            foreach (NodePin pin in inputPins)
+            {
+                if (pin != null && pin.TryGetComponent(out Image image))
+                {
+                    image.color = new Color(0.9321f, 0.6102f, 0.7943f, 1f);
+                }
+            }
+
+            foreach (NodePin pin in outputPins)
+            {
+                if (pin != null && pin.TryGetComponent(out Image image))
+                {
+                    image.color = new Color(0.4625f, 0.9925f, 0.5204f, 1f);
+                }
+            }
+        }
+
         private void UpdateBlockTitle(string newType)
         {
             Transform titleObject =
@@ -112,23 +207,67 @@ namespace NodeSystem
 
             switch (newType)
             {
+                case "GuestArrival":
+                    titleText.text = "손님 입장 설정";
+                    break;
+                case "GuestOrder":
+                    titleText.text = "테이블별 메뉴 주문";
+                    break;
+                case "SeatGuest":
+                    titleText.text = "빈 테이블 자동 착석";
+                    break;
+                case "CookFood":
+                    titleText.text = "음식 조리";
+                    break;
+                case "ServeAndEat":
+                    titleText.text = "음식 서빙 및 식사";
+                    break;
+                case "Wait":
+                    titleText.text = "시간 기다리기";
+                    break;
+                case "ComplaintRule":
+                    titleText.text = "돌발상황 설정";
+                    break;
+
                 case "SetGender":
-                    titleText.text =
-                        "Select Gender (Female/Male)";
+                    titleText.text = "손님 성별 선택";
                     break;
 
                 case "WaitNextGuest":
-                    titleText.text =
-                        "Wait Next Guest";
+                    titleText.text = "다음 손님 기다리기";
                     break;
 
                 case "EatFood":
-                    titleText.text = "Eat Food";
+                    titleText.text = "음식 먹기";
                     break;
 
                 case "PopulationGuest":
-                    titleText.text =
-                        "Population Guest";
+                    titleText.text = "전체 손님 비율 설정";
+                    break;
+
+                case "SpawnGuest":
+                    titleText.text = "손님 생성";
+                    break;
+                case "MoveToTable":
+                    titleText.text = "테이블로 이동";
+                    break;
+                case "Sit":
+                    titleText.text = "손님 착석";
+                    break;
+                case "ChooseFood":
+                    titleText.text = "메뉴 선택";
+                    break;
+                case "OrderFood":
+                    titleText.text = "주문 받기";
+                    break;
+                case "WaitFood":
+                    titleText.text = "음식 기다리기";
+                    break;
+                case "MakeFood":
+                    titleText.text = "음식 만들기";
+                    break;
+                case "FoodComplaint":
+                    titleText.text = "돌발상황 설정";
                     break;
 
                 default:
@@ -145,9 +284,62 @@ namespace NodeSystem
         {
             RestoreSingleInputLayout();
 
+            foreach (InputField menuInput in menuSlotInputs)
+            {
+                if (menuInput != null)
+                {
+                    menuInput.gameObject.SetActive(false);
+                }
+            }
+
+            foreach (Dropdown menuDropdown in menuSlotDropdowns)
+            {
+                if (menuDropdown != null)
+                {
+                    menuDropdown.gameObject.SetActive(false);
+                }
+            }
+
             if (parameterInput != null)
             {
                 parameterInput.gameObject.SetActive(true);
+            }
+
+            if (parameterInput2 != null)
+            {
+                parameterInput2.gameObject.SetActive(false);
+            }
+        }
+
+        private void ConfigureTwoNumberInputs(string firstValue, string secondValue)
+        {
+            CreateSecondInputField();
+
+            RectTransform firstRect =
+                parameterInput.GetComponent<RectTransform>();
+
+            firstRect.anchorMin = new Vector2(0.1f, 0.1f);
+            firstRect.anchorMax = new Vector2(0.45f, 0.4f);
+            firstRect.offsetMin = Vector2.zero;
+            firstRect.offsetMax = Vector2.zero;
+
+            parameterInput.contentType = InputField.ContentType.IntegerNumber;
+            parameterInput2.contentType = InputField.ContentType.IntegerNumber;
+            parameterInput.text = firstValue;
+            parameterInput2.text = secondValue;
+        }
+
+        private void ConfigureGuestArrivalInputs()
+        {
+            ConfigureTwoNumberInputs("3", "3-4 / 5-10");
+            parameterInput2.contentType = InputField.ContentType.Standard;
+        }
+
+        private void HideParameterInputs()
+        {
+            if (parameterInput != null)
+            {
+                parameterInput.gameObject.SetActive(false);
             }
 
             if (parameterInput2 != null)

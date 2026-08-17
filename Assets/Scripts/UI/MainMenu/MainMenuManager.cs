@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using TMPro;
 
 
@@ -38,18 +40,70 @@ public class MainMenuManager : MonoBehaviour
     [Header("Scene")]
     [SerializeField] private string blockUISceneName = "SampleScene";
 
+    private void Awake()
+    {
+        // 모든 버튼 참조를 가진 실제 메인 관리자에서만 입력을 한 번 복구했음.
+        if (buttonLoad != null)
+            RepairMainMenuInput();
+    }
+
     private void Start()
     {
         if (buttonQuit != null) buttonQuit.onClick.AddListener(HandleQuit);
         if (buttonHelp != null) buttonHelp.onClick.AddListener(HandleHelp);
         if (buttonContinue != null) buttonContinue.onClick.AddListener(HandleContinue);
-        if (buttonLoad != null) buttonLoad.onClick.AddListener(HandleLoad);
+        if (buttonLoad != null)
+        {
+            buttonLoad.onClick.RemoveListener(HandleLoad);
+            buttonLoad.onClick.AddListener(HandleLoad);
+            buttonLoad.interactable = true;
+        }
         if (buttonNewGame != null) buttonNewGame.onClick.AddListener(HandleNewGame);
 
         if (buttonProjectName != null) buttonProjectName.onClick.AddListener(OpenSavedProject);
         if (buttonLoadClose != null) buttonLoadClose.onClick.AddListener(CloseLoadProjectPanel);
 
         if (loadProjectPanel != null) loadProjectPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// 깨진 입력 액션 참조를 제거하고 메인 메뉴의 마우스와 터치 입력을 복구했음.
+    /// </summary>
+    private void RepairMainMenuInput()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+            eventSystem = FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
+
+        if (eventSystem == null)
+        {
+            GameObject eventSystemObject = new GameObject("EventSystem");
+            eventSystem = eventSystemObject.AddComponent<EventSystem>();
+        }
+
+        eventSystem.enabled = true;
+
+        InputSystemUIInputModule inputModule = eventSystem.GetComponent<InputSystemUIInputModule>();
+        if (inputModule == null)
+            inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+
+        inputModule.enabled = false;
+        inputModule.UnassignActions();
+        inputModule.actionsAsset = null;
+        inputModule.AssignDefaultActions();
+        inputModule.enabled = true;
+
+        Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (Canvas canvas in canvases)
+        {
+            GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
+            if (raycaster == null)
+                raycaster = canvas.gameObject.AddComponent<GraphicRaycaster>();
+
+            raycaster.enabled = true;
+        }
+
+        Debug.Log("[메인 메뉴 UI] 마우스/터치 입력을 복구했음.");
     }
 
     private void HandleQuit()

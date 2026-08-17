@@ -42,12 +42,13 @@ namespace Simulation
 
             CreateKitchen();
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 7; i++)
             {
                 CreatePreplacedTable(i);
             }
 
             CreateSubtitleUI();
+            RefreshSimulationTMPUI();
 
             string json =
                 PlayerPrefs.GetString("SimulationData", "");

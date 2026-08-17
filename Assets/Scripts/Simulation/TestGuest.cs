@@ -14,6 +14,7 @@ namespace Simulation
         public int guestId;
         public int currentTableId = -1;
         public int seatIndex = -1;
+        public float FoodWaitingStartedAt { get; private set; } = -1f;
 
         public GuestState State { get; private set; } =
             GuestState.Entering;
@@ -35,6 +36,12 @@ namespace Simulation
         public void SetState(GuestState newState)
         {
             State = newState;
+        }
+
+        public void BeginWaitingForFood()
+        {
+            FoodWaitingStartedAt = Time.time;
+            SetState(GuestState.WaitingForFood);
         }
 
         /// <summary>
@@ -129,6 +136,39 @@ namespace Simulation
             );
         }
 
+        public void MoveToSeat(
+            int tableId,
+            int seatIdx,
+            Transform seatTransform,
+            System.Action onComplete
+        )
+        {
+            currentTableId = tableId;
+            seatIndex = seatIdx;
+            SetState(GuestState.WaitingForTable);
+
+            if (seatTransform == null)
+            {
+                onComplete?.Invoke();
+                return;
+            }
+
+            Vector3 target = seatTransform.position;
+            target.y = transform.position.y;
+
+            Vector3[] path =
+            {
+                new Vector3(target.x, transform.position.y, transform.position.z),
+                target
+            };
+
+            StartCoroutine(MovePathRoutine(path, () =>
+            {
+                transform.rotation = seatTransform.rotation;
+                onComplete?.Invoke();
+            }));
+        }
+
         /// <summary>
         /// 손님을 착석 위치로 내리고, 완료 후 주문 대기 상태로 변경합니다.
         /// </summary>
@@ -157,6 +197,30 @@ namespace Simulation
         /// <summary>
         /// 여러 경유점을 순서대로 이동하고 완료 콜백을 실행합니다.
         /// </summary>
+        public void LeaveRestaurant(
+            Vector3 exitPosition,
+            System.Action onComplete
+        )
+        {
+            StopAllCoroutines();
+            SetState(GuestState.Leaving);
+
+            transform.position += Vector3.up * 0.5f;
+            exitPosition.y = transform.position.y;
+
+            Vector3[] path =
+            {
+                new Vector3(
+                    exitPosition.x,
+                    transform.position.y,
+                    transform.position.z
+                ),
+                exitPosition
+            };
+
+            StartCoroutine(MovePathRoutine(path, onComplete));
+        }
+
         private IEnumerator MovePathRoutine(
             Vector3[] path,
             System.Action onComplete

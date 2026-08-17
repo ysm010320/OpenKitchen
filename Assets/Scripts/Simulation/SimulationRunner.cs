@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using NodeSystem;
 
 namespace Simulation
 {
@@ -31,6 +33,13 @@ namespace Simulation
         public GameObject tablePrefab;
         public GameObject chickenPrefab;
 
+        [Header("메뉴 음식 프리팹")]
+        public GameObject burgerFoodPrefab;
+        public GameObject beefDishFoodPrefab;
+        public GameObject chickenDishFoodPrefab;
+        public GameObject fishDishFoodPrefab;
+        public GameObject octopusDishFoodPrefab;
+
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
         public Transform kitchenUIPoint;
@@ -38,6 +47,16 @@ namespace Simulation
         [Header("주방 UI 세부 위치")]
         public Vector3 kitchenSignLocalPosition = new Vector3(0f, 0.35f, 0f);
         public Vector3 cookingUILocalPosition = new Vector3(0f, -0.15f, 0f);
+
+        [Header("음식 생성 높이")]
+        [Tooltip("조리대 표면을 기준으로 한 음식 바닥 높이입니다.")]
+        public float foodSpawnHeightOffset = -0.18f;
+
+        [Header("시뮬레이션 UI 글꼴")]
+        [Tooltip("메인 메뉴와 동일한 HiKR ExtraBold TMP 폰트")]
+        public TMP_FontAsset simulationUIFont;
+
+        private int nextTMPUIRefreshFrame;
 
         private List<TestGuest> currentTeamGuests = new List<TestGuest>();
         private List<TestGuest> activeGuests = new List<TestGuest>();
@@ -47,6 +66,21 @@ namespace Simulation
 
         private Dictionary<int, int> tableOccupancies =
             new Dictionary<int, int>();
+
+        private Dictionary<int, RestaurantTable> restaurantTables =
+            new Dictionary<int, RestaurantTable>();
+
+        private List<List<TestGuest>> guestTeams =
+            new List<List<TestGuest>>();
+
+        private Dictionary<int, TableOrderData> tableOrders =
+            new Dictionary<int, TableOrderData>();
+
+        private int expectedTableOrderCount;
+        private int initialConfiguredGuestCount;
+        private bool arrivalSequenceCompleted = true;
+        private int heldTableOrderId = -1;
+        private float tableEatingDuration = 5f;
 
         private Text subtitleText;
         private Text guestSubtitleText;
@@ -79,8 +113,45 @@ namespace Simulation
         /// </summary>
         private void Update()
         {
+            RefreshSimulationTMPUI();
             UpdateGuestCanvasRotation();
+            UpdateReadyFoodPickupInput();
+            UpdateHeldFoodTableContact();
             UpdateFoodServingInput();
+            UpdateTableOrderPanels();
+            UpdateSimulationDashboard();
+            UpdateComplaintSystem();
+        }
+
+        /// <summary>
+        /// 실행 중 생성되는 자막, 주문, 조리, 테이블 UI까지 메인 메뉴 TMP 폰트로 통일했음.
+        /// </summary>
+        private void RefreshSimulationTMPUI()
+        {
+            if (Time.frameCount < nextTMPUIRefreshFrame) return;
+            // 새로 생긴 주문·대시보드 UI가 육안에 보이기 전에 TMP 폰트를 적용했음.
+            // XR 시스템 Canvas는 아래에서 제외하므로 짧은 간격으로 확인해도 입력에 간섭하지 않음.
+            nextTMPUIRefreshFrame = Time.frameCount + 1;
+
+            TMPUIRuntimeConverter.ConfigureFont(simulationUIFont);
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                string canvasName = canvas.gameObject.name;
+                bool simulationCanvas =
+                    canvasName.Contains("Subtitle") ||
+                    canvasName.Contains("Cooking") ||
+                    canvasName.Contains("OrderBubble") ||
+                    canvasName.Contains("Complaint") ||
+                    canvasName.Contains("FoodPickup") ||
+                    canvasName.Contains("SimulationDashboard") ||
+                    canvasName.Contains("TableStatus") ||
+                    canvas.GetComponentInParent<ComplaintBubble>(true) != null;
+
+                // XR 입력과 이동을 담당하는 시스템 Canvas는 건드리지 않았음.
+                if (!simulationCanvas) continue;
+                TMPUIRuntimeConverter.InstallOn(canvas);
+            }
         }
     }
 }
