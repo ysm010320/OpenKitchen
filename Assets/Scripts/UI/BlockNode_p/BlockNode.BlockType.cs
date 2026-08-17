@@ -135,14 +135,14 @@ namespace NodeSystem
                 {
                     switch (blockType)
                     {
-                        case "GuestArrival": headerImage.color = new Color(0.62f, 0.82f, 0.96f); break;
-                        case "SeatGuest": headerImage.color = new Color(0.68f, 0.88f, 0.76f); break;
-                        case "GuestOrder": headerImage.color = new Color(0.98f, 0.86f, 0.62f); break;
-                        case "CookFood": headerImage.color = new Color(0.76f, 0.80f, 0.86f); break;
-                        case "ServeAndEat": headerImage.color = new Color(0.91f, 0.72f, 0.86f); break;
-                        case "Wait": headerImage.color = new Color(0.65f, 0.88f, 0.88f); break;
-                        case "ComplaintRule": headerImage.color = new Color(0.98f, 0.73f, 0.62f); break;
-                        default: headerImage.color = new Color(0.70f, 0.82f, 0.94f); break;
+                        case "GuestArrival": headerImage.color = new Color(0.30f, 0.48f, 0.63f); break;
+                        case "SeatGuest": headerImage.color = new Color(0.31f, 0.55f, 0.48f); break;
+                        case "GuestOrder": headerImage.color = new Color(0.68f, 0.53f, 0.27f); break;
+                        case "CookFood": headerImage.color = new Color(0.41f, 0.42f, 0.49f); break;
+                        case "ServeAndEat": headerImage.color = new Color(0.61f, 0.40f, 0.55f); break;
+                        case "Wait": headerImage.color = new Color(0.28f, 0.55f, 0.57f); break;
+                        case "ComplaintRule": headerImage.color = new Color(0.68f, 0.38f, 0.30f); break;
+                        default: headerImage.color = new Color(0.41f, 0.42f, 0.49f); break;
                     }
                 }
 
@@ -155,7 +155,7 @@ namespace NodeSystem
                 Text title = header.GetComponentInChildren<Text>(true);
                 if (title != null)
                 {
-                    title.color = new Color(0.16f, 0.18f, 0.22f);
+                    title.color = Color.white;
                     title.fontStyle = FontStyle.Bold;
                     title.fontSize = 16;
                 }

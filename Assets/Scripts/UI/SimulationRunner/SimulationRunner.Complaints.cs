@@ -250,8 +250,7 @@ namespace Simulation
                 if (
                     complaint == null ||
                     complaint.IsFinished ||
-                    complaint.Status !=
-                        ComplaintStatus.Accepted ||
+                    complaint.RemainingTime <= 0f ||
                     complaint.Guest == null ||
                     complaint.Guest.currentTableId !=
                         tableId
@@ -260,15 +259,10 @@ namespace Simulation
                     continue;
                 }
 
-                if (
-                    complaint.Type == "음식 지연" ||
-                    complaint.Type == "FoodDelay"
-                )
-                {
-                    complaint.Resolve();
-                    FinishComplaint(complaint);
-                    return;
-                }
+                // 현재 돌발상황은 음식 지연 규칙이므로 실제 음식 배치가 해결 행동임.
+                complaint.Resolve();
+                FinishComplaint(complaint);
+                return;
             }
         }
 
@@ -290,6 +284,7 @@ namespace Simulation
             )
             {
                 resolvedComplaintCount++;
+                UpdateSimulationDashboard();
             }
             else if (
                 complaint.Status ==
@@ -301,6 +296,9 @@ namespace Simulation
                     ? $"Table_{complaint.Guest.currentTableId} | {complaint.Message}"
                     : complaint.Message;
                 missionFailureMessages.Add(failure);
+
+                // 다음 프레임을 기다리지 않고 대시보드에 실패 1을 바로 표시했음.
+                UpdateSimulationDashboard();
             }
 
             if (complaint.Bubble != null)
@@ -311,12 +309,12 @@ namespace Simulation
                 }
                 else
                 {
-                    Destroy(complaint.Bubble.gameObject);
+                    complaint.Bubble.ShowMissionSuccess();
                     complaint.Bubble = null;
                 }
             }
 
-            if (
+                if (
                 complaint.Guest != null &&
                 complaint.Guest.ActiveComplaint ==
                     complaint
@@ -383,7 +381,6 @@ namespace Simulation
                 {
                     return;
                 }
-
                 selectionInitialized = true;
                 List<TestGuest> candidates = guests.FindAll(
                     guest => guest != null

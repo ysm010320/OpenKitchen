@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
+using NodeSystem;
 
 namespace Simulation
 {
@@ -49,6 +51,12 @@ namespace Simulation
         [Header("음식 생성 높이")]
         [Tooltip("조리대 표면을 기준으로 한 음식 바닥 높이입니다.")]
         public float foodSpawnHeightOffset = -0.18f;
+
+        [Header("시뮬레이션 UI 글꼴")]
+        [Tooltip("메인 메뉴와 동일한 HiKR ExtraBold TMP 폰트")]
+        public TMP_FontAsset simulationUIFont;
+
+        private int nextTMPUIRefreshFrame;
 
         private List<TestGuest> currentTeamGuests = new List<TestGuest>();
         private List<TestGuest> activeGuests = new List<TestGuest>();
@@ -105,6 +113,7 @@ namespace Simulation
         /// </summary>
         private void Update()
         {
+            RefreshSimulationTMPUI();
             UpdateGuestCanvasRotation();
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
@@ -112,6 +121,37 @@ namespace Simulation
             UpdateTableOrderPanels();
             UpdateSimulationDashboard();
             UpdateComplaintSystem();
+        }
+
+        /// <summary>
+        /// 실행 중 생성되는 자막, 주문, 조리, 테이블 UI까지 메인 메뉴 TMP 폰트로 통일했음.
+        /// </summary>
+        private void RefreshSimulationTMPUI()
+        {
+            if (Time.frameCount < nextTMPUIRefreshFrame) return;
+            // 새로 생긴 주문·대시보드 UI가 육안에 보이기 전에 TMP 폰트를 적용했음.
+            // XR 시스템 Canvas는 아래에서 제외하므로 짧은 간격으로 확인해도 입력에 간섭하지 않음.
+            nextTMPUIRefreshFrame = Time.frameCount + 1;
+
+            TMPUIRuntimeConverter.ConfigureFont(simulationUIFont);
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                string canvasName = canvas.gameObject.name;
+                bool simulationCanvas =
+                    canvasName.Contains("Subtitle") ||
+                    canvasName.Contains("Cooking") ||
+                    canvasName.Contains("OrderBubble") ||
+                    canvasName.Contains("Complaint") ||
+                    canvasName.Contains("FoodPickup") ||
+                    canvasName.Contains("SimulationDashboard") ||
+                    canvasName.Contains("TableStatus") ||
+                    canvas.GetComponentInParent<ComplaintBubble>(true) != null;
+
+                // XR 입력과 이동을 담당하는 시스템 Canvas는 건드리지 않았음.
+                if (!simulationCanvas) continue;
+                TMPUIRuntimeConverter.InstallOn(canvas);
+            }
         }
     }
 }

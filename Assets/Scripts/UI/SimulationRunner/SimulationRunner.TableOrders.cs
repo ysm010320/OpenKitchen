@@ -714,6 +714,8 @@ namespace Simulation
             );
 
             order.isServed = true;
+            // 제한시간이 끝나기 전에 해당 테이블에 음식이 실제로 놓였을 때 돌발상황 성공을 판정했음.
+            NotifyFoodServedForComplaint(order.tableId);
             heldTableOrderId = -1;
             heldFoodObj = null;
             isHoldingFood = false;
@@ -784,12 +786,41 @@ namespace Simulation
             tableOccupancies[order.tableId] = 0;
             order.isEating = false;
             order.isFinished = true;
+            ClearTableOrderAfterGuestsLeave(order.tableId);
+        }
 
-            if (order.foodObject != null)
+        /// <summary>
+        /// 손님이 퇴장한 테이블의 음식, 주문 말풍선, 진행 패널과 주문 데이터를 모두 정리했음.
+        /// 주문 데이터가 남아서 다음 프레임에 패널이 다시 생기는 문제도 막았음.
+        /// </summary>
+        private void ClearTableOrderAfterGuestsLeave(int tableId)
+        {
+            TableOrderData order;
+            if (tableOrders.TryGetValue(tableId, out order) && order != null && order.foodObject != null)
             {
                 Destroy(order.foodObject);
                 order.foodObject = null;
             }
+
+            GameObject panel;
+            if (tableOrderPanelObjects.TryGetValue(tableId, out panel) && panel != null)
+            {
+                Destroy(panel);
+            }
+
+            tableOrderPanelObjects.Remove(tableId);
+            tableOrderPanelTexts.Remove(tableId);
+            tableOrderPanelFills.Remove(tableId);
+            tableOrders.Remove(tableId);
+
+            if (heldTableOrderId == tableId)
+            {
+                heldTableOrderId = -1;
+                heldFoodObj = null;
+                isHoldingFood = false;
+            }
+
+            UpdateSimulationDashboard();
         }
     }
 }

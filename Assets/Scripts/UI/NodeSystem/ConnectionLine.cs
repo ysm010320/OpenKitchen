@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace NodeSystem
 {
@@ -12,7 +13,7 @@ namespace NodeSystem
     /// - 드래그 중 임시 연결선 표시
     /// - 연결선이 핀의 드롭 입력을 가로채지 않도록 처리
     /// </summary>
-    public class ConnectionLine : MonoBehaviour
+    public class ConnectionLine : MonoBehaviour, IPointerClickHandler
     {
         [Header("연결선")]
         public RectTransform rectTransform;
@@ -33,7 +34,7 @@ namespace NodeSystem
                     GetComponent<RectTransform>();
             }
 
-            DisableRaycastTarget();
+            SetRaycastEnabled(false);
             NormalizeRectTransform();
         }
 
@@ -69,7 +70,7 @@ namespace NodeSystem
         /// 연결선에 붙은 Image 등의 Graphic이
         /// 입력 핀의 OnDrop 이벤트를 방해하지 않도록 합니다.
         /// </summary>
-        private void DisableRaycastTarget()
+        private void SetRaycastEnabled(bool enabled)
         {
             Graphic[] graphics =
                 GetComponentsInChildren<Graphic>(
@@ -80,9 +81,20 @@ namespace NodeSystem
             {
                 if (graphic != null)
                 {
-                    graphic.raycastTarget = false;
+                    graphic.raycastTarget = enabled;
                 }
             }
+        }
+
+        public void EnableRightClick()
+        {
+            SetRaycastEnabled(true);
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData != null && eventData.button == PointerEventData.InputButton.Right)
+                NodeWorkspaceManager.Instance?.DisconnectLine(this);
         }
 
         /// <summary>

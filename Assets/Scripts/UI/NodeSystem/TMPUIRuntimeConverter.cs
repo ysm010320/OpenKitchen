@@ -12,6 +12,13 @@ namespace NodeSystem
     public sealed class TMPUIRuntimeConverter : MonoBehaviour
     {
         private static TMP_FontAsset koreanFont;
+
+        /// <summary>씬에서 지정한 메인 메뉴용 TMP 폰트를 블록 에디터 전체에 사용했음.</summary>
+        public static void ConfigureFont(TMP_FontAsset fontAsset)
+        {
+            if (fontAsset != null)
+                koreanFont = fontAsset;
+        }
         private int nextRefreshFrame;
 
         public static TMP_FontAsset KoreanFont
@@ -20,7 +27,7 @@ namespace NodeSystem
             {
                 if (koreanFont != null) return koreanFont;
 
-                // 프로젝트에 포함한 Noto Sans KR을 사용해 PC와 VR 환경 모두에서 한글이 같게 보이도록 했음.
+                // 씬 참조가 없을 때만 프로젝트에 포함한 Noto Sans KR을 안전 폰트로 사용했음.
                 Font source = Resources.Load<Font>("Fonts/NotoSansKR");
                 if (source == null)
                 {
@@ -90,7 +97,10 @@ namespace NodeSystem
 
             // TMP 글자는 버튼의 GraphicRaycaster보다 앞에서 클릭을 가로채지 않게 했음.
             foreach (TMP_Text tmpText in GetComponentsInChildren<TMP_Text>(true))
+            {
+                tmpText.font = KoreanFont;
                 tmpText.raycastTarget = false;
+            }
 
             Debug.Assert(GetComponentsInChildren<TMP_Text>(true).Length > 0,
                 "[TMP UI 테스트] 블록 에디터에서 TMP 글자를 찾지 못했음.");
@@ -132,6 +142,14 @@ namespace NodeSystem
 
         private void LateUpdate()
         {
+            // 대시보드가 매 프레임 Legacy Text 색상을 다시 지정해도 원본 글자가 보이지 않게 유지했음.
+            if (source != null)
+            {
+                Color hidden = source.color;
+                hidden.a = 0f;
+                source.color = hidden;
+            }
+
             CopyValues();
         }
 

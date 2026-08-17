@@ -522,6 +522,7 @@ namespace NodeSystem
 
                 line.startPin = startPin;
                 line.endPin = endPin;
+                line.EnableRightClick();
 
                 line.UpdateLinePosition();
 

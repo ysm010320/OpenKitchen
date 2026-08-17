@@ -45294,6 +45294,7 @@ MonoBehaviour:
   isDialogueTouched: 0
   complaintBubblePrefab: {fileID: 0}
   complaintCheckInterval: 1
+  simulationUIFont: {fileID: 11400000, guid: 58a6fa831fb72614c916763beb12dc30, type: 2}
 --- !u!4 &888663885
 Transform:
   m_ObjectHideFlags: 0

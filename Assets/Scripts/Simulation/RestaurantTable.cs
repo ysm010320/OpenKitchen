@@ -51,6 +51,17 @@ namespace Simulation
                 Destroy(orderCanvasObject);
                 orderCanvasObject = null;
             }
+
+            Canvas[] tableCanvases = GetComponentsInChildren<Canvas>(true);
+            foreach (Canvas tableCanvas in tableCanvases)
+            {
+                if (tableCanvas == null || tableCanvas.gameObject == gameObject) continue;
+                string canvasName = tableCanvas.gameObject.name;
+                if (canvasName.Contains("Bubble") ||
+                    canvasName.Contains("Order") ||
+                    canvasName.Contains("TableStatus"))
+                    Destroy(tableCanvas.gameObject);
+            }
         }
 
         public void ShowOrderButton(Font koreanFont)

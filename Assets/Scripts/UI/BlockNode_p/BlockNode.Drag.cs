@@ -136,6 +136,14 @@ namespace NodeSystem
 
             isDraggingBlock = false;
 
+            NodeWorkspaceManager manager = NodeWorkspaceManager.Instance;
+            if (manager != null && manager.IsPointerOverTrash(
+                eventData.position, eventData.pressEventCamera))
+            {
+                manager.DeleteNode(this);
+                return;
+            }
+
             UpdateAllConnections();
         }
     }

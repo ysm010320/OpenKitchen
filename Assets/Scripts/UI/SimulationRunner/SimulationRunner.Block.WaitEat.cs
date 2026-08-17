@@ -88,6 +88,12 @@ namespace Simulation
                 }
             }
 
+            // 구형 식사 블록으로 손님을 모두 내보낼 때도 테이블별 창과 주문 기록을 비웠음.
+            foreach (int tableId in new List<int>(tableOrders.Keys))
+            {
+                ClearTableOrderAfterGuestsLeave(tableId);
+            }
+
             if (guestCanvasObj != null)
             {
                 Destroy(guestCanvasObj);

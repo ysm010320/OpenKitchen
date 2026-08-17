@@ -15,6 +15,30 @@ namespace NodeSystem
     /// </summary>
     public partial class NodeWorkspaceManager
     {
+        public void DisconnectLine(ConnectionLine line)
+        {
+            if (line == null) return;
+            if (line.startPin != null) line.startPin.connections.Remove(line);
+            if (line.endPin != null) line.endPin.connections.Remove(line);
+            Destroy(line.gameObject);
+            Debug.Log("[노드 연결] 오른쪽 클릭으로 연결을 해제했음.");
+        }
+
+        public void DeleteNode(BlockNode node)
+        {
+            if (node == null) return;
+            System.Collections.Generic.HashSet<ConnectionLine> lines =
+                new System.Collections.Generic.HashSet<ConnectionLine>();
+
+            foreach (NodePin pin in node.inputPins)
+                if (pin != null) foreach (ConnectionLine line in pin.connections) if (line != null) lines.Add(line);
+            foreach (NodePin pin in node.outputPins)
+                if (pin != null) foreach (ConnectionLine line in pin.connections) if (line != null) lines.Add(line);
+
+            foreach (ConnectionLine line in lines) DisconnectLine(line);
+            Destroy(node.gameObject);
+            Debug.Log($"[블록 삭제] {node.blockType} 블록을 휴지통으로 삭제했음.");
+        }
         /// <summary>
         /// 출력 핀에서 연결 드래그를 시작합니다.
         /// 시작한 블록과 핀 정보를 Console에 출력합니다.
@@ -261,6 +285,8 @@ namespace NodeSystem
 
             ConnectionLine completedLine =
                 tempLine;
+
+            completedLine.EnableRightClick();
 
             tempLine = null;
             currentDraggingPin = null;

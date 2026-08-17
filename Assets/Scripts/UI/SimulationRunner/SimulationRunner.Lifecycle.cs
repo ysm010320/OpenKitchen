@@ -48,6 +48,7 @@ namespace Simulation
             }
 
             CreateSubtitleUI();
+            RefreshSimulationTMPUI();
 
             string json =
                 PlayerPrefs.GetString("SimulationData", "");

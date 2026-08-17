@@ -136,13 +136,13 @@ namespace NodeSystem
 
             Color[] colors =
             {
-                new Color(0.62f, 0.82f, 0.96f),
-                new Color(0.68f, 0.88f, 0.76f),
-                new Color(0.98f, 0.86f, 0.62f),
-                new Color(0.76f, 0.80f, 0.86f),
-                new Color(0.91f, 0.72f, 0.86f),
-                new Color(0.65f, 0.88f, 0.88f),
-                new Color(0.98f, 0.73f, 0.62f)
+                new Color(0.30f, 0.48f, 0.63f),
+                new Color(0.31f, 0.55f, 0.48f),
+                new Color(0.68f, 0.53f, 0.27f),
+                new Color(0.41f, 0.42f, 0.49f),
+                new Color(0.61f, 0.40f, 0.55f),
+                new Color(0.28f, 0.55f, 0.57f),
+                new Color(0.68f, 0.38f, 0.30f)
             };
 
             for (int i = 0; i < types.Length; i++)
@@ -181,7 +181,7 @@ namespace NodeSystem
                     existingText.text = GetKoreanBlockLabel(blockType);
                     existingText.fontSize = 14;
                     existingText.fontStyle = FontStyle.Bold;
-                    existingText.color = new Color(0.16f, 0.18f, 0.22f);
+                    existingText.color = Color.white;
                 }
 
                 RectTransform existingRect = existingButton.GetComponent<RectTransform>();
@@ -295,7 +295,7 @@ namespace NodeSystem
                 Resources.GetBuiltinResource<Font>(
                     "LegacyRuntime.ttf"
                 );
-            text.color = Color.black;
+            text.color = Color.white;
             text.fontSize = 14;
             text.fontStyle = FontStyle.Bold;
             text.alignment =
@@ -406,7 +406,7 @@ namespace NodeSystem
                 buttonObject.GetComponent<Image>();
 
             image.color =
-                new Color(1f, 0.8f, 0.2f);
+                new Color(1f, 0.9569f, 0.8392f);
 
             Button button =
                 buttonObject.GetComponent<Button>();
@@ -456,6 +456,63 @@ namespace NodeSystem
                 TextAnchor.MiddleCenter;
             text.resizeTextForBestFit = true;
             text.raycastTarget = false;
+        }
+
+        /// <summary>블록을 끌어다 놓아 삭제하는 휴지통 영역을 만들었음.</summary>
+        private void CreateTrashZone()
+        {
+            Canvas canvas = FindObjectOfType<Canvas>();
+            if (canvas == null) return;
+
+            Transform existing = canvas.transform.Find("BlockTrashZone");
+            GameObject trashObject;
+            if (existing != null)
+            {
+                trashObject = existing.gameObject;
+            }
+            else
+            {
+                trashObject = new GameObject(
+                    "BlockTrashZone", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                trashObject.transform.SetParent(canvas.transform, false);
+            }
+
+            trashZoneRect = trashObject.GetComponent<RectTransform>();
+            trashZoneRect.anchorMin = new Vector2(1f, 0f);
+            trashZoneRect.anchorMax = new Vector2(1f, 0f);
+            trashZoneRect.pivot = new Vector2(1f, 0f);
+            // 오른쪽 아래 저장 버튼과 겹치지 않도록 그 위에 배치했음.
+            trashZoneRect.anchoredPosition = new Vector2(-24f, 112f);
+            trashZoneRect.sizeDelta = new Vector2(180f, 72f);
+
+            Image image = trashObject.GetComponent<Image>();
+            image.color = new Color(0.45f, 0.20f, 0.22f, 0.96f);
+            image.raycastTarget = false;
+
+            Transform labelTransform = trashObject.transform.Find("Label");
+            Text label;
+            if (labelTransform == null)
+            {
+                GameObject labelObject = new GameObject(
+                    "Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+                labelObject.transform.SetParent(trashObject.transform, false);
+                label = labelObject.GetComponent<Text>();
+            }
+            else label = labelTransform.GetComponent<Text>();
+
+            RectTransform labelRect = label.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            label.text = "블록 휴지통";
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 20;
+            label.fontStyle = FontStyle.Bold;
+            label.color = Color.white;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.raycastTarget = false;
+            trashObject.SetActive(true);
         }
     }
 }

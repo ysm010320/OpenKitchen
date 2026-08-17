@@ -588,6 +588,7 @@ MonoBehaviour:
   populationGuestBlockPrefab: {fileID: 8231370383742261844, guid: 238173e02731fc64a8ef28064f578f3c, type: 3}
   foodComplaintBlockPrefab: {fileID: 8231370383742261844, guid: bdad44a1d1d9c384aade7b9318caf4a0, type: 3}
   connectionLinePrefab: {fileID: 3122227372749782375, guid: b9b7ac59c2ddf474d8b14f55abd6ffc3, type: 3}
+  blockEditorFont: {fileID: 11400000, guid: 58a6fa831fb72614c916763beb12dc30, type: 2}
 --- !u!114 &423953971
 MonoBehaviour:
   m_ObjectHideFlags: 0
