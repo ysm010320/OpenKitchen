@@ -29,6 +29,12 @@ namespace Simulation
         public GameObject guestPrefab;
         public GameObject maleGuestPrefab;
         public GameObject femaleGuestPrefab;
+
+        [Header("Pop System Pro 성별 캐릭터 목록")]
+        [Tooltip("Man_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
+        public GameObject[] maleGuestPrefabs;
+        [Tooltip("Girl_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
+        public GameObject[] femaleGuestPrefabs;
         public GameObject kitchenCounterPrefab;
         public GameObject tablePrefab;
         public GameObject chickenPrefab;
@@ -72,6 +78,75 @@ namespace Simulation
 
         private List<List<TestGuest>> guestTeams =
             new List<List<TestGuest>>();
+
+        /// <summary>성별 목록 안에서 캐릭터 프리팹 하나를 무작위로 선택했음.</summary>
+        private GameObject GetRandomGuestPrefab(bool isFemale)
+        {
+            GameObject[] candidates = isFemale
+                ? femaleGuestPrefabs
+                : maleGuestPrefabs;
+
+            if (candidates != null && candidates.Length > 0)
+            {
+                int startIndex = Random.Range(0, candidates.Length);
+                for (int offset = 0; offset < candidates.Length; offset++)
+                {
+                    GameObject candidate = candidates[(startIndex + offset) % candidates.Length];
+                    if (candidate != null)
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return isFemale ? femaleGuestPrefab : maleGuestPrefab;
+        }
+
+        /// <summary>손님 위치 아래의 Floor/Ground 콜라이더를 찾아 실제 바닥 표면 높이를 계산했음.</summary>
+        private float GetRestaurantFloorHeight(Vector3 position)
+        {
+            Vector3 rayOrigin = new Vector3(position.x, position.y + 10f, position.z);
+            RaycastHit[] hits = Physics.RaycastAll(
+                rayOrigin,
+                Vector3.down,
+                50f,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore
+            );
+
+            float bestFloorY = float.NegativeInfinity;
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider == null) continue;
+                string objectName = hit.collider.gameObject.name;
+                if (objectName.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) < 0 &&
+                    objectName.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                if (hit.point.y > bestFloorY)
+                {
+                    bestFloorY = hit.point.y;
+                }
+            }
+
+            if (!float.IsNegativeInfinity(bestFloorY))
+            {
+                return bestFloorY;
+            }
+
+            GameObject floor = GameObject.Find("Floor");
+            if (floor != null)
+            {
+                Collider floorCollider = floor.GetComponent<Collider>();
+                if (floorCollider != null) return floorCollider.bounds.max.y;
+                Renderer floorRenderer = floor.GetComponent<Renderer>();
+                if (floorRenderer != null) return floorRenderer.bounds.max.y;
+            }
+
+            return 0f;
+        }
 
         private Dictionary<int, TableOrderData> tableOrders =
             new Dictionary<int, TableOrderData>();

@@ -45,10 +45,7 @@ namespace Simulation
                 GameObject guestObj;
                 bool isFemale = i < fCount;
 
-                GameObject prefabToUse =
-                    isFemale
-                        ? femaleGuestPrefab
-                        : maleGuestPrefab;
+                GameObject prefabToUse = GetRandomGuestPrefab(isFemale);
 
                 if (prefabToUse != null)
                 {
@@ -85,7 +82,7 @@ namespace Simulation
                         guestSpawnPoint.position +
                         new Vector3(
                             i * 0.8f,
-                            -0.5f,
+                            0f,
                             0f
                         );
 
@@ -110,6 +107,10 @@ namespace Simulation
                     guest =
                         guestObj.AddComponent<TestGuest>();
                 }
+
+                guest.SnapFeetToFloor(
+                    GetRestaurantFloorHeight(guestObj.transform.position)
+                );
 
                 activeGuests.Add(guest);
                 currentTeamGuests.Add(guest);

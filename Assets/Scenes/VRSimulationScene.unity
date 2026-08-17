@@ -45279,6 +45279,25 @@ MonoBehaviour:
   guestPrefab: {fileID: 7501788059647666026, guid: bcc8c8f342f71a7439ac0579aa86f030, type: 3}
   maleGuestPrefab: {fileID: 1616406060653692748, guid: f71041fd118fbb34aa9d2dd6a1d96fce, type: 3}
   femaleGuestPrefab: {fileID: 6584613354768528393, guid: bae26acf817c6dc4e82f95d9ef4ab46a, type: 3}
+  maleGuestPrefabs:
+  - {fileID: 1827872793774624, guid: 46ba8e467d46c054f9e98eff188bb9f4, type: 3}
+  - {fileID: 1940038196959754, guid: 6c7ab42091ad05443ad1aa3327f8aeb5, type: 3}
+  - {fileID: 1156451203017756, guid: 5bf658aefb972ea4eaaedccf926b7b2d, type: 3}
+  - {fileID: 1605897685680750, guid: 5e4c07454535f6b45acd563f7f6f2077, type: 3}
+  - {fileID: 1022279857585308, guid: 9b3a155799ad4b94d958252341837328, type: 3}
+  - {fileID: 1667333935306140, guid: c946ba72a9b10b8498a6ab3becaa48d0, type: 3}
+  - {fileID: 1793828021104636, guid: 030120e2b4bf7c24bb2eaf7ba969252c, type: 3}
+  - {fileID: 1260956091718064, guid: 3403269219484864e8cc366279df4a9a, type: 3}
+  - {fileID: 1202797165318928, guid: abf1026d7db21df4b814b0a0caa6c278, type: 3}
+  - {fileID: 1127590520336020, guid: bc4d24837da17a742a8801e529251b59, type: 3}
+  femaleGuestPrefabs:
+  - {fileID: 1655902938134072, guid: fa90b10d7c8dd6c40894d9130b1951d3, type: 3}
+  - {fileID: 1593202403396074, guid: 7756e68d287495341a9b6d0c01c7d299, type: 3}
+  - {fileID: 1531948837419858, guid: 6a9d5d201fe498048b4db4cfdfd6ab3d, type: 3}
+  - {fileID: 1287610550305064, guid: 64c9d0f81c49c114fa0852898ac4f44f, type: 3}
+  - {fileID: 1632352051564546, guid: 44b0b88a7d06ddd48b4b91c0b0bb89d2, type: 3}
+  - {fileID: 1221428271248810, guid: 8ecbb6afd2b45cc4e873b0a23c3c0b27, type: 3}
+  - {fileID: 1166561129063992, guid: 3b58b79ee4ffa6d43b242038d39f341b, type: 3}
   kitchenCounterPrefab: {fileID: 788754586}
   tablePrefab: {fileID: 625589536}
   chickenPrefab: {fileID: 7575422191923684707, guid: 20f932fc035f7e24e830fdd9ce8cfea1, type: 3}
@@ -45291,10 +45310,12 @@ MonoBehaviour:
   kitchenUIPoint: {fileID: 1124789179}
   kitchenSignLocalPosition: {x: 2, y: -2, z: 2}
   cookingUILocalPosition: {x: 2, y: 0.7, z: 2}
+  foodSpawnHeightOffset: -0.18
+  simulationUIFont: {fileID: 11400000, guid: 58a6fa831fb72614c916763beb12dc30, type: 2}
   isDialogueTouched: 0
   complaintBubblePrefab: {fileID: 0}
   complaintCheckInterval: 1
-  simulationUIFont: {fileID: 11400000, guid: 58a6fa831fb72614c916763beb12dc30, type: 2}
+  complaintDelayAfterOrder: 3
 --- !u!4 &888663885
 Transform:
   m_ObjectHideFlags: 0
@@ -113256,18 +113277,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 887276440}
     m_Modifications:
-    - target: {fileID: 4895679455239885406, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
-      propertyPath: m_StaticEditorFlags
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 5368958051886206957, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
-      propertyPath: m_StaticEditorFlags
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 8764787407047417950, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
-      propertyPath: m_StaticEditorFlags
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 2681489102926830140, guid: f91e798fbad836942b7eb2ef4b726a66, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 1
@@ -113341,6 +113350,18 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8308963511426347581, guid: f91e798fbad836942b7eb2ef4b726a66, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4895679455239885406, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5368958051886206957, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8764787407047417950, guid: f365f0a13f84f59438cf0c635056819c, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 1
       objectReference: {fileID: 0}

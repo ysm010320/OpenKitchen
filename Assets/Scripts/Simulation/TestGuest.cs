@@ -10,6 +10,12 @@ namespace Simulation
     public class TestGuest : MonoBehaviour
     {
         public bool isMoving = false;
+        private Animator[] characterAnimators;
+
+        private void Awake()
+        {
+            characterAnimators = GetComponentsInChildren<Animator>(true);
+        }
 
         public int guestId;
         public int currentTableId = -1;
@@ -174,12 +180,6 @@ namespace Simulation
         /// </summary>
         public void Sit(System.Action onComplete)
         {
-            transform.position = new Vector3(
-                transform.position.x,
-                transform.position.y - 0.5f,
-                transform.position.z
-            );
-
             StartCoroutine(
                 WaitRoutine(
                     1f,
@@ -205,7 +205,6 @@ namespace Simulation
             StopAllCoroutines();
             SetState(GuestState.Leaving);
 
-            transform.position += Vector3.up * 0.5f;
             exitPosition.y = transform.position.y;
 
             Vector3[] path =
@@ -221,12 +220,42 @@ namespace Simulation
             StartCoroutine(MovePathRoutine(path, onComplete));
         }
 
+        /// <summary>
+        /// 캐릭터마다 다른 루트 피벗 높이를 렌더러 발끝 기준으로 보정해 처음부터 바닥에 붙였음.
+        /// </summary>
+        public void SnapFeetToFloor(float floorY)
+        {
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds combinedBounds = new Bounds();
+
+            foreach (Renderer characterRenderer in renderers)
+            {
+                if (characterRenderer == null) continue;
+                if (!hasBounds)
+                {
+                    combinedBounds = characterRenderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combinedBounds.Encapsulate(characterRenderer.bounds);
+                }
+            }
+
+            if (!hasBounds) return;
+
+            float heightCorrection = floorY - combinedBounds.min.y;
+            transform.position += Vector3.up * heightCorrection;
+        }
+
         private IEnumerator MovePathRoutine(
             Vector3[] path,
             System.Action onComplete
         )
         {
             isMoving = true;
+            PlayWalkAnimation();
 
             foreach (Vector3 target in path)
             {
@@ -237,6 +266,17 @@ namespace Simulation
                     ) > 0.1f
                 )
                 {
+                    Vector3 moveDirection = target - transform.position;
+                    moveDirection.y = 0f;
+                    if (moveDirection.sqrMagnitude > 0.001f)
+                    {
+                        transform.rotation = Quaternion.Slerp(
+                            transform.rotation,
+                            Quaternion.LookRotation(moveDirection),
+                            12f * Time.deltaTime
+                        );
+                    }
+
                     transform.position =
                         Vector3.MoveTowards(
                             transform.position,
@@ -249,7 +289,48 @@ namespace Simulation
             }
 
             isMoving = false;
+            StopCharacterAnimation();
             onComplete?.Invoke();
+        }
+
+        /// <summary>프리팹마다 다른 기본 상태 대신 이동할 때 walk 상태를 강제로 재생했음.</summary>
+        private void PlayWalkAnimation()
+        {
+            if (characterAnimators == null || characterAnimators.Length == 0)
+            {
+                characterAnimators = GetComponentsInChildren<Animator>(true);
+            }
+
+            int walkState = Animator.StringToHash("Base Layer.walk");
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator == null || animator.runtimeAnimatorController == null) continue;
+                animator.enabled = true;
+                animator.applyRootMotion = false;
+                animator.speed = 1f;
+                if (animator.HasState(0, walkState))
+                {
+                    animator.Play(walkState, 0, 0f);
+                }
+                else
+                {
+                    animator.Play("walk", 0, 0f);
+                }
+                animator.Update(0f);
+            }
+        }
+
+        /// <summary>테이블 또는 좌석에 도착하면 캐릭터 애니메이션을 즉시 멈췄음.</summary>
+        private void StopCharacterAnimation()
+        {
+            if (characterAnimators == null) return;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null)
+                {
+                    animator.speed = 0f;
+                }
+            }
         }
 
         /// <summary>

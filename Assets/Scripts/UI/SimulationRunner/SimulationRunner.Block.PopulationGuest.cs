@@ -234,10 +234,7 @@ namespace Simulation
             int localIndex
         )
         {
-            GameObject prefabToUse =
-                isFemale
-                    ? femaleGuestPrefab
-                    : maleGuestPrefab;
+            GameObject prefabToUse = GetRandomGuestPrefab(isFemale);
 
             GameObject guestObj;
 
@@ -311,6 +308,10 @@ namespace Simulation
                 guest =
                     guestObj.AddComponent<TestGuest>();
             }
+
+            guest.SnapFeetToFloor(
+                GetRestaurantFloorHeight(guestObj.transform.position)
+            );
 
             return guest;
         }
