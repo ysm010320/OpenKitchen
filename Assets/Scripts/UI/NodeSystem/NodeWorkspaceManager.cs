@@ -118,7 +118,7 @@ namespace NodeSystem
             Image workspaceImage = GetComponent<Image>();
             if (workspaceImage != null)
             {
-                workspaceImage.raycastTarget = false;
+                workspaceImage.raycastTarget = true;
             }
 
             foreach (Canvas canvas in FindObjectsByType<Canvas>(
