@@ -13,12 +13,32 @@ using Object = UnityEngine.Object;
 [InitializeOnLoad]
 public static class BlockEditorEditModeUpdater
 {
+    private static bool refreshQueued;
+
     static BlockEditorEditModeUpdater()
     {
-        EditorApplication.delayCall += RefreshOpenScenes;
-        EditorApplication.delayCall += RunBlockCreationAndConnectionTestOnce;
+        QueueRefresh();
         EditorSceneManager.sceneOpened += (_, __) =>
-            EditorApplication.delayCall += RefreshOpenScenes;
+            QueueRefresh();
+        EditorApplication.projectChanged += QueueRefresh;
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                QueueRefresh();
+            }
+        };
+    }
+
+    private static void QueueRefresh()
+    {
+        if (refreshQueued || EditorApplication.isPlayingOrWillChangePlaymode) return;
+        refreshQueued = true;
+        EditorApplication.delayCall += () =>
+        {
+            refreshQueued = false;
+            RefreshOpenScenes();
+        };
     }
 
     [MenuItem("Block/블록 생성 및 연결 테스트")]
@@ -145,6 +165,13 @@ public static class BlockEditorEditModeUpdater
             string typeName = behaviour.GetType().FullName;
             if (typeName == "NodeSystem.NodeWorkspaceManager")
             {
+                Canvas editorCanvas = behaviour.GetComponentInParent<Canvas>(true);
+                if (editorCanvas != null && editorCanvas.transform.localScale.sqrMagnitude < 0.01f)
+                {
+                    editorCanvas.transform.localScale = Vector3.one;
+                    EditorUtility.SetDirty(editorCanvas.transform);
+                }
+
                 // 플레이하지 않아도 압축 블록 버튼을 씬 오브젝트로 생성해서 그대로 저장했음.
                 behaviour.SendMessage(
                     "CreateFoodButtons",
@@ -158,6 +185,26 @@ public static class BlockEditorEditModeUpdater
                     "CreateTrashZone",
                     SendMessageOptions.DontRequireReceiver
                 );
+                NodeSystem.NodeWorkspaceManager workspaceManager =
+                    behaviour as NodeSystem.NodeWorkspaceManager;
+                if (workspaceManager != null)
+                {
+                    // 저장된 작업 블록은 플레이할 때만 불러오므로 편집 씬에 섞인 노드와 선을 제거했음.
+                    if (workspaceManager.nodeLayer != null)
+                    {
+                        for (int i = workspaceManager.nodeLayer.childCount - 1; i >= 0; i--)
+                        {
+                            Object.DestroyImmediate(workspaceManager.nodeLayer.GetChild(i).gameObject);
+                        }
+                    }
+                    if (workspaceManager.lineLayer != null)
+                    {
+                        for (int i = workspaceManager.lineLayer.childCount - 1; i >= 0; i--)
+                        {
+                            Object.DestroyImmediate(workspaceManager.lineLayer.GetChild(i).gameObject);
+                        }
+                    }
+                }
                 behaviour.SendMessage(
                     "RefreshExistingEditorUI",
                     SendMessageOptions.DontRequireReceiver
