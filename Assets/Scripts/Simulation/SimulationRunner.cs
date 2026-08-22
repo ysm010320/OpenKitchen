@@ -30,11 +30,21 @@ namespace Simulation
         public GameObject maleGuestPrefab;
         public GameObject femaleGuestPrefab;
 
+        [Header("손님 크기")]
+        [Tooltip("식당 가구 비율에 맞춰 생성된 모든 손님의 원본 크기에 곱했음.")]
+        [Range(0.8f, 1.5f)]
+        public float guestScaleMultiplier = 1f;
+
         [Header("Pop System Pro 성별 캐릭터 목록")]
         [Tooltip("Man_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
         public GameObject[] maleGuestPrefabs;
         [Tooltip("Girl_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
         public GameObject[] femaleGuestPrefabs;
+
+        [Header("손님 착석 애니메이션")]
+        [Tooltip("MoCapCentral의 서 있는 자세에서 테이블 의자로 앉는 Animator Controller")]
+        public RuntimeAnimatorController seatedGuestController;
+
         public GameObject kitchenCounterPrefab;
         public GameObject tablePrefab;
         public GameObject chickenPrefab;
@@ -147,6 +157,7 @@ namespace Simulation
 
             return 0f;
         }
+
 
         private Dictionary<int, TableOrderData> tableOrders =
             new Dictionary<int, TableOrderData>();

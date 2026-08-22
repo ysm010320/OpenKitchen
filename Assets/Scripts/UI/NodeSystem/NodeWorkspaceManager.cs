@@ -55,10 +55,31 @@ namespace NodeSystem
         private ConnectionLine tempLine;
         private RectTransform trashZoneRect;
 
+        [Header("블록 휴지통 이미지")]
+        [SerializeField] private Sprite trashClosedSprite;
+        [SerializeField] private Sprite trashOpenSprite;
+        private Image trashZoneImage;
+
         public bool IsPointerOverTrash(Vector2 screenPosition, Camera eventCamera)
         {
             return trashZoneRect != null && trashZoneRect.gameObject.activeInHierarchy &&
                 RectTransformUtility.RectangleContainsScreenPoint(trashZoneRect, screenPosition, eventCamera);
+        }
+
+        public void UpdateTrashVisual(Vector2 screenPosition, Camera eventCamera)
+        {
+            if (trashZoneImage == null) return;
+            trashZoneImage.sprite = IsPointerOverTrash(screenPosition, eventCamera)
+                ? trashOpenSprite
+                : trashClosedSprite;
+        }
+
+        public void ResetTrashVisual()
+        {
+            if (trashZoneImage != null)
+            {
+                trashZoneImage.sprite = trashClosedSprite;
+            }
         }
 
         /// <summary>

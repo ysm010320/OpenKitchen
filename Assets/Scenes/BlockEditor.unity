@@ -1246,6 +1246,8 @@ MonoBehaviour:
   foodComplaintBlockPrefab: {fileID: 8231370383742261844, guid: bdad44a1d1d9c384aade7b9318caf4a0, type: 3}
   connectionLinePrefab: {fileID: 3122227372749782375, guid: b9b7ac59c2ddf474d8b14f55abd6ffc3, type: 3}
   blockEditorFont: {fileID: 11400000, guid: 58a6fa831fb72614c916763beb12dc30, type: 2}
+  trashClosedSprite: {fileID: 21300000, guid: 3f46a18d1234b7c4ea136efd4b7d498d, type: 3}
+  trashOpenSprite: {fileID: 21300000, guid: 83d55e0af83c3f74b848f6465a802649, type: 3}
 --- !u!114 &423953971
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1387,7 +1389,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.45, g: 0.2, b: 0.22, a: 0.96}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

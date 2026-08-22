@@ -11,10 +11,42 @@ namespace Simulation
     {
         public bool isMoving = false;
         private Animator[] characterAnimators;
+        private RuntimeAnimatorController[] movementControllers;
+        private RuntimeAnimatorController seatedController;
+        private Transform currentSeatTransform;
+        private ChairSeatAnchor currentChairAnchor;
+        private Transform guestOriginalParent;
+        private bool restaurantScaleApplied;
 
         private void Awake()
         {
+            guestOriginalParent = transform.parent;
             characterAnimators = GetComponentsInChildren<Animator>(true);
+            movementControllers = new RuntimeAnimatorController[characterAnimators.Length];
+            for (int i = 0; i < characterAnimators.Length; i++)
+            {
+                if (characterAnimators[i] != null)
+                {
+                    movementControllers[i] = characterAnimators[i].runtimeAnimatorController;
+                }
+            }
+            EnsureCharacterCollider();
+        }
+
+        /// <summary>테이블 도착 후 사용할 MoCapCentral 착석 컨트롤러를 연결했음.</summary>
+        public void ConfigureSeatedAnimation(RuntimeAnimatorController controller)
+        {
+            seatedController = controller;
+        }
+
+        /// <summary>서로 다른 손님 프리팹의 원본 비율을 유지하면서 식당에 맞게 한 번만 키웠음.</summary>
+        public void ApplyRestaurantScale(float scaleMultiplier)
+        {
+            if (restaurantScaleApplied) return;
+
+            float safeMultiplier = Mathf.Clamp(scaleMultiplier, 0.8f, 1.5f);
+            transform.localScale *= safeMultiplier;
+            restaurantScaleApplied = true;
         }
 
         public int guestId;
@@ -159,7 +191,10 @@ namespace Simulation
                 return;
             }
 
-            Vector3 target = seatTransform.position;
+            currentSeatTransform = seatTransform;
+            currentChairAnchor = seatTransform.GetComponent<ChairSeatAnchor>();
+
+            Vector3 target = seatTransform.position - seatTransform.forward * 0.45f;
             target.y = transform.position.y;
 
             Vector3[] path =
@@ -180,18 +215,182 @@ namespace Simulation
         /// </summary>
         public void Sit(System.Action onComplete)
         {
-            StartCoroutine(
-                WaitRoutine(
-                    1f,
-                    () =>
+            StartCoroutine(SitOnChairRoutine(onComplete));
+        }
+
+        private IEnumerator SitOnChairRoutine(System.Action onComplete)
+        {
+            Transform chair = currentChairAnchor != null
+                ? currentChairAnchor.chair
+                : null;
+
+            if (chair != null)
+            {
+                Vector3 pulledPosition =
+                    currentChairAnchor.chairRestPosition -
+                    currentSeatTransform.forward * 0.32f;
+                yield return MoveChairRoutine(chair, pulledPosition, 0.3f, false);
+            }
+
+            PlaySitAnimation();
+            yield return new WaitForSeconds(0.9f);
+
+            if (chair != null)
+            {
+                yield return MoveChairRoutine(
+                    chair,
+                    currentChairAnchor.chairRestPosition,
+                    0.55f,
+                    true
+                );
+            }
+
+            yield return new WaitForSeconds(0.15f);
+            AlignToChairSeat();
+            SetState(GuestState.WaitingForOrder);
+            onComplete?.Invoke();
+        }
+
+        /// <summary>의자를 빼거나 넣고, 넣을 때는 앉은 손님도 같은 거리만큼 이동했음.</summary>
+        private IEnumerator MoveChairRoutine(
+            Transform chair,
+            Vector3 target,
+            float duration,
+            bool moveGuestTogether
+        )
+        {
+            Vector3 start = chair.position;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+                Vector3 next = Vector3.Lerp(start, target, progress);
+                Vector3 delta = next - chair.position;
+                chair.position = next;
+                if (moveGuestTogether)
+                {
+                    transform.position += delta;
+                }
+                yield return null;
+            }
+
+            Vector3 finalDelta = target - chair.position;
+            chair.position = target;
+            if (moveGuestTogether)
+            {
+                transform.position += finalDelta;
+            }
+        }
+
+        /// <summary>움직이는 캐릭터에는 변형 MeshCollider 대신 안정적인 캡슐 충돌체를 적용했음.</summary>
+        private void EnsureCharacterCollider()
+        {
+            if (GetComponent<CapsuleCollider>() == null)
+            {
+                Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+                bool hasBounds = false;
+                Bounds bounds = new Bounds(transform.position, Vector3.one);
+                foreach (Renderer characterRenderer in renderers)
+                {
+                    if (characterRenderer == null) continue;
+                    if (!hasBounds)
                     {
-                        SetState(
-                            GuestState.WaitingForOrder
-                        );
-                        onComplete?.Invoke();
+                        bounds = characterRenderer.bounds;
+                        hasBounds = true;
                     }
-                )
-            );
+                    else
+                    {
+                        bounds.Encapsulate(characterRenderer.bounds);
+                    }
+                }
+
+                if (hasBounds)
+                {
+                    CapsuleCollider capsule = gameObject.AddComponent<CapsuleCollider>();
+                    capsule.center = transform.InverseTransformPoint(bounds.center);
+                    capsule.height = bounds.size.y;
+                    capsule.radius = Mathf.Min(bounds.size.y * 0.22f,
+                        Mathf.Max(bounds.size.x, bounds.size.z) * 0.5f);
+                }
+            }
+
+            Rigidbody body = GetComponent<Rigidbody>();
+            if (body == null) body = gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        }
+
+        /// <summary>착석 동작이 끝나면 캐릭터 루트를 의자 충돌 중심에 맞췄음.</summary>
+        private void AlignToChairSeat()
+        {
+            if (currentSeatTransform == null) return;
+
+            Rigidbody body = GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+
+            transform.rotation = currentSeatTransform.rotation;
+
+            Transform hips = null;
+            if (characterAnimators != null)
+            {
+                foreach (Animator animator in characterAnimators)
+                {
+                    if (
+                        animator != null &&
+                        animator.avatar != null &&
+                        animator.avatar.isHuman
+                    )
+                    {
+                        hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                        if (hips != null) break;
+                    }
+                }
+            }
+
+            if (hips != null)
+            {
+                transform.position +=
+                    currentSeatTransform.position - hips.position;
+            }
+            else
+            {
+                Vector3 alignedPosition = currentSeatTransform.position;
+                alignedPosition.y = transform.position.y;
+                transform.position = alignedPosition;
+            }
+
+            CapsuleCollider guestCollider = GetComponent<CapsuleCollider>();
+            BoxCollider chairCollider =
+                currentChairAnchor != null && currentChairAnchor.chair != null
+                    ? currentChairAnchor.chair.GetComponent<BoxCollider>()
+                    : null;
+            if (guestCollider != null && chairCollider != null)
+            {
+                Physics.IgnoreCollision(guestCollider, chairCollider, true);
+            }
+
+            if (currentChairAnchor != null && currentChairAnchor.chair != null)
+            {
+                transform.SetParent(currentChairAnchor.chair, true);
+            }
+
+            if (characterAnimators == null) return;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null)
+                {
+                    animator.applyRootMotion = false;
+                }
+            }
         }
 
         /// <summary>
@@ -203,7 +402,9 @@ namespace Simulation
         )
         {
             StopAllCoroutines();
+            DetachFromChair();
             SetState(GuestState.Leaving);
+            RestoreMovementControllers();
 
             exitPosition.y = transform.position.y;
 
@@ -218,6 +419,23 @@ namespace Simulation
             };
 
             StartCoroutine(MovePathRoutine(path, onComplete));
+        }
+
+        /// <summary>퇴장할 때 의자 고정을 해제하고 해당 의자와의 충돌을 복원했음.</summary>
+        private void DetachFromChair()
+        {
+            CapsuleCollider guestCollider = GetComponent<CapsuleCollider>();
+            BoxCollider chairCollider =
+                currentChairAnchor != null && currentChairAnchor.chair != null
+                    ? currentChairAnchor.chair.GetComponent<BoxCollider>()
+                    : null;
+
+            transform.SetParent(guestOriginalParent, true);
+            if (guestCollider != null && chairCollider != null)
+            {
+                Physics.IgnoreCollision(guestCollider, chairCollider, false);
+            }
+
         }
 
         /// <summary>
@@ -330,6 +548,56 @@ namespace Simulation
                 {
                     animator.speed = 0f;
                 }
+            }
+        }
+
+        /// <summary>걷기를 멈추고 MoCapCentral의 의자 착석 전환을 처음부터 재생했음.</summary>
+        private void PlaySitAnimation()
+        {
+            if (seatedController == null || characterAnimators == null) return;
+
+            const string sitStateName =
+                "Base Layer.MCU_am_Stand_Trans_SitChairTable_L02a";
+            int sitStateHash = Animator.StringToHash(sitStateName);
+
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator == null) continue;
+                animator.enabled = true;
+                animator.applyRootMotion = true;
+                animator.runtimeAnimatorController = seatedController;
+                animator.Rebind();
+                animator.Update(0f);
+                animator.speed = 1f;
+                if (animator.HasState(0, sitStateHash))
+                {
+                    animator.Play(sitStateHash, 0, 0f);
+                }
+                else
+                {
+                    animator.Play(
+                        "MCU_am_Stand_Trans_SitChairTable_L02a",
+                        0,
+                        0f
+                    );
+                }
+                animator.Update(0f);
+            }
+        }
+
+        /// <summary>퇴장할 때 캐릭터별 기존 걷기 컨트롤러로 되돌렸음.</summary>
+        private void RestoreMovementControllers()
+        {
+            if (characterAnimators == null || movementControllers == null) return;
+
+            int count = Mathf.Min(characterAnimators.Length, movementControllers.Length);
+            for (int i = 0; i < count; i++)
+            {
+                Animator animator = characterAnimators[i];
+                if (animator == null || movementControllers[i] == null) continue;
+                animator.runtimeAnimatorController = movementControllers[i];
+                animator.applyRootMotion = false;
+                animator.speed = 1f;
             }
         }
 

@@ -4,6 +4,13 @@ using UnityEngine.UI;
 
 namespace Simulation
 {
+    /// <summary>자동 생성된 좌석과 씬의 실제 의자를 연결했음.</summary>
+    public class ChairSeatAnchor : MonoBehaviour
+    {
+        public Transform chair;
+        public Vector3 chairRestPosition;
+    }
+
     /// <summary>
     /// 씬에 배치된 Table_0~Table_6의 좌석과 팀 단위 점유 상태입니다.
     /// 좌석 표식이 없으면 테이블 종류에 맞춰 런타임에 자동 생성합니다.
@@ -13,6 +20,14 @@ namespace Simulation
         public int tableId;
         public int capacity = 4;
         public List<Transform> seats = new List<Transform>();
+
+        [Header("의자 착석 위치 보정")]
+        [Tooltip("골반이 좌판 안으로 들어가지 않도록 모든 의자의 착석점을 위로 올렸음.")]
+        [SerializeField] private float seatHeightOffset = 0.18f;
+
+        [Tooltip("캐릭터가 등받이와 겹치지 않도록 착석점을 식탁 방향으로 이동했음.")]
+        [SerializeField] private float seatTowardTableOffset = 0.06f;
+
         public bool IsOccupied { get; private set; }
         public bool OrderRequested { get; private set; }
         public bool HasTakenOrder { get; set; }
@@ -188,9 +203,11 @@ namespace Simulation
                 root = rootObject.transform;
             }
 
+            CreateSeatPointsFromNearbyChairs(root);
+
             bool longTable = capacity > 4;
 
-            for (int i = 0; i < capacity; i++)
+            for (int i = seats.Count; i < capacity; i++)
             {
                 GameObject seatObject = new GameObject($"Seat_{i}");
                 Transform seat = seatObject.transform;
@@ -220,6 +237,232 @@ namespace Simulation
                 seat.localRotation = Quaternion.LookRotation(lookDirection);
                 seats.Add(seat);
             }
+        }
+
+        /// <summary>테이블 주변의 실제 의자를 찾아 앉기 시작 위치와 방향을 만들었음.</summary>
+        private void CreateSeatPointsFromNearbyChairs(Transform root)
+        {
+            GameObject restaurantProps = GameObject.Find("Resturant Props");
+            if (restaurantProps == null)
+            {
+                restaurantProps = GameObject.Find("Restaurant Props");
+            }
+
+            Transform[] allTransforms = restaurantProps != null
+                ? restaurantProps.GetComponentsInChildren<Transform>(true)
+                : FindObjectsByType<Transform>(
+                    FindObjectsInactive.Exclude,
+                    FindObjectsSortMode.None
+                );
+            List<Transform> nearbyChairs = new List<Transform>();
+
+            foreach (Transform candidate in allTransforms)
+            {
+                if (candidate == null || candidate == transform) continue;
+                string candidateName = candidate.name;
+                if (!candidateName.Contains("Chair") ||
+                    candidateName.Contains("SeatPoint"))
+                {
+                    continue;
+                }
+
+                if (!IsClosestTableForChair(candidate.position))
+                {
+                    continue;
+                }
+
+                Vector3 difference = candidate.position - transform.position;
+                difference.y = 0f;
+                if (difference.sqrMagnitude <= 9f)
+                {
+                    bool sameChairAlreadyAdded = false;
+                    foreach (Transform addedChair in nearbyChairs)
+                    {
+                        if (HorizontalDistanceSquared(
+                            addedChair.position,
+                            candidate.position
+                        ) < 0.04f)
+                        {
+                            sameChairAlreadyAdded = true;
+                            break;
+                        }
+                    }
+
+                    if (!sameChairAlreadyAdded)
+                    {
+                        nearbyChairs.Add(candidate);
+                    }
+                }
+            }
+
+            nearbyChairs.Sort((left, right) =>
+            {
+                float leftDistance = HorizontalDistanceSquared(
+                    left.position,
+                    transform.position
+                );
+                float rightDistance = HorizontalDistanceSquared(
+                    right.position,
+                    transform.position
+                );
+                return leftDistance.CompareTo(rightDistance);
+            });
+
+            int chairCount = Mathf.Min(capacity, nearbyChairs.Count);
+            for (int i = 0; i < chairCount; i++)
+            {
+                Transform chair = nearbyChairs[i];
+                Vector3 towardTable = transform.position - chair.position;
+                towardTable.y = 0f;
+                if (towardTable.sqrMagnitude < 0.001f) continue;
+                towardTable.Normalize();
+
+                GameObject seatObject = new GameObject($"Seat_{i}_Chair");
+                Transform seat = seatObject.transform;
+                seat.SetParent(root, true);
+                seat.position =
+                    GetChairCollisionCenter(chair) +
+                    Vector3.up * seatHeightOffset +
+                    towardTable * seatTowardTableOffset;
+                seat.rotation = Quaternion.LookRotation(towardTable);
+                ChairSeatAnchor anchor = seatObject.AddComponent<ChairSeatAnchor>();
+                anchor.chair = chair;
+                anchor.chairRestPosition = chair.position;
+                seats.Add(seat);
+            }
+        }
+
+        /// <summary>한 의자가 여러 테이블에 중복 배정되지 않도록 가장 가까운 Table만 허용했음.</summary>
+        private bool IsClosestTableForChair(Vector3 chairPosition)
+        {
+            Transform closestTable = null;
+            float closestDistance = float.PositiveInfinity;
+
+            for (int id = 0; id <= 6; id++)
+            {
+                GameObject tableObject = GameObject.Find($"Table_{id}");
+                if (tableObject == null) continue;
+
+                float distance = HorizontalDistanceSquared(
+                    chairPosition,
+                    tableObject.transform.position
+                );
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closestTable = tableObject.transform;
+                }
+            }
+
+            return closestTable == null || closestTable == transform;
+        }
+
+        /// <summary>의자 렌더러를 감싸는 충돌 박스를 만들고 실제 좌석 중심을 반환했음.</summary>
+        private static Vector3 GetChairCollisionCenter(Transform chair)
+        {
+            Renderer[] renderers = chair.GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds chairBounds = new Bounds(chair.position, Vector3.one);
+
+            foreach (Renderer chairRenderer in renderers)
+            {
+                if (chairRenderer == null) continue;
+                if (!hasBounds)
+                {
+                    chairBounds = chairRenderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    chairBounds.Encapsulate(chairRenderer.bounds);
+                }
+            }
+
+            if (!hasBounds) return chair.position;
+
+            BoxCollider collision = chair.GetComponent<BoxCollider>();
+            if (collision == null)
+            {
+                collision = chair.gameObject.AddComponent<BoxCollider>();
+                collision.center = chair.InverseTransformPoint(chairBounds.center);
+                Vector3 scale = chair.lossyScale;
+                collision.size = new Vector3(
+                    chairBounds.size.x / Mathf.Max(0.001f, Mathf.Abs(scale.x)),
+                    chairBounds.size.y / Mathf.Max(0.001f, Mathf.Abs(scale.y)),
+                    chairBounds.size.z / Mathf.Max(0.001f, Mathf.Abs(scale.z))
+                );
+            }
+
+            Rigidbody chairBody = chair.GetComponent<Rigidbody>();
+            if (chairBody == null)
+            {
+                chairBody = chair.gameObject.AddComponent<Rigidbody>();
+            }
+            chairBody.isKinematic = true;
+            chairBody.useGravity = false;
+            chairBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+
+            Vector3 seatCenter = collision.bounds.center;
+            seatCenter.y =
+                collision.bounds.min.y +
+                collision.bounds.size.y * 0.48f;
+            return seatCenter;
+        }
+
+        private static float HorizontalDistanceSquared(Vector3 first, Vector3 second)
+        {
+            Vector3 difference = first - second;
+            difference.y = 0f;
+            return difference.sqrMagnitude;
+        }
+
+        /// <summary>의자 중심을 사용하되 몸통이 테이블 경계 안으로 들어가지 않게 제한했음.</summary>
+        private Vector3 GetSafeSeatPosition(
+            Vector3 chairCenter,
+            Vector3 towardTable
+        )
+        {
+            Renderer[] tableRenderers = GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds tableBounds = new Bounds(transform.position, Vector3.one);
+
+            foreach (Renderer tableRenderer in tableRenderers)
+            {
+                if (tableRenderer == null) continue;
+                if (!hasBounds)
+                {
+                    tableBounds = tableRenderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    tableBounds.Encapsulate(tableRenderer.bounds);
+                }
+            }
+
+            if (!hasBounds) return chairCenter;
+
+            Vector3 awayFromTable = -towardTable;
+            awayFromTable.y = 0f;
+            awayFromTable.Normalize();
+
+            float tableRadius =
+                Mathf.Abs(awayFromTable.x) * tableBounds.extents.x +
+                Mathf.Abs(awayFromTable.z) * tableBounds.extents.z;
+            float safeDistance = tableRadius + 0.34f;
+            Vector3 fromTable = chairCenter - tableBounds.center;
+            fromTable.y = 0f;
+            float currentDistance = Vector3.Dot(fromTable, awayFromTable);
+
+            if (currentDistance < safeDistance)
+            {
+                Vector3 safePosition =
+                    tableBounds.center + awayFromTable * safeDistance;
+                safePosition.y = chairCenter.y;
+                return safePosition;
+            }
+
+            return chairCenter;
         }
     }
 }

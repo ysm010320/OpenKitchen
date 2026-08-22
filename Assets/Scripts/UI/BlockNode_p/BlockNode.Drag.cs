@@ -118,6 +118,11 @@ namespace NodeSystem
             rectTransform.anchoredPosition =
                 localPointerPosition + dragOffset;
 
+            NodeWorkspaceManager.Instance?.UpdateTrashVisual(
+                eventData.position,
+                eventData.pressEventCamera
+            );
+
             UpdateAllConnections();
         }
 
@@ -137,6 +142,7 @@ namespace NodeSystem
             isDraggingBlock = false;
 
             NodeWorkspaceManager manager = NodeWorkspaceManager.Instance;
+            manager?.ResetTrashVisual();
             if (manager != null && manager.IsPointerOverTrash(
                 eventData.position, eventData.pressEventCamera))
             {
