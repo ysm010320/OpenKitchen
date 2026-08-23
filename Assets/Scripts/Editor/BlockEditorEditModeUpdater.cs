@@ -173,18 +173,9 @@ public static class BlockEditorEditModeUpdater
                 }
 
                 // 플레이하지 않아도 압축 블록 버튼을 씬 오브젝트로 생성해서 그대로 저장했음.
-                behaviour.SendMessage(
-                    "CreateFoodButtons",
-                    SendMessageOptions.DontRequireReceiver
-                );
-                behaviour.SendMessage(
-                    "CreateInGameRunButton",
-                    SendMessageOptions.DontRequireReceiver
-                );
-                behaviour.SendMessage(
-                    "CreateTrashZone",
-                    SendMessageOptions.DontRequireReceiver
-                );
+                InvokeMethod(behaviour, "CreateFoodButtons");
+                InvokeMethod(behaviour, "CreateInGameRunButton");
+                InvokeMethod(behaviour, "CreateTrashZone");
                 NodeSystem.NodeWorkspaceManager workspaceManager =
                     behaviour as NodeSystem.NodeWorkspaceManager;
                 if (workspaceManager != null)
@@ -205,19 +196,6 @@ public static class BlockEditorEditModeUpdater
                         }
                     }
                 }
-                behaviour.SendMessage(
-                    "RefreshExistingEditorUI",
-                    SendMessageOptions.DontRequireReceiver
-                );
-                EditorUtility.SetDirty(behaviour.gameObject);
-                changed = true;
-            }
-            else if (typeName == "NodeSystem.BlockNode")
-            {
-                behaviour.SendMessage(
-                    "RefreshEditorVisuals",
-                    SendMessageOptions.DontRequireReceiver
-                );
                 EditorUtility.SetDirty(behaviour.gameObject);
                 changed = true;
             }
@@ -231,6 +209,26 @@ public static class BlockEditorEditModeUpdater
         }
 
         SceneView.RepaintAll();
+    }
+
+    private static void InvokeMethod(object target, string methodName)
+    {
+        if (target == null) return;
+        MethodInfo method = target.GetType().GetMethod(
+            methodName,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+        );
+        if (method != null)
+        {
+            try
+            {
+                method.Invoke(target, null);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[{target.GetType().Name}.{methodName}] 호출 실패: {ex.Message}");
+            }
+        }
     }
 
     /// <summary>현재 압축 블록 에디터에서 쓰지 않는 구형 생성 버튼을 씬에서 삭제합니다.</summary>

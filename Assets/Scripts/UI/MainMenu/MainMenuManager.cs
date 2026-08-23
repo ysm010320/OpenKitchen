@@ -87,10 +87,10 @@ public class MainMenuManager : MonoBehaviour
         if (inputModule == null)
             inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
 
-        inputModule.enabled = false;
-        inputModule.UnassignActions();
-        inputModule.actionsAsset = null;
-        inputModule.AssignDefaultActions();
+        if (inputModule.actionsAsset == null)
+        {
+            inputModule.AssignDefaultActions();
+        }
         inputModule.enabled = true;
 
         Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);

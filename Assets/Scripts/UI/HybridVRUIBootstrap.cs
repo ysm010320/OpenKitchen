@@ -68,23 +68,43 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
         }
 
+        bool xrActive = XRSettings.isDeviceActive;
+
         InputSystemUIInputModule desktopModule =
             eventSystem.GetComponent<InputSystemUIInputModule>();
-        if (desktopModule != null)
+        if (desktopModule == null)
         {
-            desktopModule.enabled = false;
+            desktopModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
         }
 
         XRUIInputModule xrModule = eventSystem.GetComponent<XRUIInputModule>();
-        if (xrModule == null)
-        {
-            xrModule = eventSystem.gameObject.AddComponent<XRUIInputModule>();
-        }
 
-        xrModule.enableXRInput = true;
-        xrModule.enableMouseInput = true;
-        xrModule.enableTouchInput = true;
-        xrModule.enabled = true;
+        if (xrActive)
+        {
+            if (desktopModule != null)
+            {
+                desktopModule.enabled = false;
+            }
+
+            if (xrModule == null)
+            {
+                xrModule = eventSystem.gameObject.AddComponent<XRUIInputModule>();
+            }
+
+            xrModule.enableXRInput = true;
+            xrModule.enableMouseInput = true;
+            xrModule.enableTouchInput = true;
+            xrModule.enabled = true;
+        }
+        else
+        {
+            if (xrModule != null)
+            {
+                xrModule.enabled = false;
+            }
+
+            desktopModule.enabled = true;
+        }
     }
 
     private static void ConfigureCanvases()

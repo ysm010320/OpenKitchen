@@ -137,9 +137,10 @@ namespace NodeSystem
                 inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             }
 
-            inputModule.UnassignActions();
-            inputModule.actionsAsset = null;
-            inputModule.AssignDefaultActions();
+            if (inputModule.actionsAsset == null)
+            {
+                inputModule.AssignDefaultActions();
+            }
             inputModule.enabled = true;
 
             Image workspaceImage = GetComponent<Image>();
