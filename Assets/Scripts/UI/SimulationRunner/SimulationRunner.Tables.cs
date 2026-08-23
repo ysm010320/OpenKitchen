@@ -142,6 +142,9 @@ namespace Simulation
 
             int capacity = tableId <= 3 ? 4 : 6;
             restaurantTable.Initialize(tableId, capacity);
+            restaurantTable.ApplyPlacementSettings(
+                guestPlacement ?? GuestPlacementSettings.Default
+            );
             restaurantTables[tableId] = restaurantTable;
         }
 

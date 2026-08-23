@@ -22,6 +22,7 @@ namespace Simulation
         private void Start()
         {
             CreateEnvironment();
+            RestaurantFloorColliderBuilder.EnsureRestaurantFloorColliders();
 
             if (Camera.main != null)
             {

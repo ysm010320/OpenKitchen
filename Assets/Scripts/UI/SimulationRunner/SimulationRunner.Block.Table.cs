@@ -26,6 +26,11 @@ namespace Simulation
                 CreatePreplacedTable(cmd.tableId);
             }
 
+            if (!restaurantTables.TryGetValue(cmd.tableId, out RestaurantTable restaurantTable))
+            {
+                yield break;
+            }
+
             int pendingMoves = 0;
 
             foreach (TestGuest guest in activeGuests)
@@ -36,7 +41,7 @@ namespace Simulation
                 }
 
                 if (
-                    tableOccupancies[cmd.tableId] >= 4
+                    tableOccupancies[cmd.tableId] >= restaurantTable.capacity
                 )
                 {
                     Debug.Log(
@@ -50,13 +55,22 @@ namespace Simulation
                 int assignedSeat =
                     tableOccupancies[cmd.tableId];
 
+                Transform seatTransform = restaurantTable.GetSeat(assignedSeat);
+                if (seatTransform == null)
+                {
+                    Debug.LogWarning(
+                        $"Guest {guest.name}의 좌석 {assignedSeat}을 찾지 못했습니다."
+                    );
+                    continue;
+                }
+
                 tableOccupancies[cmd.tableId]++;
                 pendingMoves++;
 
-                guest.MoveToTable(
+                guest.MoveToSeat(
                     cmd.tableId,
                     assignedSeat,
-                    tables[cmd.tableId].transform,
+                    seatTransform,
                     () =>
                     {
                         pendingMoves--;

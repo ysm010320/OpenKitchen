@@ -30,10 +30,9 @@ namespace Simulation
         public GameObject maleGuestPrefab;
         public GameObject femaleGuestPrefab;
 
-        [Header("손님 크기")]
-        [Tooltip("식당 가구 비율에 맞춰 생성된 모든 손님의 원본 크기에 곱했음.")]
-        [Range(0.8f, 1.5f)]
-        public float guestScaleMultiplier = 1f;
+        [Header("손님 배치 / 착석 튜닝")]
+        [Tooltip("Play 중 인스펙터에서 값을 바꾸면 이후 생성·이동·착석 손님에 반영됩니다.")]
+        public GuestPlacementSettings guestPlacement = new GuestPlacementSettings();
 
         [Header("Pop System Pro 성별 캐릭터 목록")]
         [Tooltip("Man_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
@@ -112,50 +111,44 @@ namespace Simulation
             return isFemale ? femaleGuestPrefab : maleGuestPrefab;
         }
 
-        /// <summary>손님 위치 아래의 Floor/Ground 콜라이더를 찾아 실제 바닥 표면 높이를 계산했음.</summary>
+        /// <summary>손님 위치 아래 식당 타일/바닥 메시를 기준으로 실제 바닥 높이를 계산했음.</summary>
         private float GetRestaurantFloorHeight(Vector3 position)
         {
-            Vector3 rayOrigin = new Vector3(position.x, position.y + 10f, position.z);
-            RaycastHit[] hits = Physics.RaycastAll(
-                rayOrigin,
-                Vector3.down,
-                50f,
-                Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+            return RestaurantFloorUtility.ResolveFloorHeight(
+                position,
+                settings,
+                settings.floorSamplePadding
             );
+        }
 
-            float bestFloorY = float.NegativeInfinity;
-            foreach (RaycastHit hit in hits)
+        /// <summary>생성된 손님에 현재 인스펙터 튜닝 값을 연결했음.</summary>
+        public void ConfigureGuest(TestGuest guest)
+        {
+            if (guest == null) return;
+
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+
+            guest.ConfigurePlacement(settings);
+            guest.ApplyRestaurantScale(settings.scaleMultiplier);
+            guest.ConfigureSeatedAnimation(seatedGuestController);
+        }
+
+        /// <summary>테이블 좌석 포인트에 현재 인스펙터 튜닝 값을 반영했음.</summary>
+        public void ApplyGuestPlacementToTables()
+        {
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+
+            foreach (RestaurantTable table in restaurantTables.Values)
             {
-                if (hit.collider == null) continue;
-                string objectName = hit.collider.gameObject.name;
-                if (objectName.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) < 0 &&
-                    objectName.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) < 0)
+                if (table != null)
                 {
-                    continue;
-                }
-
-                if (hit.point.y > bestFloorY)
-                {
-                    bestFloorY = hit.point.y;
+                    table.ApplyPlacementSettings(settings);
                 }
             }
-
-            if (!float.IsNegativeInfinity(bestFloorY))
-            {
-                return bestFloorY;
-            }
-
-            GameObject floor = GameObject.Find("Floor");
-            if (floor != null)
-            {
-                Collider floorCollider = floor.GetComponent<Collider>();
-                if (floorCollider != null) return floorCollider.bounds.max.y;
-                Renderer floorRenderer = floor.GetComponent<Renderer>();
-                if (floorRenderer != null) return floorRenderer.bounds.max.y;
-            }
-
-            return 0f;
         }
 
 
@@ -239,5 +232,27 @@ namespace Simulation
                 TMPUIRuntimeConverter.InstallOn(canvas);
             }
         }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (!Application.isPlaying || restaurantTables == null)
+            {
+                return;
+            }
+
+            ApplyGuestPlacementToTables();
+
+            foreach (TestGuest guest in activeGuests)
+            {
+                if (guest != null)
+                {
+                    guest.ConfigurePlacement(
+                        guestPlacement ?? GuestPlacementSettings.Default
+                    );
+                }
+            }
+        }
+#endif
     }
 }

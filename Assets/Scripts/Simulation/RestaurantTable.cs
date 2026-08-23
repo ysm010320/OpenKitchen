@@ -21,12 +21,17 @@ namespace Simulation
         public int capacity = 4;
         public List<Transform> seats = new List<Transform>();
 
-        [Header("의자 착석 위치 보정")]
-        [Tooltip("골반이 좌판 안으로 들어가지 않도록 모든 의자의 착석점을 위로 올렸음.")]
-        [SerializeField] private float seatHeightOffset = 0.18f;
+        private GuestPlacementSettings placementSettings = GuestPlacementSettings.Default;
 
-        [Tooltip("캐릭터가 등받이와 겹치지 않도록 착석점을 식탁 방향으로 이동했음.")]
-        [SerializeField] private float seatTowardTableOffset = 0.06f;
+        private GuestPlacementSettings Placement =>
+            placementSettings ?? GuestPlacementSettings.Default;
+
+        /// <summary>SimulationRunner 인스펙터 튜닝 값을 좌석 위치에 반영했음.</summary>
+        public void ApplyPlacementSettings(GuestPlacementSettings settings)
+        {
+            placementSettings = settings ?? GuestPlacementSettings.Default;
+            RefreshSeatPositions();
+        }
 
         public bool IsOccupied { get; private set; }
         public bool OrderRequested { get; private set; }
@@ -193,6 +198,30 @@ namespace Simulation
             return index >= 0 && index < seats.Count ? seats[index] : null;
         }
 
+        /// <summary>이미 만들어진 좌석 포인트 위치를 현재 튜닝 값으로 다시 계산했음.</summary>
+        private void RefreshSeatPositions()
+        {
+            foreach (Transform seat in seats)
+            {
+                if (seat == null) continue;
+
+                ChairSeatAnchor anchor = seat.GetComponent<ChairSeatAnchor>();
+                if (anchor == null || anchor.chair == null) continue;
+
+                Transform chair = anchor.chair;
+                Vector3 towardTable = transform.position - chair.position;
+                towardTable.y = 0f;
+                if (towardTable.sqrMagnitude < 0.001f) continue;
+                towardTable.Normalize();
+
+                seat.position =
+                    GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
+                    Vector3.up * Placement.seatHeightOffset +
+                    towardTable * Placement.seatTowardTableOffset;
+                seat.rotation = Quaternion.LookRotation(towardTable);
+            }
+        }
+
         private void CreateSeatPoints()
         {
             Transform root = transform.Find("SeatPoints");
@@ -321,9 +350,9 @@ namespace Simulation
                 Transform seat = seatObject.transform;
                 seat.SetParent(root, true);
                 seat.position =
-                    GetChairCollisionCenter(chair) +
-                    Vector3.up * seatHeightOffset +
-                    towardTable * seatTowardTableOffset;
+                    GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
+                    Vector3.up * Placement.seatHeightOffset +
+                    towardTable * Placement.seatTowardTableOffset;
                 seat.rotation = Quaternion.LookRotation(towardTable);
                 ChairSeatAnchor anchor = seatObject.AddComponent<ChairSeatAnchor>();
                 anchor.chair = chair;
@@ -358,7 +387,10 @@ namespace Simulation
         }
 
         /// <summary>의자 렌더러를 감싸는 충돌 박스를 만들고 실제 좌석 중심을 반환했음.</summary>
-        private static Vector3 GetChairCollisionCenter(Transform chair)
+        private static Vector3 GetChairCollisionCenter(
+            Transform chair,
+            float chairSeatSurfaceRatio
+        )
         {
             Renderer[] renderers = chair.GetComponentsInChildren<Renderer>(true);
             bool hasBounds = false;
@@ -405,7 +437,7 @@ namespace Simulation
             Vector3 seatCenter = collision.bounds.center;
             seatCenter.y =
                 collision.bounds.min.y +
-                collision.bounds.size.y * 0.48f;
+                collision.bounds.size.y * chairSeatSurfaceRatio;
             return seatCenter;
         }
 

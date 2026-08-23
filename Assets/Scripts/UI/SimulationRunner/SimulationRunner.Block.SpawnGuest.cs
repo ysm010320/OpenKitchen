@@ -108,8 +108,7 @@ namespace Simulation
                         guestObj.AddComponent<TestGuest>();
                 }
 
-                guest.ApplyRestaurantScale(guestScaleMultiplier);
-                guest.ConfigureSeatedAnimation(seatedGuestController);
+                ConfigureGuest(guest);
 
                 guest.SnapFeetToFloor(
                     GetRestaurantFloorHeight(guestObj.transform.position)

@@ -17,10 +17,17 @@ namespace Simulation
         private ChairSeatAnchor currentChairAnchor;
         private Transform guestOriginalParent;
         private bool restaurantScaleApplied;
+        private bool suppressVerticalRootMotion;
+        private float floorHeightY;
+        private GuestPlacementSettings placementSettings = GuestPlacementSettings.Default;
+
+        private GuestPlacementSettings Placement =>
+            placementSettings ?? GuestPlacementSettings.Default;
 
         private void Awake()
         {
             guestOriginalParent = transform.parent;
+            floorHeightY = transform.position.y;
             characterAnimators = GetComponentsInChildren<Animator>(true);
             movementControllers = new RuntimeAnimatorController[characterAnimators.Length];
             for (int i = 0; i < characterAnimators.Length; i++)
@@ -31,6 +38,12 @@ namespace Simulation
                 }
             }
             EnsureCharacterCollider();
+        }
+
+        /// <summary>SimulationRunner 인스펙터 튜닝 값을 연결했음.</summary>
+        public void ConfigurePlacement(GuestPlacementSettings settings)
+        {
+            placementSettings = settings ?? GuestPlacementSettings.Default;
         }
 
         /// <summary>테이블 도착 후 사용할 MoCapCentral 착석 컨트롤러를 연결했음.</summary>
@@ -44,7 +57,7 @@ namespace Simulation
         {
             if (restaurantScaleApplied) return;
 
-            float safeMultiplier = Mathf.Clamp(scaleMultiplier, 0.8f, 1.5f);
+            float safeMultiplier = Mathf.Clamp(scaleMultiplier, 0.5f, 1.5f);
             transform.localScale *= safeMultiplier;
             restaurantScaleApplied = true;
         }
@@ -193,9 +206,21 @@ namespace Simulation
 
             currentSeatTransform = seatTransform;
             currentChairAnchor = seatTransform.GetComponent<ChairSeatAnchor>();
+            floorHeightY = RestaurantFloorUtility.ResolveFloorHeight(
+                transform.position,
+                Placement,
+                Placement.floorSamplePadding
+            );
+            SnapFeetToFloor(floorHeightY);
 
-            Vector3 target = seatTransform.position - seatTransform.forward * 0.45f;
-            target.y = transform.position.y;
+            Vector3 target = seatTransform.position -
+                seatTransform.forward * Placement.standDistanceFromSeat;
+            float destinationFloorY = RestaurantFloorUtility.ResolveFloorHeight(
+                    target,
+                    Placement,
+                    Placement.floorSamplePadding
+                );
+            target.y = destinationFloorY;
 
             Vector3[] path =
             {
@@ -228,27 +253,89 @@ namespace Simulation
             {
                 Vector3 pulledPosition =
                     currentChairAnchor.chairRestPosition -
-                    currentSeatTransform.forward * 0.32f;
-                yield return MoveChairRoutine(chair, pulledPosition, 0.3f, false);
+                    currentSeatTransform.forward * Placement.chairPullDistance;
+                yield return MoveChairRoutine(
+                    chair,
+                    pulledPosition,
+                    Placement.chairPullDuration,
+                    true
+                );
             }
 
             PlaySitAnimation();
-            yield return new WaitForSeconds(0.9f);
+
+            float sitDuration = Placement.sitAnimationDuration;
+            float startRootY = transform.position.y;
+            float targetRootY = ComputeSitRootHeight();
+            float elapsed = 0f;
+            while (elapsed < sitDuration)
+            {
+                elapsed += Time.deltaTime;
+                float progress = Mathf.SmoothStep(0f, 1f, elapsed / sitDuration);
+                floorHeightY = Mathf.Lerp(startRootY, targetRootY, progress);
+                yield return null;
+            }
+
+            suppressVerticalRootMotion = false;
 
             if (chair != null)
             {
                 yield return MoveChairRoutine(
                     chair,
                     currentChairAnchor.chairRestPosition,
-                    0.55f,
+                    Placement.chairPushDuration,
                     true
                 );
             }
 
-            yield return new WaitForSeconds(0.15f);
+            yield return new WaitForSeconds(Placement.postSitAlignDelay);
             AlignToChairSeat();
             SetState(GuestState.WaitingForOrder);
             onComplete?.Invoke();
+        }
+
+        /// <summary>착석 후 골반이 좌석 포인트에 오도록 루트 Y를 계산했음.</summary>
+        private float ComputeSitRootHeight()
+        {
+            if (currentSeatTransform == null)
+            {
+                return floorHeightY;
+            }
+
+            Transform hips = GetHumanHipsTransform();
+            if (hips != null)
+            {
+                float hipOffset = hips.position.y - transform.position.y;
+                return currentSeatTransform.position.y -
+                    hipOffset +
+                    Placement.sitHipHeightOffset;
+            }
+
+            return RestaurantFloorUtility.ResolveFloorHeight(
+                currentSeatTransform.position,
+                Placement,
+                Placement.floorSamplePadding
+            );
+        }
+
+        private Transform GetHumanHipsTransform()
+        {
+            if (characterAnimators == null) return null;
+
+            foreach (Animator animator in characterAnimators)
+            {
+                if (
+                    animator != null &&
+                    animator.avatar != null &&
+                    animator.avatar.isHuman
+                )
+                {
+                    Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                    if (hips != null) return hips;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>의자를 빼거나 넣고, 넣을 때는 앉은 손님도 같은 거리만큼 이동했음.</summary>
@@ -328,6 +415,8 @@ namespace Simulation
         {
             if (currentSeatTransform == null) return;
 
+            suppressVerticalRootMotion = false;
+
             Rigidbody body = GetComponent<Rigidbody>();
             if (body != null)
             {
@@ -339,27 +428,14 @@ namespace Simulation
 
             transform.rotation = currentSeatTransform.rotation;
 
-            Transform hips = null;
-            if (characterAnimators != null)
-            {
-                foreach (Animator animator in characterAnimators)
-                {
-                    if (
-                        animator != null &&
-                        animator.avatar != null &&
-                        animator.avatar.isHuman
-                    )
-                    {
-                        hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-                        if (hips != null) break;
-                    }
-                }
-            }
+            Transform hips = GetHumanHipsTransform();
 
             if (hips != null)
             {
                 transform.position +=
-                    currentSeatTransform.position - hips.position;
+                    currentSeatTransform.position -
+                    hips.position +
+                    Vector3.up * Placement.sitHipHeightOffset;
             }
             else
             {
@@ -443,6 +519,24 @@ namespace Simulation
         /// </summary>
         public void SnapFeetToFloor(float floorY)
         {
+            floorHeightY = floorY;
+
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null)
+                {
+                    animator.Update(0f);
+                }
+            }
+
+            float footY = GetLowestFootWorldY();
+            if (!float.IsNegativeInfinity(footY))
+            {
+                transform.position += Vector3.up * (floorY - footY);
+                floorHeightY = transform.position.y;
+                return;
+            }
+
             Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
             bool hasBounds = false;
             Bounds combinedBounds = new Bounds();
@@ -465,6 +559,90 @@ namespace Simulation
 
             float heightCorrection = floorY - combinedBounds.min.y;
             transform.position += Vector3.up * heightCorrection;
+            floorHeightY = transform.position.y;
+        }
+
+        private float GetLowestFootWorldY()
+        {
+            float lowestFootY = float.PositiveInfinity;
+
+            if (characterAnimators == null) return float.NegativeInfinity;
+
+            foreach (Animator animator in characterAnimators)
+            {
+                if (
+                    animator == null ||
+                    animator.avatar == null ||
+                    !animator.avatar.isHuman
+                )
+                {
+                    continue;
+                }
+
+                Transform leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Transform rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                if (leftFoot != null)
+                {
+                    lowestFootY = Mathf.Min(lowestFootY, leftFoot.position.y);
+                }
+
+                if (rightFoot != null)
+                {
+                    lowestFootY = Mathf.Min(lowestFootY, rightFoot.position.y);
+                }
+            }
+
+            return float.IsPositiveInfinity(lowestFootY)
+                ? float.NegativeInfinity
+                : lowestFootY;
+        }
+
+        /// <summary>
+        /// 착석 클립 자체의 루트 이동은 적용하지 않았음.
+        /// 손님 위치는 빠진 의자와 함께 이동하고 착석 보간 코드가 담당하므로,
+        /// 애니메이션의 전후 이동까지 더하면 의자와 어긋나는 문제가 생겼음.
+        /// </summary>
+        private void OnAnimatorMove()
+        {
+            if (!suppressVerticalRootMotion || characterAnimators == null)
+            {
+                return;
+            }
+
+            Animator drivingAnimator = null;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null && animator.enabled && animator.applyRootMotion)
+                {
+                    drivingAnimator = animator;
+                    break;
+                }
+            }
+
+            if (drivingAnimator == null)
+            {
+                return;
+            }
+
+            // 팔·다리·몸통의 앉는 자세만 사용하고 루트 위치와 방향은 고정했음.
+            Vector3 lockedPosition = transform.position;
+            lockedPosition.y = floorHeightY;
+            transform.position = lockedPosition;
+        }
+
+        private void LateUpdate()
+        {
+            if (!suppressVerticalRootMotion)
+            {
+                return;
+            }
+
+            Vector3 lockedPosition = transform.position;
+            if (Mathf.Abs(lockedPosition.y - floorHeightY) > 0.001f)
+            {
+                lockedPosition.y = floorHeightY;
+                transform.position = lockedPosition;
+            }
         }
 
         private IEnumerator MovePathRoutine(
@@ -475,17 +653,38 @@ namespace Simulation
             isMoving = true;
             PlayWalkAnimation();
 
-            foreach (Vector3 target in path)
+            for (int pathIndex = 0; pathIndex < path.Length; pathIndex++)
             {
-                while (
-                    Vector3.Distance(
+                Vector3 target = path[pathIndex];
+                float startRootY = transform.position.y;
+                float startSurfaceY = RestaurantFloorUtility.ResolveFloorHeight(
                         transform.position,
-                        target
-                    ) > 0.1f
-                )
+                        Placement,
+                        Placement.floorSamplePadding
+                    );
+                float rootToFloorOffset = startRootY - startSurfaceY;
+                float targetRootY = RestaurantFloorUtility.ResolveFloorHeight(
+                        target,
+                        Placement,
+                        Placement.floorSamplePadding
+                    ) + rootToFloorOffset;
+                Vector3 segmentStart = transform.position;
+
+                while (HorizontalDistance(transform.position, target) > 0.1f)
                 {
-                    Vector3 moveDirection = target - transform.position;
-                    moveDirection.y = 0f;
+                    Vector3 flatDelta = target - transform.position;
+                    flatDelta.y = 0f;
+                    float segmentLength = new Vector3(
+                        target.x - segmentStart.x,
+                        0f,
+                        target.z - segmentStart.z
+                    ).magnitude;
+                    float segmentProgress = segmentLength > 0.01f
+                        ? 1f - flatDelta.magnitude / segmentLength
+                        : 1f;
+                    floorHeightY = Mathf.Lerp(startRootY, targetRootY, segmentProgress);
+
+                    Vector3 moveDirection = flatDelta;
                     if (moveDirection.sqrMagnitude > 0.001f)
                     {
                         transform.rotation = Quaternion.Slerp(
@@ -495,20 +694,32 @@ namespace Simulation
                         );
                     }
 
-                    transform.position =
+                    Vector3 nextPosition =
                         Vector3.MoveTowards(
                             transform.position,
-                            target,
-                            3f * Time.deltaTime
+                            new Vector3(target.x, transform.position.y, target.z),
+                            Placement.walkSpeed * Time.deltaTime
                         );
+                    nextPosition.y = floorHeightY;
+                    transform.position = nextPosition;
 
                     yield return null;
                 }
+
+                transform.position = new Vector3(target.x, targetRootY, target.z);
+                floorHeightY = targetRootY;
             }
 
             isMoving = false;
             StopCharacterAnimation();
             onComplete?.Invoke();
+        }
+
+        private static float HorizontalDistance(Vector3 first, Vector3 second)
+        {
+            first.y = 0f;
+            second.y = 0f;
+            return Vector3.Distance(first, second);
         }
 
         /// <summary>프리팹마다 다른 기본 상태 대신 이동할 때 walk 상태를 강제로 재생했음.</summary>
@@ -555,6 +766,9 @@ namespace Simulation
         private void PlaySitAnimation()
         {
             if (seatedController == null || characterAnimators == null) return;
+
+            floorHeightY = transform.position.y;
+            suppressVerticalRootMotion = true;
 
             const string sitStateName =
                 "Base Layer.MCU_am_Stand_Trans_SitChairTable_L02a";
