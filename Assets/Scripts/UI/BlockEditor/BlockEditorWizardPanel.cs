@@ -6,6 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Simulation.Compiler;
 
 [ExecuteAlways]
 [DisallowMultipleComponent]
@@ -193,9 +194,39 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             return;
         }
 
+        ExecuteWizardSimulation();
+    }
+
+    private void ExecuteWizardSimulation()
+    {
+        UpdatePopulationCalculation();
+        if (PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
+        {
+            if (populationResultText != null)
+                populationResultText.text = "지역 인구 DB 연결 후 테스트할 수 있습니다.";
+            Debug.LogError("[Wizard] 선택 지역의 실제 인구수가 없어 실행을 중단했습니다.");
+            return;
+        }
+        string json = WizardSimulationCompiler.CompileToJson();
+        if (string.IsNullOrWhiteSpace(json) || json == "{\"commands\":[]}")
+        {
+            Debug.LogError("[Wizard] 실행할 시뮬레이션 데이터를 만들지 못했습니다.");
+            return;
+        }
+
+        const string targetScene = "VRSimulationScene";
+        if (!Application.CanStreamedLevelBeLoaded(targetScene))
+        {
+            Debug.LogError($"[Wizard] Build Settings에서 '{targetScene}' 씬을 찾을 수 없습니다.");
+            return;
+        }
+
         PlayerPrefs.SetInt("RestaurantWizardCompleted", 1);
+        PlayerPrefs.SetString("SimulationData", json);
+        PlayerPrefs.SetString("SimulationDataSource", "Wizard");
         PlayerPrefs.Save();
-        if (nextButtonText != null) nextButtonText.text = "설정 저장됨";
+        Debug.Log($"[Wizard] 시뮬레이션 데이터 저장 완료\n{json}");
+        SceneManager.LoadScene(targetScene);
     }
 
     public void RefreshCurrentStep()
@@ -211,7 +242,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         cardTitle.text = StepTitles[currentStep];
         cardDescription.text = StepDescriptions[currentStep];
         previousButton.interactable = currentStep > 0;
-        nextButtonText.text = currentStep == StepTitles.Length - 1 ? "설정 완료" : "다음";
+        nextButtonText.text = currentStep == StepTitles.Length - 1
+            ? "시뮬레이션 테스트"
+            : "다음";
         populationResultText.gameObject.SetActive(currentStep == 0);
         selectionHintText.gameObject.SetActive(currentStep != 0);
 
@@ -227,8 +260,19 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         switch (step)
         {
             case 0:
+                int databasePopulation = PlayerPrefs.GetInt(
+                    BlockEditorPopulationConnector.PopulationKey, 0);
+                string populationStatus = PlayerPrefs.GetString(
+                    BlockEditorPopulationConnector.PopulationStatusKey,
+                    "왼쪽에서 시·군·구를 선택해 주세요");
+                string[] populationRow = new[] {
+                    "전체 인원수 (DB)",
+                    databasePopulation > 0
+                        ? $"{databasePopulation:N0}명"
+                        : populationStatus
+                };
                 return new List<string[]> {
-                    new[] { "전체 인원수", "100명", "10명", "20명", "30명", "50명", "200명", "300명", "500명" },
+                    populationRow,
                     new[] { "생성 비율", "30%", "0%", "10%", "20%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
                     new[] { "팀 크기 복수 선택", "1명", "2명", "3명", "4명", "5명", "6명" },
                     new[] { "다음 팀 최대 간격", "8초", "1초", "3초", "5초", "10초", "15초", "20초", "25초", "30초" }
@@ -587,14 +631,30 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         if (populationResultText == null) return;
 
-        int population = ReadWizardNumber(0, 100);
+        int databasePopulation = PlayerPrefs.GetInt(
+            BlockEditorPopulationConnector.PopulationKey, 0);
+        int population = databasePopulation > 0
+            ? databasePopulation
+            : 0;
         int guestPercent = Mathf.Clamp(ReadWizardNumber(1, 30), 0, 100);
         int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
 
         int totalGuests = Mathf.Max(0,
             Mathf.RoundToInt(population * guestPercent / 100f));
-        populationResultText.text =
-            $"{population}명 × {guestPercent}% = 실제 생성 {totalGuests}명";
+        string region = PlayerPrefs.GetString(
+            BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
+        if (databasePopulation <= 0)
+        {
+            populationResultText.text = PlayerPrefs.GetString(
+                BlockEditorPopulationConnector.PopulationStatusKey,
+                "왼쪽에서 지역을 선택하면 실제 인구수를 불러옵니다.");
+        }
+        else
+        {
+            string source = !string.IsNullOrEmpty(region) ? $"{region} DB · " : string.Empty;
+            populationResultText.text =
+                $"{source}{population:N0}명 × {guestPercent}% = 실제 생성 {totalGuests:N0}명";
+        }
 
         PlayerPrefs.SetInt("WizardTotalPopulation", population);
         PlayerPrefs.SetFloat("WizardGuestPercent", guestPercent);

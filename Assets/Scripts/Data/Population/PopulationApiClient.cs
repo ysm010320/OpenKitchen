@@ -1,0 +1,182 @@
+using System;
+using System.Collections;
+using System.Net.Http;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.Networking;
+
+[Serializable]
+public sealed class AgeGenderData
+{
+    public int male0s, male10s, male20s, male30s, male40s, male50s, male60s, male70s, male80s, male90s, male100plus;
+    public int female0s, female10s, female20s, female30s, female40s, female50s, female60s, female70s, female80s, female90s, female100plus;
+}
+
+[Serializable]
+public sealed class PopulationData
+{
+    public string regionCode;
+    public string regionName;
+    public int totalPopulation;
+    public int malePopulation;
+    public int femalePopulation;
+    public AgeGenderData ageGender;
+    public int restaurantCount;
+    public string updatedAt;
+}
+
+[DisallowMultipleComponent]
+public sealed class PopulationApiClient : MonoBehaviour
+{
+    public void GetPopulation(string regionCode, Action<PopulationData> onSuccess,
+        Action<string> onError)
+    {
+        if (string.IsNullOrWhiteSpace(regionCode))
+        {
+            onError?.Invoke("선택한 지역의 코드가 없습니다.");
+            return;
+        }
+
+        StartCoroutine(RequestPopulation(regionCode, onSuccess, onError));
+    }
+
+    private static IEnumerator RequestPopulation(string regionCode,
+        Action<PopulationData> onSuccess, Action<string> onError)
+    {
+        if (!ApiConfigLoader.TryGetConfig(out ApiConfig config, out string configError))
+        {
+            onError?.Invoke(configError);
+            yield break;
+        }
+
+        string url = $"{config.baseUrl.TrimEnd('/')}/population/{UnityWebRequest.EscapeURL(regionCode)}";
+        using (UnityWebRequest request = UnityWebRequest.Get(url))
+        {
+            request.timeout = 15;
+            request.SetRequestHeader("x-api-key", config.apiKey);
+            UnityWebRequestAsyncOperation operation = null;
+            bool useHttpClientFallback = false;
+            string startError = null;
+            try
+            {
+                operation = request.SendWebRequest();
+            }
+            catch (Exception exception)
+            {
+                if (exception is InvalidOperationException &&
+                    exception.Message.Contains("Insecure connection"))
+                {
+                    useHttpClientFallback = true;
+                }
+                else
+                {
+                    startError = exception.Message;
+                }
+            }
+
+            if (useHttpClientFallback)
+            {
+                yield return RequestWithHttpClient(url, config.apiKey,
+                    onSuccess, onError);
+                yield break;
+            }
+
+            if (!string.IsNullOrEmpty(startError) || operation == null)
+            {
+                onError?.Invoke($"인구 API 연결 시작 실패: {startError ?? "알 수 없는 오류"}");
+                yield break;
+            }
+
+            yield return operation;
+
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                onError?.Invoke($"인구 API 요청 실패 ({request.responseCode}): {request.error}");
+                yield break;
+            }
+
+            PopulationData data;
+            try
+            {
+                data = JsonUtility.FromJson<PopulationData>(request.downloadHandler.text);
+            }
+            catch (Exception exception)
+            {
+                onError?.Invoke($"인구 응답 형식 오류: {exception.Message}");
+                yield break;
+            }
+
+            if (data == null || data.totalPopulation < 0)
+            {
+                onError?.Invoke("인구 응답에 올바른 데이터가 없습니다.");
+                yield break;
+            }
+
+            onSuccess?.Invoke(data);
+        }
+    }
+
+    /// <summary>
+    /// 일부 Unity 6 에디터 세션에서 Always Allowed 설정이 적용되지 않는 경우의
+    /// HTTP 전용 대체 요청입니다. 콜백은 코루틴을 통해 메인 스레드에서 호출됩니다.
+    /// </summary>
+    private static IEnumerator RequestWithHttpClient(string url, string apiKey,
+        Action<PopulationData> onSuccess, Action<string> onError)
+    {
+        using (HttpClient client = new HttpClient())
+        using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Get, url))
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            message.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+            Task<HttpResponseMessage> sendTask = client.SendAsync(message);
+            while (!sendTask.IsCompleted) yield return null;
+
+            if (sendTask.IsCanceled)
+            {
+                onError?.Invoke("인구 API 요청 시간이 초과되었습니다.");
+                yield break;
+            }
+            if (sendTask.IsFaulted)
+            {
+                onError?.Invoke($"인구 API 대체 요청 실패: {sendTask.Exception?.GetBaseException().Message}");
+                yield break;
+            }
+
+            using (HttpResponseMessage response = sendTask.Result)
+            {
+                Task<string> readTask = response.Content.ReadAsStringAsync();
+                while (!readTask.IsCompleted) yield return null;
+                if (readTask.IsFaulted)
+                {
+                    onError?.Invoke($"인구 응답 읽기 실패: {readTask.Exception?.GetBaseException().Message}");
+                    yield break;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    onError?.Invoke($"인구 API 요청 실패 ({(int)response.StatusCode})");
+                    yield break;
+                }
+
+                PopulationData data;
+                try
+                {
+                    data = JsonUtility.FromJson<PopulationData>(readTask.Result);
+                }
+                catch (Exception exception)
+                {
+                    onError?.Invoke($"인구 응답 형식 오류: {exception.Message}");
+                    yield break;
+                }
+
+                if (data == null || data.totalPopulation < 0)
+                {
+                    onError?.Invoke("인구 응답에 올바른 데이터가 없습니다.");
+                    yield break;
+                }
+
+                onSuccess?.Invoke(data);
+            }
+        }
+    }
+}

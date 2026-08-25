@@ -63,6 +63,10 @@ namespace NodeSystem
                 "SimulationData",
                 json
             );
+            PlayerPrefs.SetString(
+                "SimulationDataSource",
+                "BlockEditor"
+            );
 
             PlayerPrefs.Save();
 
