@@ -20,6 +20,8 @@ namespace NodeSystem
         /// </summary>
         public void SaveGraph()
         {
+            BlockEditorRestaurantProfile.SaveAndApplyCurrent();
+
             if (nodeLayer == null)
             {
                 Debug.LogError(

@@ -26,6 +26,8 @@ namespace NodeSystem
         /// </summary>
         public void ExecuteSimulation()
         {
+            BlockEditorRestaurantProfile.SaveAndApplyCurrent();
+
             Debug.Log(
                 "[RunButton] 그래프 컴파일 시작"
             );

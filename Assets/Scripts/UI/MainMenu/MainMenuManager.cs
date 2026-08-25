@@ -49,6 +49,12 @@ public class MainMenuManager : MonoBehaviour
 
     private void Start()
     {
+        Canvas mainCanvas = GetComponentInParent<Canvas>();
+        if (mainCanvas == null)
+            mainCanvas = FindFirstObjectByType<Canvas>();
+        NewGameCreator.InstallGeneratedBackground(mainCanvas);
+
+        RefreshSavedRestaurantName();
         if (buttonQuit != null) buttonQuit.onClick.AddListener(HandleQuit);
         if (buttonHelp != null) buttonHelp.onClick.AddListener(HandleHelp);
         if (buttonContinue != null) buttonContinue.onClick.AddListener(HandleContinue);
@@ -64,6 +70,18 @@ public class MainMenuManager : MonoBehaviour
         if (buttonLoadClose != null) buttonLoadClose.onClick.AddListener(CloseLoadProjectPanel);
 
         if (loadProjectPanel != null) loadProjectPanel.SetActive(false);
+    }
+
+    private void RefreshSavedRestaurantName()
+    {
+        if (textProjectName == null) return;
+        string savedName = PlayerPrefs.GetString("ProjectName", string.Empty);
+        bool hasSavedRestaurant = !string.IsNullOrWhiteSpace(savedName);
+        textProjectName.text = hasSavedRestaurant
+            ? savedName
+            : "저장된 프로젝트가 없습니다.";
+        if (buttonProjectName != null)
+            buttonProjectName.interactable = hasSavedRestaurant;
     }
 
     /// <summary>
@@ -123,20 +141,11 @@ public class MainMenuManager : MonoBehaviour
 
     private void HandleLoad()
     {
-        string projectName = PlayerPrefs.GetString("ProjectName", "");
+        // 패널을 열 때마다 블록 에디터에서 저장한 최신 식당 이름을 표시합니다.
+        RefreshSavedRestaurantName();
 
-        if (string.IsNullOrEmpty(projectName))
-        {
-            textProjectName.text = "저장된 프로젝트가 없습니다.";
-            buttonProjectName.interactable = false;
-        }
-        else
-        {
-            textProjectName.text = projectName;
-            buttonProjectName.interactable = true;
-        }
-
-        loadProjectPanel.SetActive(true);
+        if (loadProjectPanel != null)
+            loadProjectPanel.SetActive(true);
     }
 
     private void OpenSavedProject()
