@@ -17,16 +17,20 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         "자동 착석 설정",
         "메뉴 주문 설정",
         "음식 조리 설정",
-        "서빙 및 식사 설정"
+        "서빙 및 식사 설정",
+        "기다리기 설정",
+        "돌발상황 설정"
     };
 
     private static readonly string[] StepDescriptions =
     {
-        "전체 인원에서 실제 방문할 손님의 비율과 성별 비율을 계산해요.",
-        "입장한 손님을 빈 테이블에 배정하는 방식을 정해요.",
-        "손님이 주문할 메뉴와 주문 방식을 확인해요.",
-        "주방에서 음식을 만드는 시간과 수량을 정해요.",
-        "완성된 음식을 서빙하고 식사하는 시간을 정해요."
+        "전체 손님 수에 생성 비율을 적용해 실제 생성 인원을 계산해요.",
+        "입장한 손님을 빈 테이블에 자동으로 배정해요.",
+        "왼쪽에서 등록한 메뉴와 메뉴별 조리시간을 확인해요.",
+        "음식을 만드는 최소·최대 조리시간을 정해요.",
+        "음식을 서빙한 뒤 손님이 식사하는 시간을 정해요.",
+        "다음 동작 전까지 기다리는 시간을 정해요.",
+        "음식 지연 불만의 발생 확률과 제한 시간을 정해요."
     };
 
     private TMP_FontAsset uiFont;
@@ -116,7 +120,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(0.94f, 0.70f));
 
         selectionHintText = CreateText("SelectionHint", card,
-            "▼ 가운데 버튼을 누르면 전체 선택 목록을 볼 수 있어요.", 15f,
+            "▼ 가운데 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있어요.", 15f,
             new Color32(48, 91, 130, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(selectionHintText.rectTransform, new Vector2(0.06f, 0.61f),
             new Vector2(0.94f, 0.70f));
@@ -225,15 +229,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             case 0:
                 return new List<string[]> {
                     new[] { "전체 인원수", "100명", "10명", "20명", "30명", "50명", "200명", "300명", "500명" },
-                    new[] { "방문 손님 비율", "30%", "10%", "20%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
-                    new[] { "남성 비율", "50%", "0%", "10%", "20%", "30%", "40%", "60%", "70%", "80%", "90%", "100%" },
-                    new[] { "손님 생성 간격", "5초", "1초", "3초", "10초", "15초", "20초", "30초", "60초" }
+                    new[] { "생성 비율", "30%", "0%", "10%", "20%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
+                    new[] { "팀 크기 복수 선택", "1명", "2명", "3명", "4명", "5명", "6명" },
+                    new[] { "다음 팀 최대 간격", "8초", "1초", "3초", "5초", "10초", "15초", "20초", "25초", "30초" }
                 };
             case 1:
                 return new List<string[]> {
-                    new[] { "착석 방식", "빈 테이블 자동 배정", "가까운 테이블 우선", "큰 테이블 우선" },
-                    new[] { "합석 허용", "사용 안 함", "사용" },
-                    new[] { "대기 허용", "사용", "사용 안 함" }
+                    new[] { "자동 착석", "빈 테이블을 찾아 자동 착석" }
                 };
             case 2:
                 string[] menus = BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
@@ -244,21 +246,28 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 List<string> menuDefinition = new List<string> { "등록 메뉴", menuText };
                 menuDefinition.AddRange(menuNames);
                 return new List<string[]> {
-                    new[] { "주문 방식", "테이블에서 주문", "카운터에서 주문", "자동 주문" },
                     menuDefinition.ToArray(),
-                    new[] { "주문 대기", "10초", "20초", "30초", "45초", "60초" }
+                    new[] { "메뉴별 조리시간", "10초", "5초", "15초", "20초", "30초", "45초", "60초", "직접 입력" }
                 };
             case 3:
                 return new List<string[]> {
-                    new[] { "평균 조리 시간", "5초", "10초", "15초", "20초", "30초", "45초" },
-                    new[] { "동시 조리", "1개", "2개", "3개", "4개", "5개" },
-                    new[] { "조리 순서", "주문 순서대로", "조리시간 짧은 순", "테이블 순서대로" }
+                    new[] { "최소·최대 조리시간", "5-10초", "1-5초", "5-15초", "10-20초", "20-30초" }
+                };
+            case 4:
+                return new List<string[]> {
+                    new[] { "식사시간", "5초", "10초", "15초", "20초", "30초", "60초" }
+                };
+            case 5:
+                return new List<string[]> {
+                    new[] { "대기시간", "5초", "10초", "15초", "20초", "30초", "60초" }
                 };
             default:
                 return new List<string[]> {
-                    new[] { "서빙 방식", "완성 즉시 자동 서빙", "직접 서빙", "테이블 순서대로" },
-                    new[] { "평균 식사 시간", "20초", "30초", "40초", "60초", "90초", "120초" },
-                    new[] { "퇴장 방식", "식사 후 자동 퇴장", "계산 후 퇴장" }
+                    new[] { "대상 손님", "현재 손님" },
+                    new[] { "불만 유형", "음식 지연" },
+                    new[] { "발생 확률", "20%", "10%", "30%", "50%", "75%", "100%" },
+                    new[] { "제한 시간", "30초", "10초", "20초", "45초", "60초" },
+                    new[] { "불만 메시지", "음식이 너무 늦게 나와요!" }
                 };
         }
     }
@@ -267,6 +276,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int index, int count)
     {
         string label = definition[0];
+        bool isTeamMultiSelect = label == "팀 크기 복수 선택";
+        bool isDirectMessage = label == "불만 메시지";
+        bool isMenuCookTime = label == "메뉴별 조리시간";
         string[] options = definition.Length > 1
             ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
             : new[] { "설정 없음" };
@@ -327,6 +339,193 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         bool adjustable = options.Length > 1;
         minusButton.interactable = adjustable;
         plusButton.interactable = adjustable;
+
+        if (isTeamMultiSelect)
+        {
+            string multiKey = "WizardSelectedTeamSizes";
+            string selectedTeams = PlayerPrefs.GetString(multiKey, "3,4");
+            valueText.text = FormatTeamSizes(selectedTeams) + "  ▼";
+            valueButton.onClick.RemoveAllListeners();
+            valueButton.onClick.AddListener(() => ShowTeamSizePanel(
+                multiKey,
+                valueText));
+            minusButton.interactable = false;
+            plusButton.interactable = false;
+        }
+        else if (isMenuCookTime)
+        {
+            valueButton.onClick.RemoveAllListeners();
+            valueButton.onClick.AddListener(() => ShowCookingTimePanel(
+                key,
+                options,
+                valueText));
+
+            int presetCount = Mathf.Max(1, options.Length - 1);
+            minusButton.onClick.RemoveAllListeners();
+            plusButton.onClick.RemoveAllListeners();
+            minusButton.onClick.AddListener(() =>
+                applySelection((selectedIndex - 1 + presetCount) % presetCount));
+            plusButton.onClick.AddListener(() =>
+                applySelection((selectedIndex + 1) % presetCount));
+        }
+        else if (isDirectMessage)
+        {
+            valueButton.enabled = false;
+            minusButton.interactable = false;
+            plusButton.interactable = false;
+            string messageKey = "WizardComplaintMessage";
+            TMP_InputField input = valueBox.gameObject.AddComponent<TMP_InputField>();
+            input.textViewport = valueBox;
+            input.textComponent = valueText as TextMeshProUGUI;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.SetTextWithoutNotify(PlayerPrefs.GetString(messageKey, options[0]));
+            input.onValueChanged.AddListener(value =>
+            {
+                PlayerPrefs.SetString(messageKey, value);
+                PlayerPrefs.Save();
+            });
+        }
+    }
+
+    private void ShowCookingTimePanel(string key, string[] options,
+        TMP_Text valueText)
+    {
+        string saved = PlayerPrefs.GetString(key + "_Value", options[0]);
+        int selected = Array.FindIndex(options, option => option == saved);
+        if (selected < 0) selected = 0;
+
+        ShowSelectionPanel("메뉴별 조리시간", options, selected, index =>
+        {
+            if (options[index] == "직접 입력")
+            {
+                ShowDirectCookingTimeInput(key, valueText);
+                return;
+            }
+
+            PlayerPrefs.SetInt(key, index);
+            PlayerPrefs.SetString(key + "_Value", options[index]);
+            PlayerPrefs.SetInt("WizardMenuCookTime",
+                ParseNumber(options[index], 10));
+            PlayerPrefs.Save();
+            valueText.text = options[index] + "  ▼";
+        });
+    }
+
+    private void ShowDirectCookingTimeInput(string key, TMP_Text targetText)
+    {
+        RectTransform overlay = CreatePanel("CookingTimeInputOverlay", wizardRoot,
+            new Color(0.05f, 0.08f, 0.13f, 0.75f));
+        Stretch(overlay, 0f, 0f, 0f, 0f);
+        overlay.SetAsLastSibling();
+
+        RectTransform popup = CreatePanel("CookingTimeInputPopup", overlay,
+            new Color32(232, 234, 241, 255));
+        SetRect(popup, new Vector2(0.28f, 0.30f), new Vector2(0.72f, 0.70f));
+
+        TMP_Text title = CreateText("Title", popup, "조리시간 직접 입력 (초)", 22f,
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+        SetRect(title.rectTransform, new Vector2(0.08f, 0.72f), new Vector2(0.92f, 0.92f));
+
+        RectTransform inputBox = CreatePanel("Input", popup,
+            new Color32(255, 255, 255, 255));
+        SetRect(inputBox, new Vector2(0.18f, 0.42f), new Vector2(0.82f, 0.66f));
+        TMP_Text inputText = CreateText("Text", inputBox,
+            PlayerPrefs.GetInt("WizardMenuCookTime", 10).ToString(), 22f,
+            new Color32(40, 40, 45, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+        TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
+        input.textViewport = inputBox;
+        input.textComponent = inputText as TextMeshProUGUI;
+        input.contentType = TMP_InputField.ContentType.IntegerNumber;
+        input.SetTextWithoutNotify(PlayerPrefs.GetInt("WizardMenuCookTime", 10).ToString());
+
+        Button cancel = CreateButton("Cancel", popup, "취소",
+            new Color32(126, 135, 151, 255), () => Destroy(overlay.gameObject));
+        SetRect(cancel.GetComponent<RectTransform>(),
+            new Vector2(0.12f, 0.10f), new Vector2(0.43f, 0.30f));
+
+        Button confirm = CreateButton("Confirm", popup, "적용",
+            new Color32(20, 199, 120, 255), () =>
+            {
+                int seconds = Mathf.Clamp(ParseNumber(input.text, 10), 1, 600);
+                string display = seconds + "초";
+                PlayerPrefs.SetString(key + "_Value", display);
+                PlayerPrefs.SetInt("WizardMenuCookTime", seconds);
+                PlayerPrefs.Save();
+                targetText.text = display + "  ▼";
+                Destroy(overlay.gameObject);
+            });
+        SetRect(confirm.GetComponent<RectTransform>(),
+            new Vector2(0.57f, 0.10f), new Vector2(0.88f, 0.30f));
+    }
+
+    private static int ParseNumber(string value, int fallback)
+    {
+        string digits = new string(value.Where(char.IsDigit).ToArray());
+        return int.TryParse(digits, out int result) ? result : fallback;
+    }
+
+    private void ShowTeamSizePanel(string key, TMP_Text valueText)
+    {
+        HashSet<int> selected = new HashSet<int>();
+        foreach (string part in PlayerPrefs.GetString(key, "3,4").Split(','))
+            if (int.TryParse(part, out int size) && size >= 1 && size <= 6)
+                selected.Add(size);
+        if (selected.Count == 0) { selected.Add(3); selected.Add(4); }
+
+        Transform oldPanel = wizardRoot.Find("SelectionOverlay");
+        if (oldPanel != null) Destroy(oldPanel.gameObject);
+        RectTransform overlay = CreatePanel("SelectionOverlay", wizardRoot,
+            new Color(0.05f, 0.08f, 0.13f, 0.72f));
+        Stretch(overlay, 0f, 0f, 0f, 0f);
+        overlay.SetAsLastSibling();
+
+        RectTransform popup = CreatePanel("TeamSizePopup", overlay,
+            new Color32(232, 234, 241, 255));
+        SetRect(popup, new Vector2(0.25f, 0.18f), new Vector2(0.75f, 0.82f));
+        TMP_Text title = CreateText("Title", popup, "팀 크기 복수 선택 (1~6명)", 22f,
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+        SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
+
+        for (int i = 1; i <= 6; i++)
+        {
+            int size = i;
+            Button option = CreateButton($"Team_{size}", popup,
+                (selected.Contains(size) ? "✓ " : string.Empty) + size + "명",
+                selected.Contains(size) ? new Color32(20, 199, 120, 255) :
+                    new Color32(69, 116, 154, 255), null);
+            TMP_Text optionText = option.GetComponentInChildren<TMP_Text>();
+            Image optionImage = option.GetComponent<Image>();
+            int column = (i - 1) % 3;
+            int row = (i - 1) / 3;
+            SetRect(option.GetComponent<RectTransform>(),
+                new Vector2(0.08f + column * 0.30f, 0.53f - row * 0.25f),
+                new Vector2(0.32f + column * 0.30f, 0.72f - row * 0.25f));
+            option.onClick.AddListener(() =>
+            {
+                if (!selected.Add(size) && selected.Count > 1) selected.Remove(size);
+                PlayerPrefs.SetString(key, string.Join(",", selected.OrderBy(v => v)));
+                valueText.text = FormatTeamSizes(PlayerPrefs.GetString(key)) + "  ▼";
+                PlayerPrefs.Save();
+                bool isSelected = selected.Contains(size);
+                optionText.text = (isSelected ? "✓ " : string.Empty) + size + "명";
+                optionImage.color = isSelected
+                    ? new Color32(20, 199, 120, 255)
+                    : new Color32(69, 116, 154, 255);
+            });
+        }
+
+        Button close = CreateButton("Close", popup, "확인",
+            new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject));
+        SetRect(close.GetComponent<RectTransform>(),
+            new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
+    }
+
+    private static string FormatTeamSizes(string csv)
+    {
+        List<string> values = new List<string>();
+        foreach (string part in csv.Split(','))
+            if (int.TryParse(part, out int size)) values.Add(size + "명");
+        return values.Count > 0 ? string.Join(", ", values) : "3명, 4명";
     }
 
     private void ShowSelectionPanel(string title, string[] options,
@@ -390,28 +589,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         int population = ReadWizardNumber(0, 100);
         int guestPercent = Mathf.Clamp(ReadWizardNumber(1, 30), 0, 100);
-        int malePercent = Mathf.Clamp(ReadWizardNumber(2, 50), 0, 100);
-        int interval = Mathf.Clamp(ReadWizardNumber(3, 5), 1, 60);
+        int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
 
         int totalGuests = Mathf.Max(0,
             Mathf.RoundToInt(population * guestPercent / 100f));
-        int maleGuests = Mathf.Clamp(
-            Mathf.RoundToInt(totalGuests * malePercent / 100f),
-            0,
-            totalGuests);
-        int femaleGuests = totalGuests - maleGuests;
-
         populationResultText.text =
-            $"{population}명 × {guestPercent}% = 총 {totalGuests}명  " +
-            $"(남성 {maleGuests}명 / 여성 {femaleGuests}명)";
+            $"{population}명 × {guestPercent}% = 실제 생성 {totalGuests}명";
 
         PlayerPrefs.SetInt("WizardTotalPopulation", population);
         PlayerPrefs.SetFloat("WizardGuestPercent", guestPercent);
-        PlayerPrefs.SetFloat("WizardMalePercent", malePercent);
         PlayerPrefs.SetFloat("WizardSpawnInterval", interval);
         PlayerPrefs.SetInt("WizardTotalGuestCount", totalGuests);
-        PlayerPrefs.SetInt("WizardMaleGuestCount", maleGuests);
-        PlayerPrefs.SetInt("WizardFemaleGuestCount", femaleGuests);
         PlayerPrefs.Save();
     }
 
