@@ -46,11 +46,11 @@ MonoBehaviour:
     m_Compliance:
       m_Status: 0
       m_Violations: []
-  m_UserSelectedRegistryName: 
+  m_UserSelectedRegistryName: package.openupm.com
   m_UserAddingNewScopedRegistry: 0
   m_RegistryInfoDraft:
     m_Modified: 0
     m_ErrorMessage: 
-    m_UserModificationsInstanceId: -914
-    m_OriginalInstanceId: -916
+    m_UserModificationsInstanceId: -954
+    m_OriginalInstanceId: -956
   m_LoadAssets: 0

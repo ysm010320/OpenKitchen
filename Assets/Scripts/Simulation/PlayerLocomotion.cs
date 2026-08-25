@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -25,6 +26,13 @@ namespace Simulation
         [Header("이동 속도")]
         public float moveSpeed = 3f;
 
+        [Header("회전 속도")]
+        public float turnSpeed = 75f;
+
+        [Header("컨트롤러 스틱 데드존")]
+        [Range(0f, 0.9f)]
+        public float stickDeadzone = 0.15f;
+
         [Header("이동 가능 여부")]
         public bool isInteractivePhase = false;
 
@@ -34,6 +42,20 @@ namespace Simulation
         [Header("카메라 높이 조절")]
         public bool applyCameraHeight = true;
         public float cameraHeight = 0.59f;
+
+        private CharacterController characterController;
+
+        private void Awake()
+        {
+            characterController = GetComponent<CharacterController>();
+            if (characterController == null)
+            {
+                characterController = gameObject.AddComponent<CharacterController>();
+                characterController.radius = 0.25f;
+                characterController.stepOffset = 0.25f;
+                characterController.skinWidth = 0.03f;
+            }
+        }
 
         /// <summary>
         /// 게임 시작 시 이동 기준 카메라를 설정하고
@@ -67,6 +89,7 @@ namespace Simulation
 
             float h = 0f;
             float v = 0f;
+            float turn = 0f;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
             // 기존 Input Manager의 키보드 입력 처리
@@ -102,6 +125,36 @@ namespace Simulation
             }
 #endif
 
+            // OpenXR/Quest 장치는 Input System의 XRController 정적 참조가
+            // 생성되지 않는 경우가 있으므로 XR InputDevice도 직접 읽습니다.
+            UnityEngine.XR.InputDevice leftDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            if (
+                Mathf.Abs(h) <= stickDeadzone &&
+                Mathf.Abs(v) <= stickDeadzone &&
+                leftDevice.TryGetFeatureValue(
+                    UnityEngine.XR.CommonUsages.primary2DAxis,
+                    out Vector2 leftAxis
+                )
+            )
+            {
+                h = leftAxis.x;
+                v = leftAxis.y;
+            }
+
+            UnityEngine.XR.InputDevice rightDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+            if (rightDevice.TryGetFeatureValue(
+                UnityEngine.XR.CommonUsages.primary2DAxis,
+                out Vector2 rightAxis
+            ))
+            {
+                turn = Mathf.Abs(rightAxis.x) > stickDeadzone ? rightAxis.x : 0f;
+            }
+
+            if (Mathf.Abs(h) <= stickDeadzone) h = 0f;
+            if (Mathf.Abs(v) <= stickDeadzone) v = 0f;
+
             // 입력이 일정 크기 이상일 때만 이동 처리
             if (Mathf.Abs(h) > 0.1f || Mathf.Abs(v) > 0.1f)
             {
@@ -126,8 +179,48 @@ namespace Simulation
                     moveDir.Normalize();
                 }
 
-                transform.position += moveDir * moveSpeed * Time.deltaTime;
+                MovePlayer(moveDir * moveSpeed * Time.deltaTime);
             }
+
+            if (Mathf.Abs(turn) > 0f)
+            {
+                RotatePlayer(turn * turnSpeed * Time.deltaTime);
+            }
+        }
+
+        private void MovePlayer(Vector3 movement)
+        {
+            RefreshCharacterController();
+
+            if (characterController != null && characterController.enabled)
+            {
+                // 작은 중력값으로 바닥과의 접촉을 유지합니다.
+                movement.y = characterController.isGrounded ? -0.02f : -2f * Time.deltaTime;
+                characterController.Move(movement);
+                return;
+            }
+
+            transform.position += movement;
+        }
+
+        private void RotatePlayer(float degrees)
+        {
+            Vector3 pivot = xrCamera != null ? xrCamera.position : transform.position;
+            transform.RotateAround(pivot, Vector3.up, degrees);
+        }
+
+        private void RefreshCharacterController()
+        {
+            if (characterController == null || xrCamera == null) return;
+
+            Vector3 localCamera = transform.InverseTransformPoint(xrCamera.position);
+            float height = Mathf.Max(1f, localCamera.y);
+            characterController.height = height;
+            characterController.center = new Vector3(
+                localCamera.x,
+                height * 0.5f,
+                localCamera.z
+            );
         }
 
         /// <summary>
@@ -139,7 +232,7 @@ namespace Simulation
         /// </summary>
         private void ApplyCameraHeight()
         {
-            if (!applyCameraHeight) return;
+            if (!applyCameraHeight || XRSettings.isDeviceActive) return;
             if (xrCamera == null) return;
 
             Vector3 pos = xrCamera.localPosition;

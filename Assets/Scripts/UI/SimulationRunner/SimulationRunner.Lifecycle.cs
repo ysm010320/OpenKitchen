@@ -39,6 +39,7 @@ namespace Simulation
                 }
 
                 loco.isInteractivePhase = true;
+
             }
 
             CreateKitchen();
