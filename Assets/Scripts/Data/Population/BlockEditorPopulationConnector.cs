@@ -11,6 +11,8 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     public const string PopulationRegionNameKey = "RestaurantPopulationRegionName";
     public const string PopulationUpdatedAtKey = "RestaurantPopulationUpdatedAt";
     public const string PopulationStatusKey = "RestaurantPopulationStatus";
+    public const string PopulationFallbackKey = "RestaurantPopulationIsFallback";
+    private const int TestPopulation = 50;
 
     private TMP_Dropdown sidoDropdown;
     private TMP_Dropdown sigunguDropdown;
@@ -112,6 +114,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.SetInt("RestaurantMalePopulation", Mathf.Max(0, data.malePopulation));
         PlayerPrefs.SetInt("RestaurantFemalePopulation", Mathf.Max(0, data.femalePopulation));
         PlayerPrefs.SetInt("RestaurantCount", Mathf.Max(0, data.restaurantCount));
+        PlayerPrefs.SetInt(PopulationFallbackKey, 0);
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{data.regionName} · 실제 인구 {data.totalPopulation:N0}명");
         PlayerPrefs.Save();
@@ -122,10 +125,12 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private static void SavePopulationError(PopulationRegion region, string message)
     {
-        PlayerPrefs.DeleteKey(PopulationKey);
-        PlayerPrefs.DeleteKey(PopulationRegionNameKey);
+        PlayerPrefs.SetInt(PopulationKey, TestPopulation);
+        PlayerPrefs.SetString(PopulationRegionNameKey,
+            $"{region.regionName} (테스트)");
+        PlayerPrefs.SetInt(PopulationFallbackKey, 1);
         PlayerPrefs.SetString(PopulationStatusKey,
-            $"{region.regionName} 인구 DB 연결 실패");
+            $"{region.regionName} · DB 연결 실패, 테스트 {TestPopulation}명 사용");
         PlayerPrefs.Save();
         RefreshWizard();
         Debug.LogWarning($"인구 연동: regionCode={region.regionCode}, {message}");

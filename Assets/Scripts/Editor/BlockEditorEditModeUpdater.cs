@@ -20,7 +20,9 @@ public static class BlockEditorEditModeUpdater
         QueueRefresh();
         EditorSceneManager.sceneOpened += (_, __) =>
             QueueRefresh();
-        EditorApplication.projectChanged += QueueRefresh;
+        // 프로젝트 파일이 하나 바뀔 때마다 씬을 저장하면 그 저장이 다시
+        // projectChanged를 발생시켜 Domain Reload가 반복됩니다.
+        // 열린 씬 갱신과 수동 메뉴만 사용합니다.
         EditorApplication.playModeStateChanged += state =>
         {
             if (state == PlayModeStateChange.EnteredEditMode)

@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Unity.XR.CoreUtils;
 using Simulation.Compiler;
 
 namespace Simulation
@@ -208,17 +209,30 @@ namespace Simulation
             bool isInteractive
         )
         {
-            if (Camera.main == null)
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude
+            );
+            Transform playerRoot = xrOrigin != null
+                ? xrOrigin.transform
+                : Camera.main != null
+                    ? Camera.main.transform.root
+                    : null;
+
+            if (playerRoot == null)
             {
                 return;
             }
 
             PlayerLocomotion loco =
-                Camera.main.transform.root
-                    .GetComponent<PlayerLocomotion>();
+                playerRoot.GetComponent<PlayerLocomotion>();
 
             if (loco != null)
             {
+                if (xrOrigin != null && xrOrigin.Camera != null)
+                {
+                    loco.xrCamera = xrOrigin.Camera.transform;
+                }
+
                 loco.isInteractivePhase =
                     isInteractive;
             }

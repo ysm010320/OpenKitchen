@@ -2,6 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.UI;
+using Unity.XR.CoreUtils;
 
 namespace Simulation
 {
@@ -145,6 +148,17 @@ namespace Simulation
             }
 
             CreateFoodPickupButton(food.transform, menu, order.tableId);
+
+            XRSimpleInteractable interactable =
+                food.GetComponent<XRSimpleInteractable>();
+            if (interactable == null)
+            {
+                interactable = food.AddComponent<XRSimpleInteractable>();
+            }
+            int pickupTableId = order.tableId;
+            interactable.selectEntered.AddListener(_ =>
+                PickupTableOrder(pickupTableId));
+
             order.foodObject = food;
         }
 
@@ -352,6 +366,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 160;
             canvasObject.AddComponent<GraphicRaycaster>();
+            canvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
             RectTransform rect = canvasObject.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(260f, 110f);
 
@@ -497,14 +512,22 @@ namespace Simulation
         {
             if (simulationDashboardObject != null)
             {
+                AttachDashboardToVrCamera();
                 return;
             }
 
             simulationDashboardObject = new GameObject("SimulationDashboard");
             Canvas canvas = simulationDashboardObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 500;
             simulationDashboardObject.AddComponent<CanvasScaler>();
+            simulationDashboardObject.AddComponent<
+                UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect =
+                simulationDashboardObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(430f, 330f);
+            AttachDashboardToVrCamera();
 
             GameObject panel = new GameObject("Panel");
             panel.transform.SetParent(simulationDashboardObject.transform, false);
@@ -546,6 +569,30 @@ namespace Simulation
             simulationDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             simulationDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
             simulationDashboardBody.raycastTarget = false;
+        }
+
+        /// <summary>운영 현황을 HMD 시야 왼쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
+        private void AttachDashboardToVrCamera()
+        {
+            if (simulationDashboardObject == null) return;
+
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude);
+            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
+                ? xrOrigin.Camera
+                : Camera.main;
+            if (vrCamera == null) return;
+
+            RectTransform dashboardRect =
+                simulationDashboardObject.GetComponent<RectTransform>();
+            if (dashboardRect.parent != vrCamera.transform)
+            {
+                dashboardRect.SetParent(vrCamera.transform, false);
+            }
+
+            dashboardRect.localPosition = new Vector3(-0.48f, -0.08f, 1.25f);
+            dashboardRect.localRotation = Quaternion.identity;
+            dashboardRect.localScale = Vector3.one * 0.00135f;
         }
 
         private void EnsureTableOrderPanel(int tableId)
@@ -671,13 +718,38 @@ namespace Simulation
                 foodBody.angularVelocity = Vector3.zero;
             }
 
-            if (Camera.main != null)
+            Transform holdAnchor = FindFoodHoldAnchor();
+            if (holdAnchor != null)
             {
-                heldFoodObj.transform.SetParent(Camera.main.transform, false);
-                heldFoodObj.transform.localPosition = new Vector3(0.45f, -0.3f, 0.8f);
+                heldFoodObj.transform.SetParent(holdAnchor, false);
+                heldFoodObj.transform.localPosition = Vector3.zero;
+                heldFoodObj.transform.localRotation = Quaternion.identity;
             }
 
             ShowSubtitle($"{order.menuName}: Table_{tableId} 주문입니다.");
+        }
+
+        private Transform FindFoodHoldAnchor()
+        {
+            GameObject rightController = GameObject.Find("Right Controller");
+            Transform hand = rightController != null
+                ? rightController.transform
+                : Camera.main != null
+                    ? Camera.main.transform
+                    : transform;
+
+            Transform existing = hand.Find("Food Hold Anchor");
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            GameObject anchorObject = new GameObject("Food Hold Anchor");
+            Transform anchor = anchorObject.transform;
+            anchor.SetParent(hand, false);
+            anchor.localPosition = new Vector3(0f, 0.02f, 0.12f);
+            anchor.localRotation = Quaternion.Euler(15f, 0f, 0f);
+            return anchor;
         }
 
         private void ServeTableOrder(int tableId)
@@ -735,6 +807,7 @@ namespace Simulation
             foreach (TestGuest guest in tableGuests)
             {
                 guest.SetState(GuestState.Eating);
+                guest.PlayEatingAnimation();
             }
 
             if (tableGuests.Count > 0)

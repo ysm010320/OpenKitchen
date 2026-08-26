@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Simulation
 {
@@ -17,6 +18,8 @@ namespace Simulation
     /// </summary>
     public class RestaurantTable : MonoBehaviour
     {
+        private const float MaxControllerOrderDistance = 10f;
+
         public int tableId;
         public int capacity = 4;
         public List<Transform> seats = new List<Transform>();
@@ -48,11 +51,19 @@ namespace Simulation
             {
                 CreateSeatPoints();
             }
+
+            // 실제 의자가 발견된 테이블은 눈에 보이는 좌석 수만 수용합니다.
+            // 테이블 위에 생성되는 가상 좌석으로 손님을 배치하지 않습니다.
+            if (seats.Count > 0)
+            {
+                capacity = Mathf.Min(capacity, seats.Count);
+            }
         }
 
         public bool CanFit(int teamSize)
         {
-            return !IsOccupied && teamSize > 0 && teamSize <= capacity;
+            return !IsOccupied && teamSize > 0 &&
+                   teamSize <= capacity && teamSize <= seats.Count;
         }
 
         public void Reserve()
@@ -101,6 +112,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 100;
             orderCanvasObject.AddComponent<GraphicRaycaster>();
+            orderCanvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
 
             BoxCollider touchCollider =
                 orderCanvasObject.AddComponent<BoxCollider>();
@@ -158,7 +170,7 @@ namespace Simulation
                 Vector3.Distance(
                     Camera.main.transform.position,
                     transform.position
-                ) > 4f
+                ) > MaxControllerOrderDistance
             )
             {
                 return;
@@ -233,6 +245,12 @@ namespace Simulation
             }
 
             CreateSeatPointsFromNearbyChairs(root);
+
+            // 실제 의자가 하나라도 있으면 부족한 자리를 가상 좌표로 채우지 않습니다.
+            if (seats.Count > 0)
+            {
+                return;
+            }
 
             bool longTable = capacity > 4;
 

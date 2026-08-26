@@ -56,7 +56,34 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void Update()
     {
         if (gameObject.scene.name != "BlockEditorWizard") return;
+        EnsureWizardCamera();
         EnforceWizardOnly();
+    }
+
+    private static void EnsureWizardCamera()
+    {
+        if (Camera.allCamerasCount > 0) return;
+
+        Camera fallback = null;
+        foreach (Camera sceneCamera in FindObjectsByType<Camera>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!sceneCamera.gameObject.scene.IsValid() ||
+                sceneCamera.gameObject.scene.name != "BlockEditorWizard" ||
+                !sceneCamera.gameObject.activeInHierarchy)
+                continue;
+
+            if (sceneCamera.CompareTag("MainCamera"))
+            {
+                fallback = sceneCamera;
+                break;
+            }
+
+            if (fallback == null) fallback = sceneCamera;
+        }
+
+        if (fallback != null)
+            fallback.enabled = true;
     }
 
     private void BuildIfNeeded()
@@ -199,6 +226,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private void ExecuteWizardSimulation()
     {
+        // 왼쪽 식당 정보와 메뉴를 먼저 저장한 뒤 Wizard 설정으로 실행 데이터를 만듭니다.
+        BlockEditorRestaurantProfile.SaveAndApplyCurrent();
         UpdatePopulationCalculation();
         if (PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
         {
@@ -224,6 +253,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         PlayerPrefs.SetInt("RestaurantWizardCompleted", 1);
         PlayerPrefs.SetString("SimulationData", json);
         PlayerPrefs.SetString("SimulationDataSource", "Wizard");
+        PlayerPrefs.SetString("LastEditorMode", "Wizard");
         PlayerPrefs.Save();
         Debug.Log($"[Wizard] 시뮬레이션 데이터 저장 완료\n{json}");
         SceneManager.LoadScene(targetScene);
@@ -243,7 +273,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         cardDescription.text = StepDescriptions[currentStep];
         previousButton.interactable = currentStep > 0;
         nextButtonText.text = currentStep == StepTitles.Length - 1
-            ? "시뮬레이션 테스트"
+            ? "저장 후 VR 시뮬레이션 실행"
             : "다음";
         populationResultText.gameObject.SetActive(currentStep == 0);
         selectionHintText.gameObject.SetActive(currentStep != 0);
@@ -268,7 +298,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 string[] populationRow = new[] {
                     "전체 인원수 (DB)",
                     databasePopulation > 0
-                        ? $"{databasePopulation:N0}명"
+                        ? PlayerPrefs.GetInt(
+                            BlockEditorPopulationConnector.PopulationFallbackKey, 0) == 1
+                            ? $"{databasePopulation:N0}명 (테스트)"
+                            : $"{databasePopulation:N0}명"
                         : populationStatus
                 };
                 return new List<string[]> {

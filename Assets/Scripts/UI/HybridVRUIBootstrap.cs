@@ -68,7 +68,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
         }
 
-        bool xrActive = XRSettings.isDeviceActive;
+        bool xrActive = HasUsableXrCamera(out _);
 
         InputSystemUIInputModule desktopModule =
             eventSystem.GetComponent<InputSystemUIInputModule>();
@@ -109,17 +109,30 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
     private static void ConfigureCanvases()
     {
-        bool xrActive = XRSettings.isDeviceActive;
+        bool xrActive = HasUsableXrCamera(out Camera activeXrCamera);
         Camera xrCamera = Camera.main;
+
+        if (!xrActive)
+        {
+            // 이전 XR 구성에서 꺼진 일반 카메라가 남아 있어도 UI 씬 진입 시 복구합니다.
+            foreach (Camera sceneCamera in FindObjectsByType<Camera>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (sceneCamera.gameObject.activeInHierarchy &&
+                    sceneCamera.CompareTag("MainCamera"))
+                {
+                    sceneCamera.enabled = true;
+                    xrCamera = sceneCamera;
+                    break;
+                }
+            }
+        }
 
         if (xrActive)
         {
-            XROrigin origin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Include
-            );
-            if (origin != null && origin.Camera != null)
+            xrCamera = activeXrCamera;
+            if (xrCamera != null)
             {
-                xrCamera = origin.Camera;
                 xrCamera.enabled = true;
 
                 // UI 씬의 기존 평면 카메라가 XR 카메라와 동시에 렌더링하지 않게 했음.
@@ -171,5 +184,24 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
                 Vector3.up
             );
         }
+    }
+
+    /// <summary>
+    /// XR 런타임이 켜져 있어도 현재 씬의 XR Origin/Camera가 비활성 상태라면
+    /// 데스크톱 UI 카메라를 유지합니다.
+    /// </summary>
+    private static bool HasUsableXrCamera(out Camera xrCamera)
+    {
+        xrCamera = null;
+        if (!XRSettings.isDeviceActive) return false;
+
+        XROrigin origin = FindFirstObjectByType<XROrigin>(
+            FindObjectsInactive.Include);
+        if (origin == null || !origin.gameObject.activeInHierarchy ||
+            origin.Camera == null || !origin.Camera.gameObject.activeInHierarchy)
+            return false;
+
+        xrCamera = origin.Camera;
+        return true;
     }
 }

@@ -68,8 +68,17 @@ namespace Simulation
         public float chairSeatSurfaceRatio = 0.42f;
 
         [Tooltip("최종 착석 후 골반 높이를 추가 보정합니다.")]
-        [Range(-2f, 2f)]
-        public float sitHipHeightOffset = 2f;
+        [Range(-0.25f, 0.5f)]
+        public float sitHipHeightOffset = 0.2f;
+
+        [Header("손님 간격")]
+        [Tooltip("이동 중 다른 손님과 유지할 최소 거리입니다.")]
+        [Range(0.35f, 1.5f)]
+        public float guestSeparationRadius = 0.65f;
+
+        [Tooltip("다른 손님과 겹칠 때 밀려나는 힘입니다.")]
+        [Range(0f, 3f)]
+        public float guestSeparationStrength = 1.35f;
 
         [Header("착석 애니메이션")]
         [Tooltip("앉는 동작 길이(초)입니다.")]

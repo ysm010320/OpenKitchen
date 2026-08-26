@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 using System.Collections;
 
 namespace Simulation
@@ -39,6 +40,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 200;
             root.AddComponent<GraphicRaycaster>();
+            root.AddComponent<TrackedDeviceGraphicRaycaster>();
             RectTransform rootRect = root.GetComponent<RectTransform>();
             rootRect.sizeDelta = new Vector2(330f, 170f);
 
@@ -304,6 +306,11 @@ namespace Simulation
         public ComplaintBubble bubble;
 
         private void OnMouseDown()
+        {
+            bubble?.AcceptComplaint();
+        }
+
+        public void ActivateFromControllerRay()
         {
             bubble?.AcceptComplaint();
         }

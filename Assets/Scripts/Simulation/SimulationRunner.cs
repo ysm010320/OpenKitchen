@@ -43,6 +43,7 @@ namespace Simulation
         [Header("손님 착석 애니메이션")]
         [Tooltip("MoCapCentral의 서 있는 자세에서 테이블 의자로 앉는 Animator Controller")]
         public RuntimeAnimatorController seatedGuestController;
+        public RuntimeAnimatorController eatingGuestController;
 
         public GameObject kitchenCounterPrefab;
         public GameObject tablePrefab;
@@ -134,6 +135,7 @@ namespace Simulation
             guest.ConfigurePlacement(settings);
             guest.ApplyRestaurantScale(settings.scaleMultiplier);
             guest.ConfigureSeatedAnimation(seatedGuestController);
+            guest.ConfigureEatingAnimation(eatingGuestController);
         }
 
         /// <summary>테이블 좌석 포인트에 현재 인스펙터 튜닝 값을 반영했음.</summary>
