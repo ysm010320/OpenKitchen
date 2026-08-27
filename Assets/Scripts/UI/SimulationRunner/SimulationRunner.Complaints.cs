@@ -308,6 +308,7 @@ namespace Simulation
                         out TableOrderData failedOrder))
                 {
                     failedOrder.incidentFailed = true;
+                    RecordOrderResult(failedOrder, false);
                 }
             }
 

@@ -95,6 +95,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
+        PlayerPrefs.DeleteKey("RestaurantCount");
         PlayerPrefs.SetString(RegionCodeKey, region.regionCode);
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{region.regionName} 인구수 불러오는 중…");
@@ -124,6 +125,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     {
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
+        PlayerPrefs.DeleteKey("RestaurantCount");
         PlayerPrefs.SetString(PopulationStatusKey, "인구를 불러올 수 없습니다.");
         PlayerPrefs.Save();
         RefreshWizard();

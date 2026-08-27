@@ -22,6 +22,7 @@ namespace Simulation
         [NonSerialized] public bool incidentTriggered;
         [NonSerialized] public bool incidentSucceeded;
         [NonSerialized] public bool incidentFailed;
+        [NonSerialized] public bool resultRecorded;
         [NonSerialized] public int readyKitchenSlotIndex = -1;
         [NonSerialized] public GameObject foodObject;
         [NonSerialized] public List<GameObject> servedFoodObjects =

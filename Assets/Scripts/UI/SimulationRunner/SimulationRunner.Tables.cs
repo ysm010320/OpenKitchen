@@ -200,27 +200,12 @@ namespace Simulation
                     table.tableId,
                     i,
                     seat,
-                    () => pendingMoves--);
+                    () => guest.Sit(() => pendingMoves--));
             }
 
             tableOccupancies[table.tableId] = assignedGuests.Count;
 
-            // 먼저 도착한 사람이 의자를 움직여 뒤 사람의 길을 막지 않도록
-            // 같은 팀 전원이 좌석 앞에 도착한 뒤 착석을 시작합니다.
             while (pendingMoves > 0)
-            {
-                yield return null;
-            }
-
-            int pendingSits = 0;
-            foreach (TestGuest guest in assignedGuests)
-            {
-                if (guest == null) continue;
-                pendingSits++;
-                guest.Sit(() => pendingSits--);
-            }
-
-            while (pendingSits > 0)
             {
                 yield return null;
             }

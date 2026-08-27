@@ -73,7 +73,7 @@ namespace Simulation
                     seatTransform,
                     () =>
                     {
-                        pendingMoves--;
+                        guest.Sit(() => pendingMoves--);
                     }
                 );
             }

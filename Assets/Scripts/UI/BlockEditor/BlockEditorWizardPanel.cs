@@ -676,9 +676,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             : 0;
         int guestPercent = Mathf.Clamp(ReadWizardNumber(1, 30), 0, 100);
         int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
-
-        int totalGuests = Mathf.Max(0,
-            Mathf.RoundToInt(population * guestPercent / 100f));
+        int restaurantCount = PlayerPrefs.GetInt("RestaurantCount", 0);
+        PopulationGuestCalculation calculation = PopulationGuestCalculator.Calculate(
+            population, restaurantCount, guestPercent);
+        int totalGuests = calculation.GuestCount;
         string region = PlayerPrefs.GetString(
             BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
         if (databasePopulation <= 0)
@@ -691,13 +692,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         {
             string source = !string.IsNullOrEmpty(region) ? $"{region} DB · " : string.Empty;
             populationResultText.text =
-                $"{source}{population:N0}명 × {guestPercent}% = 실제 생성 {totalGuests:N0}명";
+                $"{source}총인구 {population:N0}명 · 핵심 고객층 {calculation.CorePopulation:N0}명\n" +
+                $"음식점 {restaurantCount:N0}개 · 밀도 {calculation.Density:0.##} " +
+                $"({calculation.DensityLabel}, ×{calculation.MarketCorrection:0.00}) " +
+                $"→ 기본 손님 {totalGuests:N0}명";
         }
 
         PlayerPrefs.SetInt("WizardTotalPopulation", population);
         PlayerPrefs.SetFloat("WizardGuestPercent", guestPercent);
         PlayerPrefs.SetFloat("WizardSpawnInterval", interval);
         PlayerPrefs.SetInt("WizardTotalGuestCount", totalGuests);
+        PlayerPrefs.SetFloat("WizardRestaurantDensity", calculation.Density);
+        PlayerPrefs.SetFloat("WizardMarketCorrection", calculation.MarketCorrection);
         PlayerPrefs.Save();
     }
 

@@ -23,6 +23,7 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
+            ResetSimulationResultTracking();
             complaintRules.Clear();
             foreach (CommandData command in commands)
             {
@@ -178,8 +179,9 @@ namespace Simulation
                     FindObjectsSortMode.None).Length == 0);
             yield return null;
 
-            Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene_tmp 이동");
-            SceneManager.LoadScene("ResultScene_tmp");
+            SaveSimulationResultReport();
+            Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene 이동");
+            SceneManager.LoadScene("ResultScene");
         }
     }
 }

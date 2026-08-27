@@ -1072,7 +1072,12 @@ namespace Simulation
         private void ClearTableOrderAfterGuestsLeave(int tableId)
         {
             TableOrderData order;
-            if (tableOrders.TryGetValue(tableId, out order) && order != null && order.foodObject != null)
+            tableOrders.TryGetValue(tableId, out order);
+            if (order != null)
+            {
+                RecordOrderResult(order, !order.incidentFailed);
+            }
+            if (order != null && order.foodObject != null)
             {
                 Destroy(order.foodObject);
                 order.foodObject = null;

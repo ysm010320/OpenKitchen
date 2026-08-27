@@ -16,8 +16,10 @@ namespace Simulation.Compiler
             int population = Mathf.Max(1, PlayerPrefs.GetInt("WizardTotalPopulation", 100));
             int guestPercent = Mathf.Clamp(
                 Mathf.RoundToInt(PlayerPrefs.GetFloat("WizardGuestPercent", 30f)), 0, 100);
+            PopulationGuestCalculation guestCalculation = PopulationGuestCalculator.Calculate(
+                population, PlayerPrefs.GetInt("RestaurantCount", 0), guestPercent);
             int totalGuests = Mathf.Max(1, PlayerPrefs.GetInt(
-                "WizardTotalGuestCount", Mathf.RoundToInt(population * guestPercent / 100f)));
+                "WizardTotalGuestCount", guestCalculation.GuestCount));
             float maxInterval = Mathf.Clamp(
                 PlayerPrefs.GetFloat("WizardSpawnInterval", 8f), 1f, 30f);
             int[] teamSizes = ParseTeamSizes();

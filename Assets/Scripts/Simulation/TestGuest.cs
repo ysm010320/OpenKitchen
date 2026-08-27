@@ -172,6 +172,7 @@ namespace Simulation
         public int guestId;
         public int currentTableId = -1;
         public int seatIndex = -1;
+        public bool IsSeated { get; private set; }
         public float FoodWaitingStartedAt { get; private set; } = -1f;
 
         public GuestState State { get; private set; } =
@@ -353,6 +354,11 @@ namespace Simulation
         /// </summary>
         public void Sit(System.Action onComplete)
         {
+            if (IsSeated)
+            {
+                onComplete?.Invoke();
+                return;
+            }
             StartCoroutine(SitOnChairRoutine(onComplete));
         }
 
@@ -402,6 +408,7 @@ namespace Simulation
             yield return new WaitForSeconds(Placement.postSitAlignDelay);
             AlignToChairSeat();
             SetState(GuestState.WaitingForOrder);
+            IsSeated = true;
             onComplete?.Invoke();
         }
 
@@ -613,6 +620,7 @@ namespace Simulation
             StopAllCoroutines();
             RemoveEatingUtensils();
             DetachFromChair();
+            IsSeated = false;
             SetState(GuestState.Leaving);
             RestoreMovementControllers();
 
