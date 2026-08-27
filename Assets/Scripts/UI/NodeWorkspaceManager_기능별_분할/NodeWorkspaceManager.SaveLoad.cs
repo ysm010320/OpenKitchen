@@ -224,6 +224,11 @@ namespace NodeSystem
                 lineLayer == null
             )
             {
+                // 위저드 씬에는 노드/라인 레이어가 없을 수 있으므로 에러를 내지 않습니다.
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name ==
+                    "BlockEditorWizard")
+                    return;
+
                 Debug.LogError(
                     "Node Layer 또는 Line Layer가 " +
                     "연결되지 않았습니다."

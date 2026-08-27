@@ -52,7 +52,19 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private TMP_Text nextButtonText;
     private int currentStep;
 
+    private void Awake()
+    {
+        if (gameObject.scene.name != "BlockEditorWizard") return;
+        BuildIfNeeded();
+    }
+
     private void OnEnable()
+    {
+        if (gameObject.scene.name != "BlockEditorWizard") return;
+        BuildIfNeeded();
+    }
+
+    private void Start()
     {
         if (gameObject.scene.name != "BlockEditorWizard") return;
         BuildIfNeeded();
@@ -208,9 +220,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         UpdatePopulationCalculation();
         if (PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
         {
-            if (populationResultText != null)
-                populationResultText.text = "지역 인구 DB 연결 후 테스트할 수 있습니다.";
-            Debug.LogError("[Wizard] 선택 지역의 실제 인구수가 없어 실행을 중단했습니다.");
+            ShowNoticeOverlay("선택 지역의 실제 인구수가 없습니다.");
             return;
         }
         string json = WizardSimulationCompiler.CompileToJson();
@@ -273,7 +283,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     BlockEditorPopulationConnector.PopulationStatusKey,
                     "왼쪽에서 시·군·구를 선택해 주세요");
                 string[] populationRow = new[] {
-                    "전체 인원수 (DB)",
+                    "전체 인원수",
                     databasePopulation > 0
                         ? $"{databasePopulation:N0}명"
                         : populationStatus
@@ -328,7 +338,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         string label = definition[0];
         bool isTeamMultiSelect = label == "팀 크기 복수 선택";
-        bool isDirectMessage = label == "불만 메시지";
+        bool isComplaintMessage = label == "불만 메시지";
         bool isMenuCookTime = label == "메뉴별 조리시간";
         string[] options = definition.Length > 1
             ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
@@ -374,12 +384,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             valueText.text = options[selectedIndex] + "  ▼";
             PlayerPrefs.SetInt(key, selectedIndex);
             PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
+            if (isComplaintMessage)
+                PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
             PlayerPrefs.Save();
             if (currentStep == 0) UpdatePopulationCalculation();
         };
 
         valueText.text = options[selectedIndex] + "  ▼";
         PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
+        if (isComplaintMessage)
+            PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
         minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
         plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
         valueButton.onClick.AddListener(() => ShowSelectionPanel(
@@ -418,23 +432,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 applySelection((selectedIndex - 1 + presetCount) % presetCount));
             plusButton.onClick.AddListener(() =>
                 applySelection((selectedIndex + 1) % presetCount));
-        }
-        else if (isDirectMessage)
-        {
-            valueButton.enabled = false;
-            minusButton.interactable = false;
-            plusButton.interactable = false;
-            string messageKey = "WizardComplaintMessage";
-            TMP_InputField input = valueBox.gameObject.AddComponent<TMP_InputField>();
-            input.textViewport = valueBox;
-            input.textComponent = valueText as TextMeshProUGUI;
-            input.lineType = TMP_InputField.LineType.SingleLine;
-            input.SetTextWithoutNotify(PlayerPrefs.GetString(messageKey, options[0]));
-            input.onValueChanged.AddListener(value =>
-            {
-                PlayerPrefs.SetString(messageKey, value);
-                PlayerPrefs.Save();
-            });
         }
     }
 
@@ -632,6 +629,40 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 new Vector2(0f, top - rowHeight + 0.02f),
                 new Vector2(1f, top - 0.02f));
         }
+    }
+
+    private void ShowNoticeOverlay(string message)
+    {
+        if (wizardRoot == null) return;
+
+        Transform oldPanel = wizardRoot.Find("SelectionOverlay");
+        if (oldPanel != null) Destroy(oldPanel.gameObject);
+
+        RectTransform overlay = CreatePanel("SelectionOverlay", wizardRoot,
+            new Color(0.05f, 0.08f, 0.13f, 0.72f));
+        Stretch(overlay, 0f, 0f, 0f, 0f);
+        overlay.SetAsLastSibling();
+
+        // 한 줄 메시지용으로 SelectionPopup 높이를 줄입니다.
+        RectTransform popup = CreatePanel("SelectionPopup", overlay,
+            new Color32(232, 234, 241, 255));
+        SetRect(popup, new Vector2(0.10f, 0.46f), new Vector2(0.90f, 0.54f));
+
+        RectTransform popupHeader = CreatePanel("Header", popup,
+            new Color32(183, 144, 67, 255));
+        SetRect(popupHeader, new Vector2(0f, 0.50f), Vector2.one);
+
+        CreateText("Title", popupHeader, "알림", 16f, Color.white,
+            TextAlignmentOptions.Center, FontStyles.Bold);
+
+        Button close = CreateButton("Close", popupHeader, "×",
+            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject));
+        SetRect(close.GetComponent<RectTransform>(),
+            new Vector2(0.92f, 0.12f), new Vector2(0.985f, 0.88f));
+
+        TMP_Text body = CreateText("Message", popup, message, 17f,
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+        SetRect(body.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.48f));
     }
 
     private void UpdatePopulationCalculation()

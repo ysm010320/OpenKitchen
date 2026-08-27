@@ -124,8 +124,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     {
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
-        PlayerPrefs.SetString(PopulationStatusKey,
-            $"{region.regionName} 인구 DB 연결 실패");
+        PlayerPrefs.SetString(PopulationStatusKey, "인구를 불러올 수 없습니다.");
         PlayerPrefs.Save();
         RefreshWizard();
         Debug.LogWarning($"인구 연동: regionCode={region.regionCode}, {message}");

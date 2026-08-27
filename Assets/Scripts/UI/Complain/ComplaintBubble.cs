@@ -308,6 +308,11 @@ namespace Simulation
             bubble?.AcceptComplaint();
         }
 
+        public void ActivateFromControllerRay()
+        {
+            bubble?.AcceptComplaint();
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (other.GetComponent<TestGuest>() == null &&
