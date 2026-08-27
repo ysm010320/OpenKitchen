@@ -34,6 +34,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         "음식 지연 불만의 발생 확률과 제한 시간을 정해요."
     };
 
+    [SerializeField] private Sprite minusNormalSprite;
+    [SerializeField] private Sprite minusPressedSprite;
+    [SerializeField] private Sprite plusNormalSprite;
+    [SerializeField] private Sprite plusPressedSprite;
+
     private TMP_FontAsset uiFont;
     private RectTransform wizardRoot;
     private RectTransform cardContent;
@@ -85,6 +90,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         RemoveLegacyChildren();
+        EnsureButtonSprites();
 
         wizardRoot = CreatePanel("WizardSettingsRoot", transform,
             new Color32(112, 146, 176, 255));
@@ -248,6 +254,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         populationResultText.gameObject.SetActive(currentStep == 0);
         selectionHintText.gameObject.SetActive(currentStep != 0);
 
+        EnsureButtonSprites();
         ClearChildren(cardContent);
         List<string[]> rows = GetRows(currentStep);
         for (int i = 0; i < rows.Count; i++)
@@ -338,8 +345,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(labelText.rectTransform, new Vector2(0.05f, 0.12f),
             new Vector2(0.45f, 0.88f));
 
-        Button minusButton = CreateButton("Minus", row, "−",
-            new Color32(231, 76, 105, 255), null);
+        Button minusButton = CreateSpriteSwapButton(
+            "Minus", row, "−", minusNormalSprite, minusPressedSprite);
         SetRect(minusButton.GetComponent<RectTransform>(),
             new Vector2(0.47f, 0.17f), new Vector2(0.55f, 0.83f));
 
@@ -352,8 +359,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 16f,
             Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
 
-        Button plusButton = CreateButton("Plus", row, "+",
-            new Color32(20, 199, 120, 255), null);
+        Button plusButton = CreateSpriteSwapButton(
+            "Plus", row, "+", plusNormalSprite, plusPressedSprite);
         SetRect(plusButton.GetComponent<RectTransform>(),
             new Vector2(0.87f, 0.17f), new Vector2(0.95f, 0.83f));
 
@@ -701,6 +708,47 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         text.fontStyle = style;
         text.raycastTarget = false;
         return text;
+    }
+
+    private Button CreateSpriteSwapButton(
+        string name, Transform parent, string label, Sprite normal, Sprite pressed)
+    {
+        RectTransform rect = CreateRect(name, parent);
+        Image image = rect.gameObject.AddComponent<Image>();
+        image.sprite = normal;
+        image.color = Color.white;
+        image.raycastTarget = true;
+        image.type = Image.Type.Sliced;
+        image.fillCenter = true;
+
+        Button button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.transition = Selectable.Transition.SpriteSwap;
+        SpriteState spriteState = button.spriteState;
+        spriteState.pressedSprite = pressed;
+        button.spriteState = spriteState;
+
+        CreateText("Text", rect, label, 18f, Color.white,
+            TextAlignmentOptions.Center, FontStyles.Bold);
+        return button;
+    }
+
+    private void EnsureButtonSprites()
+    {
+#if UNITY_EDITOR
+        if (minusNormalSprite == null)
+            minusNormalSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/CaptoneUI/Buttons/bar_square_gloss_large_square.png");
+        if (minusPressedSprite == null)
+            minusPressedSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/CaptoneUI/Buttons/bar_square_large_square.png");
+        if (plusNormalSprite == null)
+            plusNormalSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/CaptoneUI/Buttons/button_green_unpushed.png");
+        if (plusPressedSprite == null)
+            plusPressedSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/CaptoneUI/Buttons/button_green.png");
+#endif
     }
 
     private Button CreateButton(string name, Transform parent, string label,
