@@ -181,9 +181,8 @@ namespace Simulation
         )
         {
             table.Reserve();
-            tableOccupancies[table.tableId] = team.Count;
-
-            int pending = 0;
+            List<TestGuest> assignedGuests = new List<TestGuest>();
+            int pendingMoves = 0;
 
             for (int i = 0; i < team.Count; i++)
             {
@@ -195,27 +194,33 @@ namespace Simulation
                     continue;
                 }
 
-                pending++;
-                guest.MoveToSeat(table.tableId, i, seat, () => pending--);
+                assignedGuests.Add(guest);
+                pendingMoves++;
+                guest.MoveToSeat(
+                    table.tableId,
+                    i,
+                    seat,
+                    () => pendingMoves--);
             }
 
-            while (pending > 0)
+            tableOccupancies[table.tableId] = assignedGuests.Count;
+
+            // 먼저 도착한 사람이 의자를 움직여 뒤 사람의 길을 막지 않도록
+            // 같은 팀 전원이 좌석 앞에 도착한 뒤 착석을 시작합니다.
+            while (pendingMoves > 0)
             {
                 yield return null;
             }
 
-            foreach (TestGuest guest in team)
+            int pendingSits = 0;
+            foreach (TestGuest guest in assignedGuests)
             {
-                if (guest == null)
-                {
-                    continue;
-                }
-
-                pending++;
-                guest.Sit(() => pending--);
+                if (guest == null) continue;
+                pendingSits++;
+                guest.Sit(() => pendingSits--);
             }
 
-            while (pending > 0)
+            while (pendingSits > 0)
             {
                 yield return null;
             }
@@ -237,6 +242,11 @@ namespace Simulation
             }
 
             bool clickedServe = false;
+            Ray controllerRay = default;
+            bool hasControllerRay =
+                XRControllerInputBootstrap.TryGetTriggerRayThisFrame(
+                    out controllerRay);
+            clickedServe |= hasControllerRay;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
             if (
@@ -273,23 +283,32 @@ namespace Simulation
                 return;
             }
 
-            Ray ray =
-                Camera.main.ScreenPointToRay(
+            Ray ray = hasControllerRay
+                ? controllerRay
+                : Camera.main.ScreenPointToRay(
                     new Vector3(
                         Screen.width / 2f,
                         Screen.height / 2f,
                         0
-                    )
-                );
+                    ));
 
-            if (
-                Physics.Raycast(
-                    ray,
-                    out RaycastHit hit,
-                    5f
-                )
-            )
+            RaycastHit[] hits = Physics.RaycastAll(
+                ray,
+                10f,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits,
+                (left, right) => left.distance.CompareTo(right.distance));
+
+            bool tableFound = false;
+            foreach (RaycastHit hit in hits)
             {
+                if (heldFoodObj != null &&
+                    hit.transform.IsChildOf(heldFoodObj.transform))
+                {
+                    continue;
+                }
+
                 foreach (
                     KeyValuePair<int, GameObject> kv
                     in tables
@@ -304,11 +323,18 @@ namespace Simulation
                     )
                     {
                         OnTableTouched(kv.Key);
+                        tableFound = true;
                         break;
                     }
                 }
+
+                if (tableFound)
+                {
+                    break;
+                }
             }
-            else
+
+            if (!tableFound && !hasControllerRay)
             {
                 foreach (
                     KeyValuePair<int, GameObject> kv
@@ -325,6 +351,31 @@ namespace Simulation
                     {
                         OnTableTouched(kv.Key);
                         break;
+                    }
+                }
+            }
+
+
+            // VR 레이가 접시, 의자 또는 테이블 장식에 먼저 막혀도
+            // 레이 가까이에 있는 주문 대상 테이블로 음식을 놓습니다.
+            if (!tableFound && hasControllerRay)
+            {
+                int targetTableId = heldTableOrderId;
+                if (targetTableId >= 0 && tables.ContainsKey(targetTableId))
+                {
+                    GameObject target = tables[targetTableId];
+                    Vector3 toTable = target.transform.position - ray.origin;
+                    float forwardDistance = Vector3.Dot(toTable, ray.direction);
+                    Vector3 closestPoint = ray.origin +
+                        ray.direction * Mathf.Max(0f, forwardDistance);
+                    float rayDistance = Vector3.Distance(
+                        closestPoint,
+                        target.transform.position);
+
+                    if (forwardDistance >= 0f && forwardDistance <= 10f &&
+                        rayDistance <= 1.6f)
+                    {
+                        OnTableTouched(targetTableId);
                     }
                 }
             }

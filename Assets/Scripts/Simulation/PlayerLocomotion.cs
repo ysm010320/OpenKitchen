@@ -44,17 +44,20 @@ namespace Simulation
         public float cameraHeight = 0.59f;
 
         private CharacterController characterController;
+        private float locomotionRootY;
 
         private void Awake()
         {
+            locomotionRootY = transform.position.y;
             characterController = GetComponent<CharacterController>();
             if (characterController == null)
             {
                 characterController = gameObject.AddComponent<CharacterController>();
-                characterController.radius = 0.25f;
-                characterController.stepOffset = 0.25f;
-                characterController.skinWidth = 0.03f;
             }
+            characterController.radius = 0.3f;
+            characterController.stepOffset = 0.18f;
+            characterController.skinWidth = 0.04f;
+            characterController.slopeLimit = 45f;
         }
 
         /// <summary>
@@ -111,13 +114,13 @@ namespace Simulation
                 if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) h -= 1f;
             }
 
-            // XR 왼손 컨트롤러의 기본 2D 스틱 입력 처리
-            var leftHand = UnityEngine.InputSystem.XR.XRController.leftHand;
+            // 오른쪽 스틱은 이동, 왼쪽 스틱 좌우는 회전에 사용합니다.
+            var rightHand = UnityEngine.InputSystem.XR.XRController.rightHand;
 
-            if (leftHand != null)
+            if (rightHand != null)
             {
                 Vector2 moveInput =
-                    leftHand.TryGetChildControl<Vector2Control>("primary2DAxis")?.ReadValue()
+                    rightHand.TryGetChildControl<Vector2Control>("primary2DAxis")?.ReadValue()
                     ?? Vector2.zero;
 
                 h += moveInput.x;
@@ -127,29 +130,29 @@ namespace Simulation
 
             // OpenXR/Quest 장치는 Input System의 XRController 정적 참조가
             // 생성되지 않는 경우가 있으므로 XR InputDevice도 직접 읽습니다.
-            UnityEngine.XR.InputDevice leftDevice =
-                InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            UnityEngine.XR.InputDevice rightDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             if (
                 Mathf.Abs(h) <= stickDeadzone &&
                 Mathf.Abs(v) <= stickDeadzone &&
-                leftDevice.TryGetFeatureValue(
+                rightDevice.TryGetFeatureValue(
                     UnityEngine.XR.CommonUsages.primary2DAxis,
-                    out Vector2 leftAxis
+                    out Vector2 rightAxis
                 )
             )
             {
-                h = leftAxis.x;
-                v = leftAxis.y;
+                h = rightAxis.x;
+                v = rightAxis.y;
             }
 
-            UnityEngine.XR.InputDevice rightDevice =
-                InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            if (rightDevice.TryGetFeatureValue(
+            UnityEngine.XR.InputDevice leftDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            if (leftDevice.TryGetFeatureValue(
                 UnityEngine.XR.CommonUsages.primary2DAxis,
-                out Vector2 rightAxis
+                out Vector2 leftAxis
             ))
             {
-                turn = Mathf.Abs(rightAxis.x) > stickDeadzone ? rightAxis.x : 0f;
+                turn = Mathf.Abs(leftAxis.x) > stickDeadzone ? leftAxis.x : 0f;
             }
 
             if (Mathf.Abs(h) <= stickDeadzone) h = 0f;
@@ -192,15 +195,25 @@ namespace Simulation
         {
             RefreshCharacterController();
 
+            // VR 식당은 평면 이동 씬입니다. 바닥 MeshCollider가 누락되거나
+            // 한 프레임 늦게 생성돼도 XR Origin이 지하로 내려가지 않게 합니다.
+            movement.y = 0f;
+
             if (characterController != null && characterController.enabled)
             {
-                // 작은 중력값으로 바닥과의 접촉을 유지합니다.
-                movement.y = characterController.isGrounded ? -0.02f : -2f * Time.deltaTime;
                 characterController.Move(movement);
+
+                Vector3 groundedPosition = transform.position;
+                groundedPosition.y = locomotionRootY;
+                transform.position = groundedPosition;
                 return;
             }
 
             transform.position += movement;
+
+            Vector3 flatPosition = transform.position;
+            flatPosition.y = locomotionRootY;
+            transform.position = flatPosition;
         }
 
         private void RotatePlayer(float degrees)
@@ -234,6 +247,18 @@ namespace Simulation
         {
             if (!applyCameraHeight || XRSettings.isDeviceActive) return;
             if (xrCamera == null) return;
+
+#if ENABLE_INPUT_SYSTEM
+            // Quest Link/OpenXR 세션 상태가 전환되는 순간에도 추적 카메라의
+            // Transform을 수동으로 덮어쓰지 않습니다. 위치와 회전은
+            // TrackedPoseDriver가 Before Render 단계까지 갱신합니다.
+            var trackedPoseDriver =
+                xrCamera.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+            if (trackedPoseDriver != null && trackedPoseDriver.enabled)
+            {
+                return;
+            }
+#endif
 
             Vector3 pos = xrCamera.localPosition;
             pos.y = cameraHeight;

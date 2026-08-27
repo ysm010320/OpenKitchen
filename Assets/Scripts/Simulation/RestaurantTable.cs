@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Simulation
 {
@@ -17,9 +19,15 @@ namespace Simulation
     /// </summary>
     public class RestaurantTable : MonoBehaviour
     {
+        private const float MaxControllerOrderDistance = 10f;
+        private static int cachedPlateSceneHandle = -1;
+        private static readonly List<Transform> cachedPlateRoots = new List<Transform>();
+
         public int tableId;
         public int capacity = 4;
         public List<Transform> seats = new List<Transform>();
+        [Tooltip("좌석 번호와 같은 인덱스의 손님 앞 음식 배치 위치입니다.")]
+        public List<Transform> foodPoints = new List<Transform>();
 
         private GuestPlacementSettings placementSettings = GuestPlacementSettings.Default;
 
@@ -48,11 +56,26 @@ namespace Simulation
             {
                 CreateSeatPoints();
             }
+
+            // 실제 의자가 발견된 테이블은 눈에 보이는 좌석 수만 수용합니다.
+            // 테이블 위에 생성되는 가상 좌석으로 손님을 배치하지 않습니다.
+            if (seats.Count > 0)
+            {
+                capacity = Mathf.Min(capacity, seats.Count);
+            }
+
+            CollectFoodPoints();
+            AlignFoodPointsToScenePlates();
+            if (foodPoints.Count == 0)
+            {
+                CreateRuntimeFoodPoints();
+            }
         }
 
         public bool CanFit(int teamSize)
         {
-            return !IsOccupied && teamSize > 0 && teamSize <= capacity;
+            return !IsOccupied && teamSize > 0 &&
+                   teamSize <= capacity && teamSize <= seats.Count;
         }
 
         public void Reserve()
@@ -101,6 +124,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 100;
             orderCanvasObject.AddComponent<GraphicRaycaster>();
+            orderCanvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
 
             BoxCollider touchCollider =
                 orderCanvasObject.AddComponent<BoxCollider>();
@@ -158,7 +182,7 @@ namespace Simulation
                 Vector3.Distance(
                     Camera.main.transform.position,
                     transform.position
-                ) > 4f
+                ) > MaxControllerOrderDistance
             )
             {
                 return;
@@ -198,6 +222,173 @@ namespace Simulation
             return index >= 0 && index < seats.Count ? seats[index] : null;
         }
 
+        public Transform GetFoodPoint(int index)
+        {
+            CollectFoodPoints();
+            return index >= 0 && index < foodPoints.Count
+                ? foodPoints[index]
+                : null;
+        }
+
+        private void CollectFoodPoints()
+        {
+            Transform root = transform.Find("FoodPoints");
+            if (root == null) return;
+
+            foodPoints.RemoveAll(point => point == null);
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform point = root.GetChild(i);
+                if (!foodPoints.Contains(point)) foodPoints.Add(point);
+            }
+
+            foodPoints.Sort((left, right) =>
+                string.CompareOrdinal(left.name, right.name));
+        }
+
+        /// <summary>
+        /// 1층 식당에 이미 배치된 실제 접시의 중심과 윗면을 음식 위치로 사용합니다.
+        /// 좌석 인덱스마다 가장 가까운 접시를 연결해 손님 앞 접시에 음식이 놓입니다.
+        /// </summary>
+        private void AlignFoodPointsToScenePlates()
+        {
+            if (seats.Count == 0) return;
+
+            Transform root = transform.Find("FoodPoints");
+            if (root == null)
+            {
+                GameObject rootObject = new GameObject("FoodPoints");
+                root = rootObject.transform;
+                root.SetParent(transform, false);
+            }
+
+            List<Transform> plateRoots = GetScenePlateRoots();
+            float expectedY = foodPoints.Count > 0
+                ? foodPoints[0].position.y
+                : transform.position.y + 0.9f;
+            List<Transform> nearbyPlates = plateRoots
+                .FindAll(plate => plate != null &&
+                    HorizontalDistance(plate.position, transform.position) <= 2.25f &&
+                    Mathf.Abs(GetPlateTop(plate) - expectedY) <= 0.5f);
+            if (nearbyPlates.Count == 0) return;
+
+            int desiredCount = Mathf.Min(seats.Count, nearbyPlates.Count);
+            while (root.childCount < desiredCount)
+            {
+                GameObject pointObject = new GameObject($"FoodPoint_{root.childCount:00}");
+                pointObject.transform.SetParent(root, false);
+            }
+
+            foodPoints.Clear();
+            HashSet<Transform> used = new HashSet<Transform>();
+            for (int i = 0; i < desiredCount; i++)
+            {
+                Transform point = root.GetChild(i);
+                Transform seat = seats[i];
+                Transform plate = nearbyPlates
+                    .FindAll(candidate => !used.Contains(candidate))
+                    .OrderBy(candidate => HorizontalDistance(candidate.position, seat.position))
+                    .FirstOrDefault();
+                if (plate == null) break;
+
+                used.Add(plate);
+                Bounds bounds = GetPlateBounds(plate);
+                point.name = $"FoodPoint_{i:00}";
+                point.position = new Vector3(
+                    bounds.center.x, bounds.max.y + 0.009f, bounds.center.z);
+
+                Vector3 towardCenter = transform.position - point.position;
+                towardCenter.y = 0f;
+                if (towardCenter.sqrMagnitude > 0.001f)
+                    point.rotation = Quaternion.LookRotation(
+                        towardCenter.normalized, Vector3.up);
+                foodPoints.Add(point);
+            }
+        }
+
+        private List<Transform> GetScenePlateRoots()
+        {
+            int sceneHandle = gameObject.scene.handle;
+            if (cachedPlateSceneHandle == sceneHandle && cachedPlateRoots.Count > 0)
+                return cachedPlateRoots;
+
+            cachedPlateSceneHandle = sceneHandle;
+            cachedPlateRoots.Clear();
+            HashSet<Transform> uniquePlates = new HashSet<Transform>();
+            foreach (Renderer renderer in FindObjectsByType<Renderer>(
+                         FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                Transform current = renderer.transform;
+                while (current != null)
+                {
+                    if (current.name.StartsWith("SM_Plate_",
+                            System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (current.gameObject.scene == gameObject.scene &&
+                            uniquePlates.Add(current))
+                            cachedPlateRoots.Add(current);
+                        break;
+                    }
+                    current = current.parent;
+                }
+            }
+            return cachedPlateRoots;
+        }
+
+        private static Bounds GetPlateBounds(Transform plate)
+        {
+            Renderer[] renderers = plate.GetComponentsInChildren<Renderer>(true);
+            Bounds bounds = renderers.Length > 0
+                ? renderers[0].bounds
+                : new Bounds(plate.position, Vector3.zero);
+            for (int i = 1; i < renderers.Length; i++)
+                bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
+        }
+
+        private static float GetPlateTop(Transform plate)
+        {
+            return GetPlateBounds(plate).max.y;
+        }
+
+        private static float HorizontalDistance(Vector3 left, Vector3 right)
+        {
+            left.y = 0f;
+            right.y = 0f;
+            return Vector3.Distance(left, right);
+        }
+
+        /// <summary>
+        /// 구형 씬에 FoodPoints가 없을 때만 임시 위치를 만듭니다.
+        /// 새 씬에는 편집 가능한 FoodPoints를 저장해 이 경로를 사용하지 않습니다.
+        /// </summary>
+        private void CreateRuntimeFoodPoints()
+        {
+            GameObject rootObject = new GameObject("FoodPoints");
+            rootObject.transform.SetParent(transform, false);
+
+            int count = Mathf.Max(1, seats.Count);
+            for (int i = 0; i < count; i++)
+            {
+                GameObject pointObject = new GameObject($"FoodPoint_{i:00}");
+                Transform point = pointObject.transform;
+                point.SetParent(rootObject.transform, false);
+
+                Transform seat = GetSeat(i);
+                if (seat != null)
+                {
+                    Vector3 direction = seat.position - transform.position;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude > 0.001f) direction.Normalize();
+                    point.position = transform.position + direction * 0.35f +
+                                     Vector3.up * 0.9f;
+                    point.rotation = Quaternion.LookRotation(-direction, Vector3.up);
+                }
+
+                foodPoints.Add(point);
+            }
+        }
+
         /// <summary>이미 만들어진 좌석 포인트 위치를 현재 튜닝 값으로 다시 계산했음.</summary>
         private void RefreshSeatPositions()
         {
@@ -216,8 +407,7 @@ namespace Simulation
 
                 seat.position =
                     GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
-                    Vector3.up * Placement.seatHeightOffset +
-                    towardTable * Placement.seatTowardTableOffset;
+                    Vector3.up * Placement.seatHeightOffset;
                 seat.rotation = Quaternion.LookRotation(towardTable);
             }
         }
@@ -233,6 +423,12 @@ namespace Simulation
             }
 
             CreateSeatPointsFromNearbyChairs(root);
+
+            // 실제 의자가 하나라도 있으면 부족한 자리를 가상 좌표로 채우지 않습니다.
+            if (seats.Count > 0)
+            {
+                return;
+            }
 
             bool longTable = capacity > 4;
 
@@ -351,8 +547,7 @@ namespace Simulation
                 seat.SetParent(root, true);
                 seat.position =
                     GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
-                    Vector3.up * Placement.seatHeightOffset +
-                    towardTable * Placement.seatTowardTableOffset;
+                    Vector3.up * Placement.seatHeightOffset;
                 seat.rotation = Quaternion.LookRotation(towardTable);
                 ChairSeatAnchor anchor = seatObject.AddComponent<ChairSeatAnchor>();
                 anchor.chair = chair;

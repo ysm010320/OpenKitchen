@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.XR.CoreUtils;
 using Simulation.Compiler;
 
 namespace Simulation
@@ -24,9 +25,18 @@ namespace Simulation
             CreateEnvironment();
             RestaurantFloorColliderBuilder.EnsureRestaurantFloorColliders();
 
-            if (Camera.main != null)
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude
+            );
+            Camera trackingCamera =
+                xrOrigin != null ? xrOrigin.Camera : Camera.main;
+
+            if (trackingCamera != null)
             {
-                Transform xrRoot = Camera.main.transform.root;
+                Transform xrRoot =
+                    xrOrigin != null
+                        ? xrOrigin.transform
+                        : trackingCamera.transform.root;
                 xrRoot.rotation = Quaternion.identity;
 
                 PlayerLocomotion loco =
@@ -38,8 +48,10 @@ namespace Simulation
                         xrRoot.gameObject.AddComponent<PlayerLocomotion>();
                 }
 
+                // Camera.main이 비활성 데스크톱 카메라를 가리키더라도
+                // 머리 추적 카메라를 이동 방향과 회전 기준으로 사용합니다.
+                loco.xrCamera = trackingCamera.transform;
                 loco.isInteractivePhase = true;
-
             }
 
             CreateKitchen();
@@ -48,6 +60,9 @@ namespace Simulation
             {
                 CreatePreplacedTable(i);
             }
+
+            // 환경과 테이블이 모두 준비된 뒤 1층 전체 메시 충돌을 생성합니다.
+            RestaurantFloorColliderBuilder.EnsureRestaurantObstacleColliders();
 
             CreateSubtitleUI();
             RefreshSimulationTMPUI();
@@ -70,6 +85,17 @@ namespace Simulation
 
             CommandDataList cmdList =
                 JsonUtility.FromJson<CommandDataList>(json);
+
+            if (cmdList != null && cmdList.commands != null)
+            {
+                foreach (CommandData command in cmdList.commands)
+                {
+                    if (command == null || command.menuOptions == null) continue;
+                    for (int i = 0; i < command.menuOptions.Length; i++)
+                        command.menuOptions[i] = SimulationFoodMenus.Normalize(
+                            command.menuOptions[i]);
+                }
+            }
 
             if (
                 cmdList != null &&

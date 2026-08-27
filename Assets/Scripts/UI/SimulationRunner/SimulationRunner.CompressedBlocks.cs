@@ -66,6 +66,26 @@ namespace Simulation
                     ? candidates[Random.Range(0, candidates.Count)]
                     : Mathf.Clamp(remaining, 1, 6);
 
+                // 빈 좌석이 생기기 전에 손님부터 생성하면 입구에 계속 쌓이거나
+                // 좌석 수보다 큰 팀이 영원히 대기합니다. 입장 전에 맞는 테이블을 확보합니다.
+                int maximumCapacity = 0;
+                foreach (RestaurantTable candidateTable in restaurantTables.Values)
+                {
+                    if (candidateTable != null)
+                        maximumCapacity = Mathf.Max(
+                            maximumCapacity,
+                            Mathf.Min(candidateTable.capacity, candidateTable.seats.Count));
+                }
+                if (maximumCapacity > 0)
+                    teamSize = Mathf.Min(teamSize, maximumCapacity);
+
+                RestaurantTable table = FindBestAvailableTable(teamSize);
+                while (table == null)
+                {
+                    yield return new WaitForSeconds(0.5f);
+                    table = FindBestAvailableTable(teamSize);
+                }
+
                 List<TestGuest> team = new List<TestGuest>(teamSize);
 
                 for (int i = 0; i < teamSize; i++)
@@ -86,13 +106,6 @@ namespace Simulation
 
                 guestTeams.Add(team);
                 Debug.Log($"[GuestArrival] {team.Count}명 팀이 입장했습니다.");
-
-                RestaurantTable table = FindBestAvailableTable(team.Count);
-                while (table == null)
-                {
-                    yield return new WaitForSeconds(0.5f);
-                    table = FindBestAvailableTable(team.Count);
-                }
 
                 yield return StartCoroutine(MoveTeamToTable(team, table));
                 table.ShowOrderButton(GetKoreanUIFont());
@@ -212,7 +225,8 @@ namespace Simulation
                         : new string[] { "치킨" };
 
                 int selectedMenuIndex = Random.Range(0, menus.Length);
-                string selectedMenu = menus[selectedMenuIndex];
+                string selectedMenu = SimulationFoodMenus.Normalize(
+                    menus[selectedMenuIndex]);
 
                 float selectedCookTime = 10f;
                 if (

@@ -36,6 +36,12 @@ namespace Simulation
             {
                 bool next = false;
 
+                if (XRControllerInputBootstrap.WasLeftTriggerPressedThisFrame() ||
+                    XRControllerInputBootstrap.TryGetTriggerRayThisFrame(out _))
+                {
+                    next = true;
+                }
+
 #if ENABLE_LEGACY_INPUT_MANAGER
                 if (Input.GetKeyDown(KeyCode.Space))
                 {

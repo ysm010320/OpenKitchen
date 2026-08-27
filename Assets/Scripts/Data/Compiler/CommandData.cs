@@ -3,6 +3,44 @@ using UnityEngine;
 
 namespace Simulation.Compiler
 {
+    public static class SimulationFoodMenus
+    {
+        public static readonly string[] Names =
+        {
+            "햄버거", "소고기 요리", "치킨 요리",
+            "대구 생선 요리", "문어 요리", "기본 치킨"
+        };
+
+        public static readonly float[] RecommendedCookTimes =
+        {
+            12f, 15f, 20f, 10f, 75f, 15f
+        };
+
+        public static string Normalize(string menu)
+        {
+            if (string.IsNullOrWhiteSpace(menu)) return "기본 치킨";
+            string value = menu.Trim();
+            string lower = value.ToLowerInvariant();
+
+            if (value.Contains("기본 치킨") || lower.Contains("chickenprefab"))
+                return "기본 치킨";
+            if (value.Contains("햄버거") || value == "버거" || lower.Contains("burger"))
+                return "햄버거";
+            if (value.Contains("소고기") || value.Contains("비프") ||
+                value.Contains("스테이크") || lower.Contains("beef") || lower.Contains("steak"))
+                return "소고기 요리";
+            if (value.Contains("치킨") || lower.Contains("chicken"))
+                return "치킨 요리";
+            if (value.Contains("대구") || value.Contains("생선") ||
+                lower.Contains("cod") || lower.Contains("fish"))
+                return "대구 생선 요리";
+            if (value.Contains("문어") || lower.Contains("octopus"))
+                return "문어 요리";
+
+            return value;
+        }
+    }
+
     /// <summary>
     /// 블록 그래프에서 생성된 명령 하나의 직렬화 데이터를 저장합니다.
     /// 기존 명령 필드와 음식 불만 블록 필드를 포함한 전체 코드입니다.
@@ -80,11 +118,8 @@ namespace Simulation.Compiler
             teamInterval = 2f;
             maxTeamInterval = 5f;
             allowedTeamSizes = new int[] { 3, 4 };
-            menuOptions = new string[]
-            {
-                "버거", "소고기 요리", "치킨 요리", "생선 요리", "문어 요리"
-            };
-            menuCookTimes = new float[] { 8f, 14f, 12f, 10f, 16f };
+            menuOptions = (string[])SimulationFoodMenus.Names.Clone();
+            menuCookTimes = (float[])SimulationFoodMenus.RecommendedCookTimes.Clone();
             minCookTime = 5f;
             maxCookTime = 10f;
 

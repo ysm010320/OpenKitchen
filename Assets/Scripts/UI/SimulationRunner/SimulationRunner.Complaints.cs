@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Simulation.Compiler;
@@ -16,10 +17,6 @@ namespace Simulation
 
         [SerializeField]
         private float complaintCheckInterval = 1f;
-
-        [SerializeField]
-        [Tooltip("주문을 받은 뒤 돌발상황 판정을 시작하기까지 기다리는 시간입니다.")]
-        private float complaintDelayAfterOrder = 3f;
 
         private readonly List<ComplaintRuleRuntime>
             complaintRules =
@@ -108,8 +105,8 @@ namespace Simulation
         }
 
         /// <summary>
-        /// 음식 대기 상태이면서 아직 이 규칙의 판정을 받지 않은 손님을 찾습니다.
-        /// 각 손님은 규칙별로 한 번만 확률 판정을 받으므로 매초 확률이 누적되지 않습니다.
+        /// 주문별로 확률을 정확히 한 번만 판정하고, 선택된 주문만
+        /// 실제 조리 시작 후 조리시간의 4/3이 지났을 때 돌발상황을 발생시킵니다.
         /// </summary>
         private void TryCreateComplaint(
             ComplaintRuleRuntime rule
@@ -120,42 +117,42 @@ namespace Simulation
                 return;
             }
 
-            bool appliesToEveryone =
-                rule.Command.occurrenceChance >= 99.999f;
-
-            if (!appliesToEveryone && !arrivalSequenceCompleted)
+            foreach (TableOrderData order in tableOrders.Values)
             {
-                return;
-            }
-
-            if (!appliesToEveryone)
-            {
-                rule.InitializeSelection(
-                    activeGuests,
-                    initialConfiguredGuestCount,
-                    rule.Command.occurrenceChance
-                );
-            }
-
-            foreach (TestGuest guest in activeGuests)
-            {
-                if (
-                    guest == null ||
-                    guest.State != GuestState.WaitingForFood ||
-                    guest.FoodWaitingStartedAt < 0f ||
-                    Time.time - guest.FoodWaitingStartedAt <
-                        Mathf.Max(0f, complaintDelayAfterOrder) ||
-                    guest.HasActiveComplaint ||
-                    (!appliesToEveryone &&
-                     !rule.IsSelected(guest.guestId)) ||
-                    rule.HasEvaluated(guest.guestId)
-                )
+                if (order == null || order.isServed || order.isFinished ||
+                    order.incidentTriggered || order.incidentFailed ||
+                    order.cookingStartedAt < 0f)
                 {
                     continue;
                 }
 
-                rule.MarkEvaluated(guest.guestId);
+                if (!order.incidentSelectionMade)
+                {
+                    order.incidentSelectionMade = true;
+                    float probability = Mathf.Clamp(
+                        rule.Command.occurrenceChance, 0f, 100f);
+                    order.willIncidentOccur =
+                        Random.Range(0f, 100f) < probability;
+                    Debug.Log(
+                        $"[FoodComplaint] Table_{order.tableId} 1회 확률 판정: " +
+                        $"{probability:0.#}% => {order.willIncidentOccur}");
+                }
 
+                if (!order.willIncidentOccur) continue;
+
+                float elapsedWaitTime = Time.time - order.cookingStartedAt;
+                float incidentTriggerTime =
+                    Mathf.Max(1f, order.cookDuration) * (4f / 3f);
+                if (elapsedWaitTime < incidentTriggerTime) continue;
+
+                TestGuest guest = activeGuests.Find(candidate =>
+                    candidate != null &&
+                    candidate.currentTableId == order.tableId &&
+                    candidate.State == GuestState.WaitingForFood &&
+                    !candidate.HasActiveComplaint);
+                if (guest == null) continue;
+
+                order.incidentTriggered = true;
                 CreateComplaint(
                     rule.Command,
                     guest
@@ -284,6 +281,12 @@ namespace Simulation
             )
             {
                 resolvedComplaintCount++;
+                if (complaint.Guest != null &&
+                    tableOrders.TryGetValue(complaint.Guest.currentTableId,
+                        out TableOrderData resolvedOrder))
+                {
+                    resolvedOrder.incidentSucceeded = true;
+                }
                 UpdateSimulationDashboard();
             }
             else if (
@@ -299,6 +302,13 @@ namespace Simulation
 
                 // 다음 프레임을 기다리지 않고 대시보드에 실패 1을 바로 표시했음.
                 UpdateSimulationDashboard();
+
+                if (complaint.Guest != null &&
+                    tableOrders.TryGetValue(complaint.Guest.currentTableId,
+                        out TableOrderData failedOrder))
+                {
+                    failedOrder.incidentFailed = true;
+                }
             }
 
             if (complaint.Bubble != null)
@@ -309,7 +319,8 @@ namespace Simulation
                 }
                 else
                 {
-                    complaint.Bubble.ShowMissionSuccess();
+                    // 성공 대화는 식사가 끝난 뒤 기존 손님 대화 UI로 표시합니다.
+                    Destroy(complaint.Bubble.gameObject);
                     complaint.Bubble = null;
                 }
             }
@@ -325,6 +336,12 @@ namespace Simulation
 
             activeComplaints.Remove(complaint);
 
+            if (complaint.Status == ComplaintStatus.Failed &&
+                complaint.Guest != null)
+            {
+                StartCoroutine(HandleComplaintFailureExit(complaint.Guest));
+            }
+
             Debug.Log(
                 $"[FoodComplaint] 결과: " +
                 $"{complaint.Status}, " +
@@ -333,18 +350,51 @@ namespace Simulation
             );
         }
 
+        private IEnumerator HandleComplaintFailureExit(TestGuest failedGuest)
+        {
+            if (failedGuest == null) yield break;
+
+            int tableId = failedGuest.currentTableId;
+            List<TestGuest> tableGuests = activeGuests.FindAll(guest =>
+                guest != null && guest.currentTableId == tableId);
+            if (tableGuests.Count == 0) yield break;
+
+            CreateGuestSubtitleUI(failedGuest.transform);
+            ShowGuestSubtitle("손님: 아 늦게 나오네 그냥 갈께요");
+            yield return StartCoroutine(WaitDialogueAdvance(true));
+            HideGuestSubtitle();
+
+            int leavingGuests = 0;
+            Vector3 exitPosition = guestSpawnPoint != null
+                ? guestSpawnPoint.position
+                : transform.position;
+            foreach (TestGuest guest in tableGuests)
+            {
+                if (guest == null) continue;
+                guest.SetState(GuestState.Leaving);
+                activeGuests.Remove(guest);
+                leavingGuests++;
+                TestGuest leavingGuest = guest;
+                leavingGuest.LeaveRestaurant(exitPosition, () =>
+                {
+                    if (leavingGuest != null) Destroy(leavingGuest.gameObject);
+                    leavingGuests--;
+                });
+            }
+
+            while (leavingGuests > 0) yield return null;
+
+            if (restaurantTables.TryGetValue(tableId, out RestaurantTable table))
+                table.Release();
+            tableOccupancies[tableId] = 0;
+            ClearTableOrderAfterGuestsLeave(tableId);
+        }
+
         /// <summary>
-        /// 하나의 블록 규칙과 이미 확률 판정을 받은 손님 목록을 보관합니다.
+        /// 하나의 블록 규칙을 런타임에서 보관합니다.
         /// </summary>
         private sealed class ComplaintRuleRuntime
         {
-            private readonly HashSet<int>
-                evaluatedGuestIds =
-                    new HashSet<int>();
-            private readonly HashSet<int> selectedGuestIds =
-                new HashSet<int>();
-            private bool selectionInitialized;
-
             public CommandData Command { get; }
 
             public ComplaintRuleRuntime(
@@ -354,60 +404,6 @@ namespace Simulation
                 Command = command;
             }
 
-            public bool HasEvaluated(int guestId)
-            {
-                return evaluatedGuestIds.Contains(
-                    guestId
-                );
-            }
-
-            public void MarkEvaluated(int guestId)
-            {
-                evaluatedGuestIds.Add(guestId);
-            }
-
-            public bool IsSelected(int guestId)
-            {
-                return selectedGuestIds.Contains(guestId);
-            }
-
-            public void InitializeSelection(
-                List<TestGuest> guests,
-                int configuredGuestCount,
-                float occurrenceChance
-            )
-            {
-                if (selectionInitialized)
-                {
-                    return;
-                }
-                selectionInitialized = true;
-                List<TestGuest> candidates = guests.FindAll(
-                    guest => guest != null
-                );
-
-                int targetCount = Mathf.Clamp(
-                    Mathf.RoundToInt(
-                        Mathf.Max(0, configuredGuestCount) *
-                        Mathf.Clamp01(occurrenceChance / 100f)
-                    ),
-                    0,
-                    candidates.Count
-                );
-
-                for (int i = candidates.Count - 1; i > 0; i--)
-                {
-                    int swapIndex = Random.Range(0, i + 1);
-                    TestGuest temp = candidates[i];
-                    candidates[i] = candidates[swapIndex];
-                    candidates[swapIndex] = temp;
-                }
-
-                for (int i = 0; i < targetCount; i++)
-                {
-                    selectedGuestIds.Add(candidates[i].guestId);
-                }
-            }
         }
     }
 }
