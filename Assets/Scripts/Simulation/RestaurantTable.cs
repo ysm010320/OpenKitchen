@@ -407,8 +407,7 @@ namespace Simulation
 
                 seat.position =
                     GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
-                    Vector3.up * Placement.seatHeightOffset +
-                    towardTable * Placement.seatTowardTableOffset;
+                    Vector3.up * Placement.seatHeightOffset;
                 seat.rotation = Quaternion.LookRotation(towardTable);
             }
         }
@@ -548,8 +547,7 @@ namespace Simulation
                 seat.SetParent(root, true);
                 seat.position =
                     GetChairCollisionCenter(chair, Placement.chairSeatSurfaceRatio) +
-                    Vector3.up * Placement.seatHeightOffset +
-                    towardTable * Placement.seatTowardTableOffset;
+                    Vector3.up * Placement.seatHeightOffset;
                 seat.rotation = Quaternion.LookRotation(towardTable);
                 ChairSeatAnchor anchor = seatObject.AddComponent<ChairSeatAnchor>();
                 anchor.chair = chair;

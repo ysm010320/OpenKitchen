@@ -182,8 +182,7 @@ namespace Simulation
         {
             table.Reserve();
             List<TestGuest> assignedGuests = new List<TestGuest>();
-
-            int pending = 0;
+            int pendingMoves = 0;
 
             for (int i = 0; i < team.Count; i++)
             {
@@ -196,52 +195,35 @@ namespace Simulation
                 }
 
                 assignedGuests.Add(guest);
-                pending++;
-                StartCoroutine(MoveAndSitGuest(
-                    guest,
+                pendingMoves++;
+                guest.MoveToSeat(
                     table.tableId,
                     i,
                     seat,
-                    () => pending--));
+                    () => pendingMoves--);
             }
 
             tableOccupancies[table.tableId] = assignedGuests.Count;
 
-            while (pending > 0)
-            {
-                yield return null;
-            }
-        }
-
-        /// <summary>팀원을 기다리지 않고 좌석에 도착한 손님부터 바로 앉힙니다.</summary>
-        private IEnumerator MoveAndSitGuest(
-            TestGuest guest,
-            int tableId,
-            int seatIndex,
-            Transform seat,
-            System.Action onComplete)
-        {
-            bool arrived = false;
-            guest.MoveToSeat(tableId, seatIndex, seat, () => arrived = true);
-            while (!arrived && guest != null)
+            // 먼저 도착한 사람이 의자를 움직여 뒤 사람의 길을 막지 않도록
+            // 같은 팀 전원이 좌석 앞에 도착한 뒤 착석을 시작합니다.
+            while (pendingMoves > 0)
             {
                 yield return null;
             }
 
-            if (guest == null)
+            int pendingSits = 0;
+            foreach (TestGuest guest in assignedGuests)
             {
-                onComplete?.Invoke();
-                yield break;
+                if (guest == null) continue;
+                pendingSits++;
+                guest.Sit(() => pendingSits--);
             }
 
-            bool seated = false;
-            guest.Sit(() => seated = true);
-            while (!seated && guest != null)
+            while (pendingSits > 0)
             {
                 yield return null;
             }
-
-            onComplete?.Invoke();
         }
 
         /// <summary>

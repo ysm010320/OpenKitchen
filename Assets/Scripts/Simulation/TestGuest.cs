@@ -405,32 +405,13 @@ namespace Simulation
             onComplete?.Invoke();
         }
 
-        /// <summary>착석 후 골반이 좌석 포인트에 오도록 루트 Y를 계산했음.</summary>
+        /// <summary>
+        /// 착석 애니메이션은 골반 자세만 담당하고 캐릭터 루트는 1층 바닥에 유지합니다.
+        /// 좌석 높이를 루트 높이로 사용하면 애니메이션 상태가 없는 캐릭터가 테이블 위로 올라갑니다.
+        /// </summary>
         private float ComputeSitRootHeight()
         {
-            if (currentSeatTransform == null)
-            {
-                return floorHeightY;
-            }
-
-            Transform hips = GetHumanHipsTransform();
-            if (hips != null)
-            {
-                float hipOffset = hips.position.y - transform.position.y;
-                float calculatedHeight = currentSeatTransform.position.y -
-                    hipOffset +
-                    Placement.sitHipHeightOffset;
-                return Mathf.Clamp(
-                    calculatedHeight,
-                    floorHeightY - 0.25f,
-                    floorHeightY + 0.65f);
-            }
-
-            return RestaurantFloorUtility.ResolveFloorHeight(
-                currentSeatTransform.position,
-                Placement,
-                Placement.floorSamplePadding
-            );
+            return floorHeightY;
         }
 
         private Transform GetHumanHipsTransform()
@@ -530,6 +511,10 @@ namespace Simulation
         {
             if (currentSeatTransform == null) return;
 
+            // 캐릭터별 리타게팅/업데이트 속도 차이와 무관하게 전환 클립의
+            // 마지막 앉은 자세를 먼저 확정한 뒤 좌석에 정렬합니다.
+            FreezeSeatedPose();
+
             Rigidbody body = GetComponent<Rigidbody>();
             if (body != null)
             {
@@ -545,15 +530,17 @@ namespace Simulation
 
             if (hips != null)
             {
-                transform.position +=
-                    currentSeatTransform.position -
-                    hips.position +
-                    Vector3.up * Placement.sitHipHeightOffset;
+                Vector3 horizontalCorrection =
+                    currentSeatTransform.position - hips.position;
+                horizontalCorrection.y = 0f;
+                Vector3 alignedPosition = transform.position + horizontalCorrection;
+                alignedPosition.y = floorHeightY;
+                transform.position = alignedPosition;
             }
             else
             {
                 Vector3 alignedPosition = currentSeatTransform.position;
-                alignedPosition.y = transform.position.y;
+                alignedPosition.y = floorHeightY;
                 transform.position = alignedPosition;
             }
 
@@ -581,6 +568,38 @@ namespace Simulation
                 }
             }
             suppressVerticalRootMotion = false;
+        }
+
+        private void FreezeSeatedPose()
+        {
+            if (seatedController == null || characterAnimators == null) return;
+
+            const string sitStateName =
+                "Base Layer.MCU_am_Stand_Trans_SitChairTable_L02a";
+            int sitStateHash = Animator.StringToHash(sitStateName);
+
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator == null || animator.avatar == null ||
+                    !animator.avatar.isValid || !animator.avatar.isHuman)
+                {
+                    continue;
+                }
+
+                animator.enabled = true;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.runtimeAnimatorController = seatedController;
+                animator.applyRootMotion = false;
+                animator.speed = 1f;
+                animator.Rebind();
+                animator.Update(0f);
+                if (animator.HasState(0, sitStateHash))
+                {
+                    animator.Play(sitStateHash, 0, 0.98f);
+                    animator.Update(0f);
+                    animator.speed = 0f;
+                }
+            }
         }
 
         /// <summary>
@@ -791,6 +810,11 @@ namespace Simulation
                         Placement,
                         Placement.floorSamplePadding
                     ) + rootToFloorOffset;
+                // 1층 이동 중 잘못 검출된 상층 메시로 순간 상승하는 것을 마지막으로 차단합니다.
+                targetRootY = Mathf.Clamp(
+                    targetRootY,
+                    startRootY - 0.25f,
+                    startRootY + 0.25f);
                 Vector3 segmentStart = transform.position;
 
                 while (HorizontalDistance(transform.position, target) > 0.1f)
@@ -916,6 +940,14 @@ namespace Simulation
                     continue;
                 }
 
+                // 손님끼리는 아래의 군중 분리 로직이 담당합니다. 먼저 앉은 손님을
+                // 고정 장애물로 취급하면 뒤 손님이 좌석 앞에서 무한 회피합니다.
+                TestGuest hitGuest = hit.collider.GetComponentInParent<TestGuest>();
+                if (hitGuest != null)
+                {
+                    continue;
+                }
+
                 if (hit.distance < closestDistance)
                 {
                     closest = hit;
@@ -970,7 +1002,7 @@ namespace Simulation
                 }
 
                 TestGuest other = nearbyCollider.GetComponentInParent<TestGuest>();
-                if (other == null || other == this)
+                if (other == null || other == this || !other.isMoving)
                 {
                     continue;
                 }
@@ -1061,6 +1093,7 @@ namespace Simulation
             {
                 if (animator == null) continue;
                 animator.enabled = true;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.applyRootMotion = true;
                 animator.runtimeAnimatorController = seatedController;
                 animator.Rebind();

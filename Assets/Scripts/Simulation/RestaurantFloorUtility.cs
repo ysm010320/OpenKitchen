@@ -59,12 +59,6 @@ namespace Simulation
                 return rendererHeight;
             }
 
-            float nearbySurfaceHeight = SampleFromNearbyFurniture(position);
-            if (!float.IsNegativeInfinity(nearbySurfaceHeight))
-            {
-                return nearbySurfaceHeight;
-            }
-
             GameObject floor = GameObject.Find("Floor");
             if (floor != null)
             {
@@ -125,6 +119,7 @@ namespace Simulation
             );
 
             float bestFloorY = float.NegativeInfinity;
+            float bestVerticalDistance = float.PositiveInfinity;
             foreach (RaycastHit hit in hits)
             {
                 if (hit.collider == null) continue;
@@ -136,8 +131,17 @@ namespace Simulation
                     continue;
                 }
 
-                if (hit.point.y > bestFloorY)
+                // 같은 X/Z에 위층이나 천장용 Floor 메시가 있어도 현재 손님보다
+                // 높은 표면으로 순간 이동하지 않습니다.
+                if (hit.point.y > position.y + 0.5f)
                 {
+                    continue;
+                }
+
+                float verticalDistance = Mathf.Abs(position.y - hit.point.y);
+                if (verticalDistance < bestVerticalDistance)
+                {
+                    bestVerticalDistance = verticalDistance;
                     bestFloorY = hit.point.y;
                 }
             }
@@ -151,6 +155,7 @@ namespace Simulation
 
             float bestFloorY = float.NegativeInfinity;
             float bestDistance = float.PositiveInfinity;
+            float bestVerticalDistance = float.PositiveInfinity;
 
             foreach (Renderer renderer in cachedFloorRenderers)
             {
@@ -159,52 +164,17 @@ namespace Simulation
                 Bounds bounds = renderer.bounds;
                 if (!IsFlatSurface(bounds)) continue;
                 if (!ContainsHorizontal(bounds, position, samplePadding)) continue;
+                if (bounds.max.y > position.y + 0.5f) continue;
 
                 float distance = HorizontalDistance(bounds.center, position);
-                if (distance < bestDistance ||
-                    (Mathf.Approximately(distance, bestDistance) && bounds.max.y > bestFloorY))
+                float verticalDistance = Mathf.Abs(position.y - bounds.max.y);
+                if (verticalDistance < bestVerticalDistance ||
+                    (Mathf.Approximately(verticalDistance, bestVerticalDistance) &&
+                     distance < bestDistance))
                 {
                     bestDistance = distance;
+                    bestVerticalDistance = verticalDistance;
                     bestFloorY = bounds.max.y;
-                }
-            }
-
-            return bestFloorY;
-        }
-
-        private static float SampleFromNearbyFurniture(Vector3 position)
-        {
-            EnsureRestaurantRoot();
-
-            if (restaurantRoot == null)
-            {
-                return float.NegativeInfinity;
-            }
-
-            float bestFloorY = float.NegativeInfinity;
-            float bestDistance = 6f;
-
-            Renderer[] renderers = restaurantRoot.GetComponentsInChildren<Renderer>(true);
-            foreach (Renderer renderer in renderers)
-            {
-                if (renderer == null || !renderer.enabled) continue;
-
-                string objectName = renderer.gameObject.name;
-                if (!objectName.Contains("Chair") &&
-                    !objectName.Contains("Table") &&
-                    !objectName.Contains("Plate"))
-                {
-                    continue;
-                }
-
-                Bounds bounds = renderer.bounds;
-                float distance = HorizontalDistance(bounds.center, position);
-                if (distance > bestDistance) continue;
-
-                float candidate = bounds.min.y;
-                if (candidate > bestFloorY)
-                {
-                    bestFloorY = candidate;
                 }
             }
 

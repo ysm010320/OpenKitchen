@@ -168,8 +168,11 @@ namespace Simulation
                 "모든 명령이 종료되었습니다."
             );
 
-            // 마지막 손님이 출구까지 이동하여 실제 오브젝트가 제거된 뒤 결과 씬으로 이동합니다.
+            // 추가 입장이 완전히 끝나고 마지막 손님이 출구까지 이동하여
+            // 실제 오브젝트가 제거된 뒤에만 결과 씬으로 이동합니다.
             yield return new WaitUntil(() =>
+                arrivalSequenceCompleted &&
+                activeGuests.TrueForAll(guest => guest == null) &&
                 FindObjectsByType<TestGuest>(
                     FindObjectsInactive.Exclude,
                     FindObjectsSortMode.None).Length == 0);
