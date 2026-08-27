@@ -10,7 +10,20 @@ namespace Simulation
 {
     public partial class SimulationRunner
     {
-        private int readyFoodSlotIndex;
+        private const int KitchenReadyPlateCount = 5;
+        private const float KitchenReadyFoodLift = 0.009f;
+        private static readonly Vector3[] KitchenReadyPlateLocalPositions =
+        {
+            new Vector3(3.201f, -0.106f, 1.711f),
+            new Vector3(3.201f, -0.106f, 2.178f),
+            new Vector3(3.201f, -0.106f, 2.690f),
+            new Vector3(3.201f, -0.106f, 3.139f),
+            new Vector3(3.201f, -0.106f, 3.616f)
+        };
+        private readonly List<Transform> kitchenReadyPlateSlots =
+            new List<Transform>();
+        private readonly Queue<TableOrderData> waitingReadyFoodOrders =
+            new Queue<TableOrderData>();
         private readonly Dictionary<int, GameObject> tableOrderPanelObjects =
             new Dictionary<int, GameObject>();
         private readonly Dictionary<int, Text> tableOrderPanelTexts =
@@ -30,6 +43,7 @@ namespace Simulation
             }
 
             order.cookElapsed = 0f;
+            order.cookingStartedAt = Time.time;
             order.isCooking = true;
             order.isReady = false;
 
@@ -61,6 +75,15 @@ namespace Simulation
                 return;
             }
 
+            int kitchenSlot = GetFreeKitchenReadyPlateSlot();
+            if (kitchenSlot < 0)
+            {
+                if (!waitingReadyFoodOrders.Contains(order))
+                    waitingReadyFoodOrders.Enqueue(order);
+                Debug.Log($"[Cooking] Table_{order.tableId} 완성 음식 접시 대기 중");
+                return;
+            }
+
             GameObject food;
             string menu = order.menuName ?? "메뉴";
 
@@ -77,27 +100,15 @@ namespace Simulation
 
             food.name = $"ReadyFood_Table_{order.tableId}_{menu}";
 
-            Transform basis = foodSpawnPoint != null
-                ? foodSpawnPoint
-                : transform;
-
-            int column = readyFoodSlotIndex % 4;
-            int row = readyFoodSlotIndex / 4;
-            Vector3 basePosition = foodSpawnPoint != null
-                ? foodSpawnPoint.position
-                : transform.position + Vector3.up;
-
-            food.transform.position =
-                basePosition +
-                basis.right * ((column - 1.5f) * 0.8f) +
-                basis.forward * (row * 0.8f);
-            readyFoodSlotIndex++;
-
             Bounds foodBounds = GetRendererBounds(food);
-            float counterTop = GetKitchenCounterTop();
-            food.transform.position += Vector3.up *
-                (counterTop + foodSpawnHeightOffset - foodBounds.min.y);
-
+            Transform readyPlate = kitchenReadyPlateSlots[kitchenSlot];
+            Vector3 readyFoodPosition = readyPlate.position +
+                                        Vector3.up *
+                                        (KitchenReadyFoodLift + foodSpawnHeightOffset);
+            food.transform.position += new Vector3(
+                readyFoodPosition.x - foodBounds.center.x,
+                readyFoodPosition.y - foodBounds.min.y,
+                readyFoodPosition.z - foodBounds.center.z);
             foodBounds = GetRendererBounds(food);
             SphereCollider touchCollider =
                 food.GetComponent<SphereCollider>();
@@ -160,6 +171,120 @@ namespace Simulation
                 PickupTableOrder(pickupTableId));
 
             order.foodObject = food;
+            order.readyKitchenSlotIndex = kitchenSlot;
+        }
+
+        private int GetFreeKitchenReadyPlateSlot()
+        {
+            EnsureKitchenReadyPlateSlots();
+            for (int slot = 0; slot < kitchenReadyPlateSlots.Count; slot++)
+            {
+                bool occupied = false;
+                foreach (TableOrderData order in tableOrders.Values)
+                {
+                    if (order != null && order.foodObject != null &&
+                        order.readyKitchenSlotIndex == slot)
+                    {
+                        occupied = true;
+                        break;
+                    }
+                }
+                if (!occupied) return slot;
+            }
+            return -1;
+        }
+
+        private void EnsureKitchenReadyPlateSlots()
+        {
+            kitchenReadyPlateSlots.RemoveAll(slot => slot == null);
+            if (kitchenReadyPlateSlots.Count == KitchenReadyPlateCount) return;
+
+            kitchenReadyPlateSlots.Clear();
+            HashSet<Transform> uniquePlates = new HashSet<Transform>();
+            foreach (Renderer renderer in FindObjectsByType<Renderer>(
+                         FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                Transform current = renderer.transform;
+                while (current != null)
+                {
+                    if (current.name.StartsWith("SM_Plate_03_URP",
+                            System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        uniquePlates.Add(current);
+                        break;
+                    }
+                    current = current.parent;
+                }
+            }
+
+            // 같은 부모 아래에 사용자가 배치한 SM_Plate_03_URP 다섯 개만 사용합니다.
+            // Local Position은 부모 기준이므로 서로 다른 가구/선반의 접시를 섞으면 안 됩니다.
+            Dictionary<int, List<Transform>> plateGroups =
+                new Dictionary<int, List<Transform>>();
+            foreach (Transform plate in uniquePlates)
+            {
+                int parentId = plate.parent != null ? plate.parent.GetInstanceID() : 0;
+                if (!plateGroups.TryGetValue(parentId, out List<Transform> group))
+                {
+                    group = new List<Transform>();
+                    plateGroups.Add(parentId, group);
+                }
+                group.Add(plate);
+            }
+
+            foreach (List<Transform> group in plateGroups.Values)
+            {
+                List<Transform> matchedSlots = new List<Transform>();
+                List<Transform> unmatchedPlates = new List<Transform>(group);
+                foreach (Vector3 targetLocalPosition in KitchenReadyPlateLocalPositions)
+                {
+                    Transform matched = null;
+                    float closestDistance = 0.03f;
+                    foreach (Transform candidate in unmatchedPlates)
+                    {
+                        float distance = Vector3.Distance(
+                            candidate.localPosition, targetLocalPosition);
+                        if (distance <= closestDistance)
+                        {
+                            closestDistance = distance;
+                            matched = candidate;
+                        }
+                    }
+
+                    if (matched == null) break;
+                    matchedSlots.Add(matched);
+                    unmatchedPlates.Remove(matched);
+                }
+
+                if (matchedSlots.Count == KitchenReadyPlateCount)
+                {
+                    kitchenReadyPlateSlots.AddRange(matchedSlots);
+                    Debug.Log(
+                        "[Cooking] 지정한 주방 SM_Plate_03_URP 접시 5개를 " +
+                        "완성 음식 슬롯으로 연결했습니다.");
+                    return;
+                }
+            }
+
+            // 엉뚱한 선반 접시에 생성하는 것보다 대기열에 유지하는 편이 안전합니다.
+            Debug.LogError(
+                "[Cooking] 지정 좌표의 SM_Plate_03_URP 접시 5개를 같은 부모에서 " +
+                "찾지 못했습니다. 완성 음식은 잘못된 위치에 생성하지 않고 대기합니다.");
+        }
+
+        private void FillNextWaitingReadyFood()
+        {
+            while (waitingReadyFoodOrders.Count > 0)
+            {
+                if (GetFreeKitchenReadyPlateSlot() < 0) return;
+                TableOrderData nextOrder = waitingReadyFoodOrders.Dequeue();
+                if (nextOrder == null || nextOrder.isServed ||
+                    nextOrder.incidentFailed || nextOrder.foodObject != null ||
+                    !tableOrders.ContainsKey(nextOrder.tableId))
+                    continue;
+                CreateReadyFoodForOrder(nextOrder);
+                return;
+            }
         }
 
         private void UpdateReadyFoodPickupInput()
@@ -286,6 +411,12 @@ namespace Simulation
             if (string.IsNullOrWhiteSpace(menu)) return null;
             string normalizedMenu = menu.Trim().ToLowerInvariant();
 
+            // Wizard 메뉴 표의 6개 항목을 우선 정확하게 매핑한다.
+            if (menu.Contains("기본 치킨") || normalizedMenu.Contains("chickenprefab"))
+            {
+                return basicChickenFoodPrefab;
+            }
+
             if (menu.Contains("버거") || normalizedMenu.Contains("burger"))
             {
                 return burgerFoodPrefab;
@@ -301,7 +432,7 @@ namespace Simulation
             {
                 return chickenDishFoodPrefab != null
                     ? chickenDishFoodPrefab
-                    : chickenPrefab;
+                    : basicChickenFoodPrefab;
             }
 
             if (menu.Contains("생선") || menu.Contains("대구") ||
@@ -314,21 +445,6 @@ namespace Simulation
             {
                 return octopusDishFoodPrefab;
             }
-
-            if (menu.Contains("피자") || normalizedMenu.Contains("pizza"))
-                return pizzaFoodPrefab;
-            if (menu.Contains("파스타") || normalizedMenu.Contains("pasta"))
-                return pastaFoodPrefab;
-            if (menu.Contains("샐러드") || normalizedMenu.Contains("salad"))
-                return saladFoodPrefab;
-            if (menu.Contains("스테이크") || normalizedMenu.Contains("steak"))
-            {
-                return steakFoodPrefab != null
-                    ? steakFoodPrefab
-                    : beefDishFoodPrefab;
-            }
-            if (menu.Contains("떡볶이") || normalizedMenu.Contains("tteokbokki"))
-                return tteokbokkiFoodPrefab;
 
             return null;
         }
@@ -724,6 +840,7 @@ namespace Simulation
 
             heldTableOrderId = tableId;
             heldFoodObj = order.foodObject;
+            order.readyKitchenSlotIndex = -1;
             isHoldingFood = true;
             isFoodServed = false;
 
@@ -745,6 +862,9 @@ namespace Simulation
                 heldFoodObj.transform.localPosition = Vector3.zero;
                 heldFoodObj.transform.localRotation = Quaternion.identity;
             }
+
+            // 집어서 접시가 비는 순간 다음 완성 주문을 해당 접시에 채웁니다.
+            FillNextWaitingReadyFood();
 
             ShowSubtitle($"{order.menuName}: Table_{tableId} 주문입니다.");
         }
@@ -784,7 +904,7 @@ namespace Simulation
 
             TableOrderData order = tableOrders[heldTableOrderId];
 
-            if (order.isServed)
+            if (order.isServed || order.incidentFailed)
             {
                 return;
             }
@@ -893,6 +1013,14 @@ namespace Simulation
 
             yield return new WaitForSeconds(tableEatingDuration);
             HideGuestSubtitle();
+
+            if (order.incidentSucceeded && tableGuests.Count > 0)
+            {
+                CreateGuestSubtitleUI(tableGuests[0].transform);
+                ShowGuestSubtitle("손님: 돌발상황을 해결해 주셔서 감사합니다!");
+                yield return StartCoroutine(WaitDialogueAdvance(true));
+                HideGuestSubtitle();
+            }
 
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null

@@ -16,6 +16,18 @@ namespace Simulation
         private RuntimeAnimatorController[] movementControllers;
         private RuntimeAnimatorController seatedController;
         private RuntimeAnimatorController eatingController;
+        private GameObject heldSpoon;
+        private GameObject heldKnife;
+
+        [Header("식사 도구 손 부착 위치")]
+        [SerializeField] private Vector3 spoonHandPosition =
+            new Vector3(0.015f, 0.025f, 0.055f);
+        [SerializeField] private Vector3 spoonHandRotation =
+            new Vector3(0f, 0f, 90f);
+        [SerializeField] private Vector3 knifeHandPosition =
+            new Vector3(-0.015f, 0.025f, 0.055f);
+        [SerializeField] private Vector3 knifeHandRotation =
+            new Vector3(0f, 0f, -90f);
         private Transform currentSeatTransform;
         private ChairSeatAnchor currentChairAnchor;
         private Transform guestOriginalParent;
@@ -79,6 +91,72 @@ namespace Simulation
                 animator.Update(0f);
                 animator.speed = 1f;
             }
+
+            AttachEatingUtensils();
+        }
+
+        private void AttachEatingUtensils()
+        {
+            RemoveEatingUtensils();
+
+            Animator humanoidAnimator = null;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null && animator.isHuman)
+                {
+                    humanoidAnimator = animator;
+                    break;
+                }
+            }
+            if (humanoidAnimator == null) return;
+
+            Transform rightHand = humanoidAnimator.GetBoneTransform(
+                HumanBodyBones.RightHand);
+            Transform leftHand = humanoidAnimator.GetBoneTransform(
+                HumanBodyBones.LeftHand);
+
+            GameObject spoonSource = GameObject.Find("SM_Spoon_URP (2)");
+            GameObject knifeSource = GameObject.Find("SM_Knife_URP (3)");
+
+            heldSpoon = CreateHeldUtensil(
+                spoonSource, rightHand, "EatingSpoon",
+                spoonHandPosition, spoonHandRotation);
+            heldKnife = CreateHeldUtensil(
+                knifeSource, leftHand, "EatingKnife",
+                knifeHandPosition, knifeHandRotation);
+        }
+
+        private static GameObject CreateHeldUtensil(
+            GameObject source,
+            Transform hand,
+            string objectName,
+            Vector3 localPosition,
+            Vector3 localEulerAngles)
+        {
+            if (source == null || hand == null) return null;
+
+            GameObject utensil = Instantiate(source, hand);
+            utensil.name = objectName;
+            utensil.transform.localPosition = localPosition;
+            utensil.transform.localRotation = Quaternion.Euler(localEulerAngles);
+            utensil.transform.localScale = source.transform.localScale * 0.7f;
+
+            foreach (Collider collider in utensil.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
+            foreach (Rigidbody body in utensil.GetComponentsInChildren<Rigidbody>(true))
+            {
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+            return utensil;
+        }
+
+        private void RemoveEatingUtensils()
+        {
+            if (heldSpoon != null) Destroy(heldSpoon);
+            if (heldKnife != null) Destroy(heldKnife);
+            heldSpoon = null;
+            heldKnife = null;
         }
 
         /// <summary>서로 다른 손님 프리팹의 원본 비율을 유지하면서 식당에 맞게 한 번만 키웠음.</summary>
@@ -514,6 +592,7 @@ namespace Simulation
         )
         {
             StopAllCoroutines();
+            RemoveEatingUtensils();
             DetachFromChair();
             SetState(GuestState.Leaving);
             RestoreMovementControllers();
@@ -1036,6 +1115,7 @@ namespace Simulation
         /// </summary>
         private void OnDestroy()
         {
+            RemoveEatingUtensils();
             if (
                 ActiveComplaint != null &&
                 !ActiveComplaint.IsFinished

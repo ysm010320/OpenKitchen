@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Simulation.Compiler;
 
 namespace Simulation
@@ -166,6 +167,16 @@ namespace Simulation
                 "SimulationRunner: 시뮬레이션의 " +
                 "모든 명령이 종료되었습니다."
             );
+
+            // 마지막 손님이 출구까지 이동하여 실제 오브젝트가 제거된 뒤 결과 씬으로 이동합니다.
+            yield return new WaitUntil(() =>
+                FindObjectsByType<TestGuest>(
+                    FindObjectsInactive.Exclude,
+                    FindObjectsSortMode.None).Length == 0);
+            yield return null;
+
+            Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene_tmp 이동");
+            SceneManager.LoadScene("ResultScene_tmp");
         }
     }
 }

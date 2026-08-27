@@ -47,7 +47,6 @@ namespace Simulation
 
         public GameObject kitchenCounterPrefab;
         public GameObject tablePrefab;
-        public GameObject chickenPrefab;
 
         [Header("메뉴 음식 프리팹")]
         public GameObject burgerFoodPrefab;
@@ -55,11 +54,7 @@ namespace Simulation
         public GameObject chickenDishFoodPrefab;
         public GameObject fishDishFoodPrefab;
         public GameObject octopusDishFoodPrefab;
-        public GameObject pizzaFoodPrefab;
-        public GameObject pastaFoodPrefab;
-        public GameObject saladFoodPrefab;
-        public GameObject steakFoodPrefab;
-        public GameObject tteokbokkiFoodPrefab;
+        public GameObject basicChickenFoodPrefab;
 
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
@@ -70,8 +65,19 @@ namespace Simulation
         public Vector3 cookingUILocalPosition = new Vector3(0f, -0.15f, 0f);
 
         [Header("음식 생성 높이")]
-        [Tooltip("조리대 표면을 기준으로 한 음식 바닥 높이입니다.")]
-        public float foodSpawnHeightOffset = -0.18f;
+        [InspectorName("음식 높이 오프셋 (m)")]
+        [Tooltip("조리대 표면 기준 음식 바닥의 높이입니다. 양수는 위로, 음수는 아래로 이동합니다.")]
+        public float foodSpawnHeightOffset = 0f;
+
+        [Header("주방 음식 생성 범위 (월드 좌표)")]
+        [InspectorName("X 최소")]
+        public float kitchenFoodSpawnMinX = 0.327f;
+        [InspectorName("X 최대")]
+        public float kitchenFoodSpawnMaxX = 0.464f;
+        [InspectorName("고정 Y")]
+        public float kitchenFoodSpawnY = 0.812f;
+        [InspectorName("고정 Z")]
+        public float kitchenFoodSpawnZ = -1.236f;
 
         [Header("시뮬레이션 UI 글꼴")]
         [Tooltip("메인 메뉴와 동일한 HiKR ExtraBold TMP 폰트")]

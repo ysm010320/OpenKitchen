@@ -137,10 +137,10 @@ namespace Simulation
                 heldFoodObj = null;
             }
 
-            if (chickenPrefab != null)
+            if (basicChickenFoodPrefab != null)
             {
                 heldFoodObj =
-                    Instantiate(chickenPrefab);
+                    Instantiate(basicChickenFoodPrefab);
 
                 heldFoodObj.name = "Chicken";
             }

@@ -212,7 +212,8 @@ namespace Simulation
                         : new string[] { "치킨" };
 
                 int selectedMenuIndex = Random.Range(0, menus.Length);
-                string selectedMenu = menus[selectedMenuIndex];
+                string selectedMenu = SimulationFoodMenus.Normalize(
+                    menus[selectedMenuIndex]);
 
                 float selectedCookTime = 10f;
                 if (

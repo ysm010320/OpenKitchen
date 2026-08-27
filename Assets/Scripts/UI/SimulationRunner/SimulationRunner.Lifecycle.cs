@@ -86,6 +86,17 @@ namespace Simulation
             CommandDataList cmdList =
                 JsonUtility.FromJson<CommandDataList>(json);
 
+            if (cmdList != null && cmdList.commands != null)
+            {
+                foreach (CommandData command in cmdList.commands)
+                {
+                    if (command == null || command.menuOptions == null) continue;
+                    for (int i = 0; i < command.menuOptions.Length; i++)
+                        command.menuOptions[i] = SimulationFoodMenus.Normalize(
+                            command.menuOptions[i]);
+                }
+            }
+
             if (
                 cmdList != null &&
                 cmdList.commands != null &&

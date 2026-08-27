@@ -36,11 +36,14 @@ namespace Simulation.Compiler
 
             string[] savedMenus = BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
             string[] menuNames = savedMenus
-                .Select(value => value.Split(':')[0].Trim())
+                .Select(value => SimulationFoodMenus.Normalize(
+                    value.Split(':')[0].Trim()))
                 .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Take(5)
+                .Distinct()
+                .Take(6)
                 .ToArray();
-            if (menuNames.Length == 0) menuNames = new[] { "치킨" };
+            if (menuNames.Length == 0)
+                menuNames = (string[])SimulationFoodMenus.Names.Clone();
 
             int menuCookTime = Mathf.Clamp(PlayerPrefs.GetInt(
                 "WizardMenuCookTime", ReadSeconds(2, 1, 10)), 1, 600);
