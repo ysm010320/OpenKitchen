@@ -283,32 +283,52 @@ namespace Simulation
 
         private GameObject GetFoodPrefab(string menu)
         {
-            if (menu.Contains("버거"))
+            if (string.IsNullOrWhiteSpace(menu)) return null;
+            string normalizedMenu = menu.Trim().ToLowerInvariant();
+
+            if (menu.Contains("버거") || normalizedMenu.Contains("burger"))
             {
                 return burgerFoodPrefab;
             }
 
-            if (menu.Contains("소고기") || menu.Contains("비프"))
+            if (menu.Contains("소고기") || menu.Contains("비프") ||
+                normalizedMenu.Contains("beef"))
             {
                 return beefDishFoodPrefab;
             }
 
-            if (menu.Contains("치킨"))
+            if (menu.Contains("치킨") || normalizedMenu.Contains("chicken"))
             {
                 return chickenDishFoodPrefab != null
                     ? chickenDishFoodPrefab
                     : chickenPrefab;
             }
 
-            if (menu.Contains("생선") || menu.Contains("대구"))
+            if (menu.Contains("생선") || menu.Contains("대구") ||
+                normalizedMenu.Contains("fish") || normalizedMenu.Contains("cod"))
             {
                 return fishDishFoodPrefab;
             }
 
-            if (menu.Contains("문어"))
+            if (menu.Contains("문어") || normalizedMenu.Contains("octopus"))
             {
                 return octopusDishFoodPrefab;
             }
+
+            if (menu.Contains("피자") || normalizedMenu.Contains("pizza"))
+                return pizzaFoodPrefab;
+            if (menu.Contains("파스타") || normalizedMenu.Contains("pasta"))
+                return pastaFoodPrefab;
+            if (menu.Contains("샐러드") || normalizedMenu.Contains("salad"))
+                return saladFoodPrefab;
+            if (menu.Contains("스테이크") || normalizedMenu.Contains("steak"))
+            {
+                return steakFoodPrefab != null
+                    ? steakFoodPrefab
+                    : beefDishFoodPrefab;
+            }
+            if (menu.Contains("떡볶이") || normalizedMenu.Contains("tteokbokki"))
+                return tteokbokkiFoodPrefab;
 
             return null;
         }
@@ -764,6 +784,11 @@ namespace Simulation
 
             TableOrderData order = tableOrders[heldTableOrderId];
 
+            if (order.isServed)
+            {
+                return;
+            }
+
             if (tableId != order.tableId)
             {
                 ShowSubtitle(
@@ -772,24 +797,74 @@ namespace Simulation
                 return;
             }
 
-            GameObject targetTable = tables[tableId];
-            float tableTop = GetTableSurfaceTop(targetTable);
-            heldFoodObj.transform.SetParent(targetTable.transform, true);
+            if (!restaurantTables.TryGetValue(tableId,
+                    out RestaurantTable targetTable))
+            {
+                ShowSubtitle($"Table_{tableId} 배치 정보를 찾지 못했습니다.");
+                return;
+            }
 
-            Bounds servedFoodBounds = GetRendererBounds(heldFoodObj);
-            heldFoodObj.transform.position += Vector3.up *
-                (tableTop + 0.04f - servedFoodBounds.min.y);
-            heldFoodObj.transform.position = new Vector3(
-                targetTable.transform.position.x,
-                heldFoodObj.transform.position.y,
-                targetTable.transform.position.z
-            );
+            List<TestGuest> tableGuests = activeGuests.FindAll(
+                guest => guest != null && guest.currentTableId == tableId);
+            tableGuests.Sort((left, right) =>
+                left.seatIndex.CompareTo(right.seatIndex));
+
+            if (tableGuests.Count == 0)
+            {
+                ShowSubtitle($"Table_{tableId}에 착석한 손님이 없습니다.");
+                return;
+            }
+
+            GameObject servedPrefab = GetFoodPrefab(order.menuName);
+            List<Transform> targetPoints = new List<Transform>();
+            foreach (TestGuest guest in tableGuests)
+            {
+                Transform point = targetTable.GetFoodPoint(guest.seatIndex);
+                if (point == null)
+                {
+                    ShowSubtitle(
+                        $"Table_{tableId} Seat_{guest.seatIndex}의 FoodPoint가 없습니다.");
+                    return;
+                }
+                targetPoints.Add(point);
+            }
+
+            if (order.servedFoodObjects == null)
+            {
+                order.servedFoodObjects = new List<GameObject>();
+            }
+
+            for (int i = 0; i < targetPoints.Count; i++)
+            {
+                Transform point = targetPoints[i];
+                GameObject servedFood = servedPrefab != null
+                    ? Instantiate(servedPrefab, point.position, point.rotation)
+                    : CreateMenuVisual(order.menuName);
+
+                if (servedPrefab == null)
+                {
+                    servedFood.transform.SetPositionAndRotation(
+                        point.position, point.rotation);
+                }
+
+                servedFood.name =
+                    $"ServedFood_Table_{tableId}_Seat_{tableGuests[i].seatIndex}_{order.menuName}";
+                order.servedFoodObjects.Add(servedFood);
+            }
+
+            GameObject transportFood = heldFoodObj;
+            order.foodObject = null;
+            heldFoodObj = null;
+            if (transportFood != null)
+            {
+                transportFood.transform.SetParent(null, true);
+                Destroy(transportFood);
+            }
 
             order.isServed = true;
             // 제한시간이 끝나기 전에 해당 테이블에 음식이 실제로 놓였을 때 돌발상황 성공을 판정했음.
             NotifyFoodServedForComplaint(order.tableId);
             heldTableOrderId = -1;
-            heldFoodObj = null;
             isHoldingFood = false;
             isFoodServed = true;
             StartCoroutine(EatTableOrder(order));
@@ -873,6 +948,15 @@ namespace Simulation
             {
                 Destroy(order.foodObject);
                 order.foodObject = null;
+            }
+
+            if (order != null && order.servedFoodObjects != null)
+            {
+                foreach (GameObject servedFood in order.servedFoodObjects)
+                {
+                    if (servedFood != null) Destroy(servedFood);
+                }
+                order.servedFoodObjects.Clear();
             }
 
             GameObject panel;

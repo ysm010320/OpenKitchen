@@ -23,6 +23,8 @@ namespace Simulation
         public int tableId;
         public int capacity = 4;
         public List<Transform> seats = new List<Transform>();
+        [Tooltip("좌석 번호와 같은 인덱스의 손님 앞 음식 배치 위치입니다.")]
+        public List<Transform> foodPoints = new List<Transform>();
 
         private GuestPlacementSettings placementSettings = GuestPlacementSettings.Default;
 
@@ -57,6 +59,12 @@ namespace Simulation
             if (seats.Count > 0)
             {
                 capacity = Mathf.Min(capacity, seats.Count);
+            }
+
+            CollectFoodPoints();
+            if (foodPoints.Count == 0)
+            {
+                CreateRuntimeFoodPoints();
             }
         }
 
@@ -208,6 +216,61 @@ namespace Simulation
         public Transform GetSeat(int index)
         {
             return index >= 0 && index < seats.Count ? seats[index] : null;
+        }
+
+        public Transform GetFoodPoint(int index)
+        {
+            CollectFoodPoints();
+            return index >= 0 && index < foodPoints.Count
+                ? foodPoints[index]
+                : null;
+        }
+
+        private void CollectFoodPoints()
+        {
+            Transform root = transform.Find("FoodPoints");
+            if (root == null) return;
+
+            foodPoints.RemoveAll(point => point == null);
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform point = root.GetChild(i);
+                if (!foodPoints.Contains(point)) foodPoints.Add(point);
+            }
+
+            foodPoints.Sort((left, right) =>
+                string.CompareOrdinal(left.name, right.name));
+        }
+
+        /// <summary>
+        /// 구형 씬에 FoodPoints가 없을 때만 임시 위치를 만듭니다.
+        /// 새 씬에는 편집 가능한 FoodPoints를 저장해 이 경로를 사용하지 않습니다.
+        /// </summary>
+        private void CreateRuntimeFoodPoints()
+        {
+            GameObject rootObject = new GameObject("FoodPoints");
+            rootObject.transform.SetParent(transform, false);
+
+            int count = Mathf.Max(1, seats.Count);
+            for (int i = 0; i < count; i++)
+            {
+                GameObject pointObject = new GameObject($"FoodPoint_{i:00}");
+                Transform point = pointObject.transform;
+                point.SetParent(rootObject.transform, false);
+
+                Transform seat = GetSeat(i);
+                if (seat != null)
+                {
+                    Vector3 direction = seat.position - transform.position;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude > 0.001f) direction.Normalize();
+                    point.position = transform.position + direction * 0.35f +
+                                     Vector3.up * 0.9f;
+                    point.rotation = Quaternion.LookRotation(-direction, Vector3.up);
+                }
+
+                foodPoints.Add(point);
+            }
         }
 
         /// <summary>이미 만들어진 좌석 포인트 위치를 현재 튜닝 값으로 다시 계산했음.</summary>
