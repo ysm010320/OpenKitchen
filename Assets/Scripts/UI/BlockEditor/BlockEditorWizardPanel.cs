@@ -39,6 +39,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     [SerializeField] private Sprite plusNormalSprite;
     [SerializeField] private Sprite plusPressedSprite;
 
+    private const string SelectionOverlayName = "SelectionOverlay";
+    private const string PopulationNoticeOverlayName = "PopulationNoticeOverlay";
+    private const float OverlayFontScale = 1.3f;
+
+    private static float OverlayFontSize(float baseSize) => baseSize * OverlayFontScale;
+
+    private void CloseWizardModals()
+    {
+        if (wizardRoot == null) return;
+
+        Transform selection = wizardRoot.Find(SelectionOverlayName);
+        if (selection != null) Destroy(selection.gameObject);
+
+        Transform notice = wizardRoot.Find(PopulationNoticeOverlayName);
+        if (notice != null) Destroy(notice.gameObject);
+    }
+
     private TMP_FontAsset uiFont;
     private RectTransform wizardRoot;
     private RectTransform cardContent;
@@ -111,10 +128,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RectTransform header = CreatePanel("WizardHeader", wizardRoot,
             new Color32(183, 144, 67, 255));
         SetRect(header, new Vector2(0.04f, 0.86f), new Vector2(0.96f, 0.96f));
-        CreateText("Title", header, "레스토랑 운영 설정", 28f,
+        CreateText("Title", header, "레스토랑 운영 설정", 50f,
             Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
 
-        stepCounter = CreateText("StepCounter", wizardRoot, "1 / 5", 18f,
+        stepCounter = CreateText("StepCounter", wizardRoot, "1 / 5", 30f,
             new Color32(39, 62, 92, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(stepCounter.rectTransform, new Vector2(0.38f, 0.79f),
             new Vector2(0.62f, 0.85f));
@@ -123,23 +140,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Color32(231, 233, 241, 255));
         SetRect(card, new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.79f));
 
-        cardTitle = CreateText("StepTitle", card, string.Empty, 26f,
+        cardTitle = CreateText("StepTitle", card, string.Empty, 40f,
             new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(cardTitle.rectTransform, new Vector2(0.06f, 0.80f),
             new Vector2(0.94f, 0.96f));
 
-        cardDescription = CreateText("StepDescription", card, string.Empty, 16f,
+        cardDescription = CreateText("StepDescription", card, string.Empty, 25f,
             new Color32(70, 76, 91, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(cardDescription.rectTransform, new Vector2(0.06f, 0.69f),
             new Vector2(0.94f, 0.81f));
 
-        populationResultText = CreateText("PopulationResult", card, string.Empty, 16f,
+        populationResultText = CreateText("PopulationResult", card, string.Empty, 30f,
             new Color32(202, 79, 71, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(populationResultText.rectTransform, new Vector2(0.06f, 0.61f),
             new Vector2(0.94f, 0.70f));
 
         selectionHintText = CreateText("SelectionHint", card,
-            "▼ 가운데 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있어요.", 15f,
+            "▼ 가운데 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있어요.", 30f,
             new Color32(48, 91, 130, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(selectionHintText.rectTransform, new Vector2(0.06f, 0.61f),
             new Vector2(0.94f, 0.70f));
@@ -350,7 +367,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(row, new Vector2(0f, top - rowHeight + 0.025f),
             new Vector2(1f, top - 0.025f));
 
-        TMP_Text labelText = CreateText("Label", row, label, 17f,
+        TMP_Text labelText = CreateText("Setting_Label", row, label, 21f,
             new Color32(20, 50, 88, 255), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
         SetRect(labelText.rectTransform, new Vector2(0.05f, 0.12f),
             new Vector2(0.45f, 0.88f));
@@ -520,9 +537,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 selected.Add(size);
         if (selected.Count == 0) { selected.Add(3); selected.Add(4); }
 
-        Transform oldPanel = wizardRoot.Find("SelectionOverlay");
-        if (oldPanel != null) Destroy(oldPanel.gameObject);
-        RectTransform overlay = CreatePanel("SelectionOverlay", wizardRoot,
+        CloseWizardModals();
+        RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
         Stretch(overlay, 0f, 0f, 0f, 0f);
         overlay.SetAsLastSibling();
@@ -530,7 +546,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RectTransform popup = CreatePanel("TeamSizePopup", overlay,
             new Color32(232, 234, 241, 255));
         SetRect(popup, new Vector2(0.25f, 0.18f), new Vector2(0.75f, 0.82f));
-        TMP_Text title = CreateText("Title", popup, "팀 크기 복수 선택 (1~6명)", 22f,
+        TMP_Text title = CreateText("Title", popup, "팀 크기 복수 선택 (1~6명)",
+            OverlayFontSize(22f),
             new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
 
@@ -540,7 +557,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             Button option = CreateButton($"Team_{size}", popup,
                 (selected.Contains(size) ? "✓ " : string.Empty) + size + "명",
                 selected.Contains(size) ? new Color32(20, 199, 120, 255) :
-                    new Color32(69, 116, 154, 255), null);
+                    new Color32(69, 116, 154, 255), null, OverlayFontSize(18f));
             TMP_Text optionText = option.GetComponentInChildren<TMP_Text>();
             Image optionImage = option.GetComponent<Image>();
             int column = (i - 1) % 3;
@@ -563,7 +580,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject));
+            new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+            OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
     }
@@ -579,10 +597,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void ShowSelectionPanel(string title, string[] options,
         int selectedIndex, Action<int> onSelected)
     {
-        Transform oldPanel = wizardRoot.Find("SelectionOverlay");
-        if (oldPanel != null) Destroy(oldPanel.gameObject);
+        CloseWizardModals();
 
-        RectTransform overlay = CreatePanel("SelectionOverlay", wizardRoot,
+        RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
         Stretch(overlay, 0f, 0f, 0f, 0f);
         overlay.SetAsLastSibling();
@@ -594,11 +611,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RectTransform popupHeader = CreatePanel("Header", popup,
             new Color32(183, 144, 67, 255));
         SetRect(popupHeader, new Vector2(0f, 0.84f), Vector2.one);
-        CreateText("Title", popupHeader, title + " 선택", 22f, Color.white,
+        CreateText("Title", popupHeader, title + " 선택", OverlayFontSize(22f), Color.white,
             TextAlignmentOptions.Center, FontStyles.Bold);
 
         Button close = CreateButton("Close", popupHeader, "×",
-            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject));
+            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
+            OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.90f, 0.18f), new Vector2(0.98f, 0.82f));
 
@@ -622,7 +640,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 {
                     onSelected(optionIndex);
                     Destroy(overlay.gameObject);
-                });
+                },
+                OverlayFontSize(18f));
 
             float top = 1f - i * rowHeight;
             SetRect(optionButton.GetComponent<RectTransform>(),
@@ -635,16 +654,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         if (wizardRoot == null) return;
 
-        Transform oldPanel = wizardRoot.Find("SelectionOverlay");
-        if (oldPanel != null) Destroy(oldPanel.gameObject);
+        CloseWizardModals();
 
-        RectTransform overlay = CreatePanel("SelectionOverlay", wizardRoot,
+        RectTransform overlay = CreatePanel(PopulationNoticeOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
         Stretch(overlay, 0f, 0f, 0f, 0f);
         overlay.SetAsLastSibling();
 
-        // 한 줄 메시지용으로 SelectionPopup 높이를 줄입니다.
-        RectTransform popup = CreatePanel("SelectionPopup", overlay,
+        RectTransform popup = CreatePanel("NoticePopup", overlay,
             new Color32(232, 234, 241, 255));
         SetRect(popup, new Vector2(0.10f, 0.46f), new Vector2(0.90f, 0.54f));
 
@@ -652,15 +669,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Color32(183, 144, 67, 255));
         SetRect(popupHeader, new Vector2(0f, 0.50f), Vector2.one);
 
-        CreateText("Title", popupHeader, "알림", 16f, Color.white,
+        CreateText("NoticeTitle", popupHeader, "알림", OverlayFontSize(16f), Color.white,
             TextAlignmentOptions.Center, FontStyles.Bold);
 
         Button close = CreateButton("Close", popupHeader, "×",
-            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject));
+            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
+            OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.92f, 0.12f), new Vector2(0.985f, 0.88f));
 
-        TMP_Text body = CreateText("Message", popup, message, 17f,
+        TMP_Text body = CreateText("NoticeMessage", popup, message, OverlayFontSize(17f),
             new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
         SetRect(body.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.48f));
     }
@@ -765,7 +783,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         spriteState.pressedSprite = pressed;
         button.spriteState = spriteState;
 
-        CreateText("Text", rect, label, 18f, Color.white,
+        CreateText("Text", rect, label, 20f, Color.white,
             TextAlignmentOptions.Center, FontStyles.Bold);
         return button;
     }
@@ -789,14 +807,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     private Button CreateButton(string name, Transform parent, string label,
-        Color color, UnityEngine.Events.UnityAction action)
+        Color color, UnityEngine.Events.UnityAction action, float fontSize = 18f)
     {
         RectTransform rect = CreatePanel(name, parent, color);
         Button button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = rect.GetComponent<Image>();
         ApplyBlockButtonStyle(rect.gameObject, color);
         if (action != null) button.onClick.AddListener(action);
-        CreateText("Text", rect, label, 18f, Color.white,
+        CreateText("Text", rect, label, fontSize, Color.white,
             TextAlignmentOptions.Center, FontStyles.Bold);
         return button;
     }
