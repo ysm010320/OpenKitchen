@@ -19,18 +19,6 @@ namespace Simulation
     /// </summary>
     public class RestaurantTable : MonoBehaviour
     {
-        /// <summary>
-        /// 좌석 감지 대상이 되는 테이블 오브젝트 이름 목록입니다.
-        /// 의자는 이름을 따로 등록할 필요 없이, 이 테이블들 중 가장 가까운 곳에
-        /// 자동으로 배정됩니다(하이러라키에 놓인 그대로).
-        /// </summary>
-        private static readonly string[] KnownTableNames =
-        {
-            "Table_0", "Table_1", "Table_2", "Table_3", "Table_4",
-            "Table_5", "Table_6", "SM_Long_Dining_Table_URP",
-            "SM_Long_Dining_Table_URP (3)", "SM_CS_table_02_URP (11)"
-        };
-
         private const float MaxControllerOrderDistance = 10f;
         private static int cachedPlateSceneHandle = -1;
         private static readonly List<Transform> cachedPlateRoots = new List<Transform>();
@@ -449,26 +437,20 @@ namespace Simulation
             // 따라서 손님이 의자가 아닌 허공에 앉을 수 없습니다.
         }
 
-        /// <summary>테이블 주변의 실제 의자를 찾아 앉기 시작 위치와 방향을 만들었음.</summary>
+        /// <summary>
+        /// 이 테이블의 직계 자식 중 이름에 "Chair"가 들어간 오브젝트를 좌석으로 사용합니다.
+        /// (예: Table_1 아래의 Set07_Chair_01/02/03) 하이러라키 소속이 곧 좌석 배정 기준이라
+        /// 이름 목록이나 거리 추정 같은 별도 매핑이 필요 없습니다.
+        /// </summary>
         private void CreateSeatPointsFromNearbyChairs(Transform root)
         {
-            GameObject restaurantProps = GameObject.Find("Resturant Props");
-            if (restaurantProps == null)
-            {
-                restaurantProps = GameObject.Find("Restaurant Props");
-            }
-
-            Transform[] allTransforms = restaurantProps != null
-                ? restaurantProps.GetComponentsInChildren<Transform>(true)
-                : FindObjectsByType<Transform>(
-                    FindObjectsInactive.Exclude,
-                    FindObjectsSortMode.None
-                );
             List<Transform> nearbyChairs = new List<Transform>();
 
-            foreach (Transform candidate in allTransforms)
+            for (int i = 0; i < transform.childCount; i++)
             {
-                if (candidate == null || candidate == transform) continue;
+                Transform candidate = transform.GetChild(i);
+                if (candidate == null || candidate == root) continue;
+
                 string candidateName = candidate.name;
                 if (!candidateName.Contains("Chair") ||
                     candidateName.Contains("SeatPoint"))
@@ -476,59 +458,12 @@ namespace Simulation
                     continue;
                 }
 
-                // 의자 프리팹 내부의 메시 자식도 Chair라는 이름을 갖습니다.
-                // 이들을 각각 좌석으로 세지 않고 최상위 의자 프리팹 루트 하나로 통합합니다.
-                Transform chairRoot = GetOutermostChairRoot(
-                    candidate,
-                    restaurantProps != null ? restaurantProps.transform : null
-                );
-                if (chairRoot == null || nearbyChairs.Contains(chairRoot))
-                {
-                    continue;
-                }
-
-                // 의자 이름을 따로 등록해두지 않고, 가장 가까운 테이블에 그대로 배정합니다.
-                if (!IsClosestTableForChair(chairRoot.position))
-                {
-                    continue;
-                }
-
-                Vector3 difference = chairRoot.position - transform.position;
-                difference.y = 0f;
-                if (difference.sqrMagnitude <= 9f)
-                {
-                    bool sameChairAlreadyAdded = false;
-                    foreach (Transform addedChair in nearbyChairs)
-                    {
-                        if (HorizontalDistanceSquared(
-                            addedChair.position,
-                            chairRoot.position
-                        ) < 0.04f)
-                        {
-                            sameChairAlreadyAdded = true;
-                            break;
-                        }
-                    }
-
-                    if (!sameChairAlreadyAdded)
-                    {
-                        nearbyChairs.Add(chairRoot);
-                    }
-                }
+                nearbyChairs.Add(candidate);
             }
 
+            // Set 번호 안에서 의자 번호 순으로 안정적인 좌석 순서를 만듭니다.
             nearbyChairs.Sort((left, right) =>
-            {
-                float leftDistance = HorizontalDistanceSquared(
-                    left.position,
-                    transform.position
-                );
-                float rightDistance = HorizontalDistanceSquared(
-                    right.position,
-                    transform.position
-                );
-                return leftDistance.CompareTo(rightDistance);
-            });
+                string.CompareOrdinal(left.name, right.name));
 
             int chairCount = nearbyChairs.Count;
             for (int i = 0; i < chairCount; i++)
@@ -551,52 +486,6 @@ namespace Simulation
                 anchor.chairRestPosition = chair.position;
                 seats.Add(seat);
             }
-        }
-
-        private static Transform GetOutermostChairRoot(
-            Transform candidate,
-            Transform searchRoot
-        )
-        {
-            Transform result = candidate;
-            Transform current = candidate.parent;
-
-            while (current != null && current != searchRoot)
-            {
-                if (current.name.Contains("Chair") &&
-                    !current.name.Contains("SeatPoint"))
-                {
-                    result = current;
-                }
-                current = current.parent;
-            }
-
-            return result;
-        }
-
-        /// <summary>한 의자가 여러 테이블에 중복 배정되지 않도록 가장 가까운 Table만 허용했음.</summary>
-        private bool IsClosestTableForChair(Vector3 chairPosition)
-        {
-            Transform closestTable = null;
-            float closestDistance = float.PositiveInfinity;
-
-            foreach (string tableName in KnownTableNames)
-            {
-                GameObject tableObject = GameObject.Find(tableName);
-                if (tableObject == null) continue;
-
-                float distance = HorizontalDistanceSquared(
-                    chairPosition,
-                    tableObject.transform.position
-                );
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    closestTable = tableObject.transform;
-                }
-            }
-
-            return closestTable == null || closestTable == transform;
         }
 
         /// <summary>의자 렌더러를 감싸는 충돌 박스를 만들고 실제 좌석 중심을 반환했음.</summary>
@@ -652,13 +541,6 @@ namespace Simulation
                 collision.bounds.min.y +
                 collision.bounds.size.y * chairSeatSurfaceRatio;
             return seatCenter;
-        }
-
-        private static float HorizontalDistanceSquared(Vector3 first, Vector3 second)
-        {
-            Vector3 difference = first - second;
-            difference.y = 0f;
-            return difference.sqrMagnitude;
         }
 
         /// <summary>의자 중심을 사용하되 몸통이 테이블 경계 안으로 들어가지 않게 제한했음.</summary>
