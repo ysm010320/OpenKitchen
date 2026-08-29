@@ -40983,7 +40983,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NewGameCreator
   restaurantNameInput: {fileID: 772409196}
   saveButton: {fileID: 1503970027}
-  nextScene: BlockEditor
+  nextScene: BlockEditorWizard
 --- !u!1001 &645150960
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -47854,7 +47854,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NewGameCreator
   restaurantNameInput: {fileID: 772409196}
   saveButton: {fileID: 1503970027}
-  nextScene: BlockEditor
+  nextScene: BlockEditorWizard
 --- !u!114 &772409196
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -106158,7 +106158,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NewGameCreator
   restaurantNameInput: {fileID: 0}
   saveButton: {fileID: 1503970027}
-  nextScene: BlockEditor
+  nextScene: BlockEditorWizard
 --- !u!4 &1834339777 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3271915729088278622, guid: 1c92c343688b9b743810b50a3aeb53b0, type: 3}

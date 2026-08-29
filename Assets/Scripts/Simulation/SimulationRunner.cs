@@ -220,6 +220,7 @@ namespace Simulation
             UpdateFoodServingInput();
             UpdateTableOrderPanels();
             UpdateSimulationDashboard();
+            UpdateRevenueDashboard();
             UpdateComplaintSystem();
         }
 
@@ -245,6 +246,7 @@ namespace Simulation
                     canvasName.Contains("Complaint") ||
                     canvasName.Contains("FoodPickup") ||
                     canvasName.Contains("SimulationDashboard") ||
+                    canvasName.Contains("RevenueDashboard") ||
                     canvasName.Contains("TableStatus") ||
                     canvas.GetComponentInParent<ComplaintBubble>(true) != null;
 

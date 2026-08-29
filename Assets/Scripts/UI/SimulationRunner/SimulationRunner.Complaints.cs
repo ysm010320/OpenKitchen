@@ -29,14 +29,20 @@ namespace Simulation
         private float complaintCheckTimer;
         private int resolvedComplaintCount;
         private int failedComplaintCount;
+        // 돌발상황 여부와 상관없이 손님이 음식을 못 먹고 나간 전체 횟수입니다.
+        private int servingFailureCount;
         private readonly List<string> missionFailureMessages =
             new List<string>();
+        private const float ServingFailureCaptionDuration = 2.2f;
 
         public int ResolvedComplaintCount =>
             resolvedComplaintCount;
 
         public int FailedComplaintCount =>
             failedComplaintCount;
+
+        public int ServingFailureCount =>
+            servingFailureCount;
 
         /// <summary>
         /// FoodComplaint 명령을 실행할 때 호출합니다.
@@ -314,16 +320,10 @@ namespace Simulation
 
             if (complaint.Bubble != null)
             {
-                if (complaint.Status == ComplaintStatus.Failed)
-                {
-                    complaint.Bubble.ShowMissionFailed();
-                }
-                else
-                {
-                    // 성공 대화는 식사가 끝난 뒤 기존 손님 대화 UI로 표시합니다.
-                    Destroy(complaint.Bubble.gameObject);
-                    complaint.Bubble = null;
-                }
+                // 실패/성공 대사는 각각 중앙 자막과 손님 대화 UI로 따로 보여주므로
+                // 말풍선 자체는 손님이 나갈 때까지 붙어있지 않도록 바로 지웁니다.
+                Destroy(complaint.Bubble.gameObject);
+                complaint.Bubble = null;
             }
 
                 if (
@@ -362,13 +362,14 @@ namespace Simulation
 
             CreateGuestSubtitleUI(failedGuest.transform);
             ShowGuestSubtitle("손님: 아 늦게 나오네 그냥 갈께요");
-            yield return StartCoroutine(WaitDialogueAdvance(true));
+            yield return new WaitForSeconds(GuestFarewellLineDuration);
             HideGuestSubtitle();
 
             tableOrders.TryGetValue(tableId, out TableOrderData order);
 
             // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
             ClearTableOrderVisuals(tableId);
+            ShowServingFailureCaption(tableId);
 
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null

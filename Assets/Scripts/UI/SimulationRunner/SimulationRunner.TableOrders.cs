@@ -20,6 +20,20 @@ namespace Simulation
             "담에 또 올께요!"
         };
         private const float GuestFarewellLineDuration = 1.6f;
+        private static readonly string[] DelayDialogueLines =
+        {
+            "오래걸리네..",
+            "늦게 나오나봐.."
+        };
+        private const float DelayDialogueDuration = 2f;
+        private const float DelayGraceSeconds = 10f;
+        // 일반(돌발상황 미선정) 손님의 퇴장 기준 = 위자드에서 설정한 돌발상황 제한시간 + 이 값.
+        private const float GeneralExitExtraSeconds = 30f;
+        private const float DefaultComplaintTimeLimit = 30f;
+        private static readonly Color PanelNormalFillColor = new Color(1f, 0.55f, 0.12f, 1f);
+        private static readonly Color PanelNormalBackgroundColor = new Color(0.06f, 0.08f, 0.12f, 0.94f);
+        private static readonly Color PanelDelayedFillColor = new Color(0.85f, 0.16f, 0.16f, 1f);
+        private static readonly Color PanelDelayedBackgroundColor = new Color(0.3f, 0.05f, 0.05f, 0.94f);
         private static readonly Vector3[] KitchenReadyPlateLocalPositions =
         {
             new Vector3(3.201f, -0.106f, 1.711f),
@@ -39,10 +53,18 @@ namespace Simulation
             new Dictionary<int, Text>();
         private readonly Dictionary<int, Image> tableOrderPanelFills =
             new Dictionary<int, Image>();
+        private readonly Dictionary<int, Image> tableOrderPanelBackgrounds =
+            new Dictionary<int, Image>();
         private GameObject simulationDashboardObject;
         private Text simulationDashboardTitle;
         private Text simulationDashboardBody;
         private Image simulationDashboardBackground;
+
+        private GameObject revenueDashboardObject;
+        private Text revenueDashboardTitle;
+        private Text revenueDashboardBody;
+        private float liveRevenueTotal;
+        private int liveOrderedDishCount;
 
         /// <summary>주문에 포함된 요리마다 각각의 조리 코루틴을 시작합니다.</summary>
         private void StartCookingOrder(TableOrderData order)
@@ -618,9 +640,53 @@ namespace Simulation
                     state = "완료";
                 }
 
+                // 메뉴 조리시간보다 10초 지나면 그라데이션으로 점점 빨갛게,
+                // 거기서 (위자드에 설정된 돌발상황 제한시간 + 30초)를 더 넘기면 일반 손님도 퇴장합니다.
+                // 돌발상황이 뜬 테이블은 그라데이션 없이 바로 새빨갛게 표시합니다.
+                float elapsedCookTime = order.cookingStartedAt >= 0f
+                    ? Time.time - order.cookingStartedAt
+                    : 0f;
+                float delayStart = order.cookDuration + DelayGraceSeconds;
+                float generalLeaveWindow = GetConfiguredComplaintTimeLimit() + GeneralExitExtraSeconds;
+                float delayEnd = delayStart + generalLeaveWindow;
+                bool isDelayed = !order.isServed && elapsedCookTime > delayStart;
+                float delayRatio = order.incidentTriggered
+                    ? 1f
+                    : (order.isServed
+                        ? 0f
+                        : Mathf.Clamp01((elapsedCookTime - delayStart) / generalLeaveWindow));
+
                 tableOrderPanelFills[order.tableId].fillAmount = progress;
+                tableOrderPanelFills[order.tableId].color =
+                    Color.Lerp(PanelNormalFillColor, PanelDelayedFillColor, delayRatio);
+                tableOrderPanelBackgrounds[order.tableId].color =
+                    Color.Lerp(PanelNormalBackgroundColor, PanelDelayedBackgroundColor, delayRatio);
                 tableOrderPanelTexts[order.tableId].text =
                     $"Table_{order.tableId}\n{order.BuildSummary(true)}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
+
+                if (isDelayed && !order.delayDialogueShown)
+                {
+                    order.delayDialogueShown = true;
+                    TestGuest delayedGuest = activeGuests.Find(guest =>
+                        guest != null && guest.currentTableId == order.tableId);
+                    if (delayedGuest != null)
+                    {
+                        string delayLine =
+                            DelayDialogueLines[UnityEngine.Random.Range(0, DelayDialogueLines.Length)];
+                        StartCoroutine(ShowDelayDialogue(delayedGuest, delayLine));
+                    }
+                }
+
+                // 돌발상황으로 선택되지 않은 일반 테이블은 자체 30초 유예가 끝나면 퇴장시킵니다.
+                // 돌발상황이 이미 뜬 테이블은 그쪽 자체 제한시간 로직에 맡깁니다.
+                bool generalTimeoutExceeded = !order.isServed && !order.isFinished &&
+                    !order.incidentTriggered && !order.incidentFailed &&
+                    elapsedCookTime >= delayEnd;
+                if (generalTimeoutExceeded)
+                {
+                    order.incidentFailed = true;
+                    StartCoroutine(HandleGeneralDelayExit(order));
+                }
 
                 GameObject panel = tableOrderPanelObjects[order.tableId];
                 if (Camera.main != null)
@@ -635,11 +701,104 @@ namespace Simulation
             }
         }
 
+        private IEnumerator ShowDelayDialogue(TestGuest guest, string line)
+        {
+            if (guest == null) yield break;
+
+            CreateGuestSubtitleUI(guest.transform);
+            ShowGuestSubtitle($"손님: {line}");
+            yield return new WaitForSeconds(DelayDialogueDuration);
+            HideGuestSubtitle();
+        }
+
+        /// <summary>
+        /// 돌발상황이든 일반 지연이든, 손님이 음식을 못 먹고 나갈 때 화면 중앙에
+        /// "Table_N 서빙 실패" 자막을 잠깐 띄웁니다. 퇴장 애니메이션과 별개로 진행됩니다.
+        /// </summary>
+        private void ShowServingFailureCaption(int tableId)
+        {
+            servingFailureCount++;
+            StartCoroutine(ShowServingFailureCaptionRoutine(tableId));
+        }
+
+        private IEnumerator ShowServingFailureCaptionRoutine(int tableId)
+        {
+            ShowSubtitle($"Table_{tableId} 서빙 실패");
+            yield return new WaitForSeconds(ServingFailureCaptionDuration);
+            HideSubtitle();
+        }
+
+        /// <summary>
+        /// 위자드 "돌발상황 설정"에서 사용자가 정한 제한시간을 그대로 가져옵니다.
+        /// 아직 규칙이 등록되지 않았으면 기본값을 씁니다.
+        /// </summary>
+        private float GetConfiguredComplaintTimeLimit()
+        {
+            if (complaintRules.Count > 0 && complaintRules[0].Command != null)
+            {
+                return Mathf.Max(1f, complaintRules[0].Command.complaintTimeLimit);
+            }
+            return DefaultComplaintTimeLimit;
+        }
+
+        /// <summary>
+        /// 돌발상황으로 선택되지 않은 일반 테이블도 너무 오래 기다리면
+        /// 음식을 못 먹고 화가 나서 퇴장합니다. 돌발상황 실패 퇴장과 동일한 흐름입니다.
+        /// </summary>
+        private IEnumerator HandleGeneralDelayExit(TableOrderData order)
+        {
+            if (order == null) yield break;
+
+            int tableId = order.tableId;
+            List<TestGuest> tableGuests = activeGuests.FindAll(guest =>
+                guest != null && guest.currentTableId == tableId);
+            if (tableGuests.Count == 0) yield break;
+
+            missionFailureMessages.Add($"Table_{tableId} | 음식이 너무 늦게 나와요!");
+            UpdateSimulationDashboard();
+
+            CreateGuestSubtitleUI(tableGuests[0].transform);
+            ShowGuestSubtitle("손님: 너무 오래 걸리네요.. 그냥 갈게요");
+            yield return new WaitForSeconds(GuestFarewellLineDuration);
+            HideGuestSubtitle();
+
+            // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
+            ClearTableOrderVisuals(tableId);
+            ShowServingFailureCaption(tableId);
+
+            int leavingGuests = 0;
+            Vector3 exitPosition = guestSpawnPoint != null
+                ? guestSpawnPoint.position
+                : transform.position;
+
+            foreach (TestGuest guest in tableGuests)
+            {
+                if (guest == null) continue;
+                guest.SetState(GuestState.Leaving);
+                activeGuests.Remove(guest);
+                leavingGuests++;
+                TestGuest leavingGuest = guest;
+                leavingGuest.LeaveRestaurant(exitPosition, () =>
+                {
+                    if (leavingGuest != null) Destroy(leavingGuest.gameObject);
+                    leavingGuests--;
+                });
+            }
+
+            while (leavingGuests > 0) yield return null;
+
+            if (restaurantTables.TryGetValue(tableId, out RestaurantTable table))
+                table.Release();
+            tableOccupancies[tableId] = 0;
+            // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
+            DestroyOrderFoodObjects(order);
+        }
+
         private void UpdateSimulationDashboard()
         {
             EnsureSimulationDashboard();
 
-            bool missionFailed = failedComplaintCount > 0;
+            bool missionFailed = servingFailureCount > 0;
             simulationDashboardTitle.text = missionFailed
                 ? "미션 실패"
                 : "레스토랑 운영 현황";
@@ -651,7 +810,8 @@ namespace Simulation
                 : new Color(0.035f, 0.05f, 0.08f, 0.92f);
 
             System.Text.StringBuilder body = new System.Text.StringBuilder();
-            body.AppendLine($"돌발상황  성공 {resolvedComplaintCount}  |  실패 {failedComplaintCount}");
+            body.AppendLine(
+                $"돌발상황  성공 {resolvedComplaintCount}  |  실패 {failedComplaintCount}  |  서빙실패 {servingFailureCount}");
             body.AppendLine("────────────────────");
 
             if (tableOrders.Count == 0)
@@ -778,6 +938,118 @@ namespace Simulation
             dashboardRect.localScale = Vector3.one * 0.00135f;
         }
 
+        /// <summary>주문이 접수될 때마다 등록된 메뉴 가격으로 실시간 매출을 누적합니다.</summary>
+        private void AddOrderRevenue(TableOrderData order)
+        {
+            if (order == null) return;
+
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit == null || string.IsNullOrWhiteSpace(unit.menuName)) continue;
+                liveRevenueTotal += GetSavedMenuPrice(unit.menuName);
+                liveOrderedDishCount++;
+            }
+        }
+
+        private void UpdateRevenueDashboard()
+        {
+            EnsureRevenueDashboard();
+
+            revenueDashboardBody.text =
+                $"총 매출  {liveRevenueTotal:N0}원\n" +
+                $"주문 요리  {liveOrderedDishCount:N0}개";
+        }
+
+        private void EnsureRevenueDashboard()
+        {
+            if (revenueDashboardObject != null)
+            {
+                AttachRevenueDashboardToVrCamera();
+                return;
+            }
+
+            revenueDashboardObject = new GameObject("RevenueDashboard");
+            Canvas canvas = revenueDashboardObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 500;
+            revenueDashboardObject.AddComponent<CanvasScaler>();
+            revenueDashboardObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect =
+                revenueDashboardObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(430f, 330f);
+            AttachRevenueDashboardToVrCamera();
+
+            GameObject panel = new GameObject("Panel");
+            panel.transform.SetParent(revenueDashboardObject.transform, false);
+            RectTransform panelRect = panel.AddComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0f, 1f);
+            panelRect.anchorMax = new Vector2(0f, 1f);
+            panelRect.pivot = new Vector2(0f, 1f);
+            panelRect.anchoredPosition = new Vector2(20f, -20f);
+            panelRect.sizeDelta = new Vector2(430f, 330f);
+            Image background = panel.AddComponent<Image>();
+            // 운영 현황 패널과 같은 어두운 배경에 금색 계열로만 색을 다르게 했습니다.
+            background.color = new Color(0.08f, 0.06f, 0.02f, 0.92f);
+            background.raycastTarget = false;
+
+            GameObject titleObject = new GameObject("Title");
+            titleObject.transform.SetParent(panel.transform, false);
+            RectTransform titleRect = titleObject.AddComponent<RectTransform>();
+            titleRect.anchorMin = new Vector2(0.04f, 0.82f);
+            titleRect.anchorMax = new Vector2(0.96f, 0.97f);
+            titleRect.offsetMin = Vector2.zero;
+            titleRect.offsetMax = Vector2.zero;
+            revenueDashboardTitle = titleObject.AddComponent<Text>();
+            revenueDashboardTitle.font = GetKoreanUIFont();
+            revenueDashboardTitle.text = "매출 현황";
+            revenueDashboardTitle.fontSize = 30;
+            revenueDashboardTitle.fontStyle = FontStyle.Bold;
+            revenueDashboardTitle.alignment = TextAnchor.MiddleLeft;
+            revenueDashboardTitle.color = new Color(1f, 0.82f, 0.25f);
+            revenueDashboardTitle.raycastTarget = false;
+
+            GameObject bodyObject = new GameObject("Body");
+            bodyObject.transform.SetParent(panel.transform, false);
+            RectTransform bodyRect = bodyObject.AddComponent<RectTransform>();
+            bodyRect.anchorMin = new Vector2(0.04f, 0.05f);
+            bodyRect.anchorMax = new Vector2(0.96f, 0.81f);
+            bodyRect.offsetMin = Vector2.zero;
+            bodyRect.offsetMax = Vector2.zero;
+            revenueDashboardBody = bodyObject.AddComponent<Text>();
+            revenueDashboardBody.font = GetKoreanUIFont();
+            revenueDashboardBody.fontSize = 24;
+            revenueDashboardBody.color = Color.white;
+            revenueDashboardBody.alignment = TextAnchor.UpperLeft;
+            revenueDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            revenueDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
+            revenueDashboardBody.raycastTarget = false;
+        }
+
+        /// <summary>매출 현황을 HMD 시야 오른쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
+        private void AttachRevenueDashboardToVrCamera()
+        {
+            if (revenueDashboardObject == null) return;
+
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude);
+            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
+                ? xrOrigin.Camera
+                : Camera.main;
+            if (vrCamera == null) return;
+
+            RectTransform dashboardRect =
+                revenueDashboardObject.GetComponent<RectTransform>();
+            if (dashboardRect.parent != vrCamera.transform)
+            {
+                dashboardRect.SetParent(vrCamera.transform, false);
+            }
+
+            dashboardRect.localPosition = new Vector3(0.48f, -0.08f, 1.25f);
+            dashboardRect.localRotation = Quaternion.identity;
+            dashboardRect.localScale = Vector3.one * 0.00135f;
+        }
+
         private void EnsureTableOrderPanel(int tableId)
         {
             if (tableOrderPanelObjects.ContainsKey(tableId))
@@ -830,6 +1102,7 @@ namespace Simulation
             tableOrderPanelObjects[tableId] = panel;
             tableOrderPanelTexts[tableId] = text;
             tableOrderPanelFills[tableId] = fill;
+            tableOrderPanelBackgrounds[tableId] = background;
         }
 
         private void UpdateHeldFoodTableContact()
@@ -1113,7 +1386,7 @@ namespace Simulation
             if (order.incidentSucceeded && tableGuests.Count > 0)
             {
                 CreateGuestSubtitleUI(tableGuests[0].transform);
-                ShowGuestSubtitle("손님: 돌발상황을 해결해 주셔서 감사합니다!");
+                ShowGuestSubtitle("손님: 음식 지연을 빠르게 해결해주셔서 감사합니다!");
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideGuestSubtitle();
             }
@@ -1200,6 +1473,7 @@ namespace Simulation
             tableOrderPanelObjects.Remove(tableId);
             tableOrderPanelTexts.Remove(tableId);
             tableOrderPanelFills.Remove(tableId);
+            tableOrderPanelBackgrounds.Remove(tableId);
             tableOrders.Remove(tableId);
 
             if (rightHandFood.orderTableId == tableId)

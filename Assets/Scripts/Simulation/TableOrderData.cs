@@ -43,6 +43,7 @@ namespace Simulation
         [NonSerialized] public bool incidentSucceeded;
         [NonSerialized] public bool incidentFailed;
         [NonSerialized] public bool resultRecorded;
+        [NonSerialized] public bool delayDialogueShown;
 
         public bool isCooking =>
             units.Exists(unit => unit != null && unit.isCooking);

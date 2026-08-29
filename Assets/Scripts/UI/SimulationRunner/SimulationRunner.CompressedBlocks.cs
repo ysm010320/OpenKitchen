@@ -264,6 +264,7 @@ namespace Simulation
                 };
 
                 tableOrders[requestedTable.tableId] = newOrder;
+                AddOrderRevenue(newOrder);
                 foreach (TestGuest guest in currentTeamGuests)
                 {
                     if (guest != null)

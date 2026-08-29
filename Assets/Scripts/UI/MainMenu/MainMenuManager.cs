@@ -38,7 +38,10 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private Button buttonLoadClose;
 
     [Header("Scene")]
-    [SerializeField] private string blockUISceneName = "SampleScene";
+    [Tooltip("\"불러오기\"로 저장된 프로젝트를 열 때 이동할 씬(설정 다시 보기/수정)")]
+    [SerializeField] private string blockUISceneName = "BlockEditorWizard";
+    [Tooltip("\"이어서 진행\"으로 중단했던 시뮬레이션을 재개할 때 이동할 씬")]
+    [SerializeField] private string simulationSceneName = "VRSimulationScene";
 
     private void Awake()
     {
@@ -137,6 +140,9 @@ public class MainMenuManager : MonoBehaviour
     private void HandleContinue()
     {
         Debug.Log("[MainMenuManager] 이어서 진행 클릭");
+
+        // "이어서 진행"은 저장된 시뮬레이션 설정으로 VRSimulationScene을 처음부터 다시 실행합니다.
+        SceneManager.LoadScene(simulationSceneName);
     }
 
     private void HandleLoad()
@@ -158,7 +164,8 @@ public class MainMenuManager : MonoBehaviour
             return;
         }
 
-        Debug.Log("저장된 프로젝트 실행: " + projectName);
+        // "불러오기"는 저장된 프로젝트 설정을 BlockEditorWizard에서 다시 열어 확인/수정합니다.
+        Debug.Log($"저장된 프로젝트 불러오기: {projectName} -> {blockUISceneName}");
         SceneManager.LoadScene(blockUISceneName);
     }
 

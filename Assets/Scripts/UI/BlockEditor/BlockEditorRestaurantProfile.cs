@@ -13,7 +13,10 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 {
-    public const string RestaurantNameKey = "ProjectName";
+    // 메인 메뉴 "새 식당 만들기"에서 입력하는 프로젝트 이름("ProjectName")과는
+    // 별개의 값입니다. 이 키는 위자드/블록에디터 안에서 직접 입력하는
+    // 식당 표시 이름을 저장합니다.
+    public const string RestaurantNameKey = "RestaurantDisplayName";
     public const string LocationSidoKey = "RestaurantLocationSido";
     public const string LocationSigunguKey = "RestaurantLocationSigungu";
     public const string LocationDetailKey = "RestaurantLocationDetail";
@@ -59,6 +62,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         LoadProfileIntoUI();
         ApplyMenusToBlocks();
         BindSaveAndRunButtons();
+        EnsureReturnToMainMenuButton();
     }
 
     private void Update()
@@ -252,6 +256,50 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         BlockEditorWizardPanel wizard =
             FindFirstObjectByType<BlockEditorWizardPanel>();
         if (wizard != null) wizard.RefreshCurrentStep();
+    }
+
+    /// <summary>
+    /// "적용" 버튼 디자인을 그대로 복제해 바로 위에 "돌아가기" 버튼을 만듭니다.
+    /// 누르면 저장하고 메인 메뉴 씬으로 돌아갑니다.
+    /// </summary>
+    private void EnsureReturnToMainMenuButton()
+    {
+        if (GameObject.Find("ReturnToMainMenu_Button") != null) return;
+
+        GameObject applyButtonObject = GameObject.Find("Apply_Button");
+        if (applyButtonObject == null) return;
+
+        GameObject returnButtonObject =
+            Instantiate(applyButtonObject, applyButtonObject.transform.parent);
+        returnButtonObject.name = "ReturnToMainMenu_Button";
+
+        RectTransform applyRect = applyButtonObject.GetComponent<RectTransform>();
+        RectTransform returnRect = returnButtonObject.GetComponent<RectTransform>();
+        float buttonHeight = Mathf.Max(1f, applyRect.rect.height);
+        returnRect.anchoredPosition =
+            applyRect.anchoredPosition + new Vector2(0f, buttonHeight + 12f);
+
+        Button returnButton = returnButtonObject.GetComponent<Button>();
+        returnButton.onClick.RemoveAllListeners();
+        returnButton.onClick.AddListener(SaveAndReturnToMainMenu);
+
+        TMP_Text tmpLabel = returnButtonObject.GetComponentInChildren<TMP_Text>(true);
+        if (tmpLabel != null)
+        {
+            tmpLabel.text = "돌아가기";
+        }
+        else
+        {
+            Text legacyLabel = returnButtonObject.GetComponentInChildren<Text>(true);
+            if (legacyLabel != null) legacyLabel.text = "돌아가기";
+        }
+    }
+
+    private void SaveAndReturnToMainMenu()
+    {
+        SaveProfile();
+        ApplyMenusToBlocks();
+        SceneManager.LoadScene("MainMenu");
     }
 
     private void BindMenuRowButtons()

@@ -33,6 +33,7 @@ namespace Simulation
             resultFailedOrders = 0;
             resolvedComplaintCount = 0;
             failedComplaintCount = 0;
+            servingFailureCount = 0;
             missionFailureMessages.Clear();
             SimulationResultStore.Save(new SimulationResultReport());
         }
