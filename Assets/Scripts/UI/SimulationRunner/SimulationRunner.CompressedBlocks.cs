@@ -243,6 +243,16 @@ namespace Simulation
                         selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
                     }
 
+                    float selectedEatTime = 0f;
+                    if (
+                        cmd.menuEatTimes != null &&
+                        selectedMenuIndex < cmd.menuEatTimes.Length &&
+                        cmd.menuEatTimes[selectedMenuIndex] > 0f
+                    )
+                    {
+                        selectedEatTime = cmd.menuEatTimes[selectedMenuIndex];
+                    }
+
                     TestGuest orderingGuest = i < currentTeamGuests.Count
                         ? currentTeamGuests[i]
                         : null;
@@ -251,6 +261,9 @@ namespace Simulation
                     {
                         menuName = selectedMenu,
                         cookDuration = Mathf.Max(1f, selectedCookTime),
+                        eatDuration = selectedEatTime > 0f
+                            ? Mathf.Max(1f, selectedEatTime)
+                            : 0f,
                         guestSeatIndex = orderingGuest != null
                             ? orderingGuest.seatIndex
                             : i

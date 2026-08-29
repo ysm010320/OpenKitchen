@@ -96,6 +96,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
         PlayerPrefs.SetString(RegionCodeKey, region.regionCode);
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{region.regionName} 인구수 불러오는 중…");
@@ -112,6 +113,8 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.SetString(PopulationUpdatedAtKey, data.updatedAt ?? string.Empty);
         PlayerPrefs.SetInt("RestaurantMalePopulation", Mathf.Max(0, data.malePopulation));
         PlayerPrefs.SetInt("RestaurantFemalePopulation", Mathf.Max(0, data.femalePopulation));
+        PlayerPrefs.SetInt(PopulationGuestCalculator.CorePopulationKey,
+            PopulationGuestCalculator.SumCoreAgePopulation(data.ageGender));
         PlayerPrefs.SetInt("RestaurantCount", Mathf.Max(0, data.restaurantCount));
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{data.regionName} · 실제 인구 {data.totalPopulation:N0}명");
@@ -126,6 +129,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
         PlayerPrefs.SetString(PopulationStatusKey, "인구를 불러올 수 없습니다.");
         PlayerPrefs.Save();
         RefreshWizard();

@@ -1380,7 +1380,7 @@ namespace Simulation
                 ShowGuestSubtitle($"손님: {order.BuildSummary()} 잘 먹겠습니다!");
             }
 
-            yield return new WaitForSeconds(tableEatingDuration);
+            yield return new WaitForSeconds(ResolveEatingDuration(order));
             HideGuestSubtitle();
 
             if (order.incidentSucceeded && tableGuests.Count > 0)
@@ -1495,6 +1495,24 @@ namespace Simulation
             // 대화창도 함께 지워서 손님이 일어난 뒤에 말풍선이 남아있지 않게 합니다.
             HideGuestSubtitle();
             UpdateSimulationDashboard();
+        }
+
+        private float ResolveEatingDuration(TableOrderData order)
+        {
+            float maxEat = 0f;
+            if (order?.units != null)
+            {
+                for (int i = 0; i < order.units.Count; i++)
+                {
+                    FoodOrderUnit unit = order.units[i];
+                    if (unit != null && unit.eatDuration > 0f)
+                        maxEat = Mathf.Max(maxEat, unit.eatDuration);
+                }
+            }
+
+            if (maxEat > 0f)
+                return Mathf.Max(1f, maxEat);
+            return Mathf.Max(1f, tableEatingDuration);
         }
 
         /// <summary>

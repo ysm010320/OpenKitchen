@@ -11,11 +11,100 @@ namespace Simulation.Compiler
     /// </summary>
     public static class WizardSimulationCompiler
     {
+        /// <summary>
+        /// 위저드 7단계(음식 조리 설정) 제거 후 PlayerPrefs 단계 인덱스를 한 번만 재배치합니다.
+        /// </summary>
+        public static void MigratePrefsAfterRemovingCookFoodStep()
+        {
+            const string flag = "WizardStepLayout_NoCookFoodPage_v1";
+            if (PlayerPrefs.GetInt(flag, 0) == 1) return;
+
+            bool hasLegacyTail =
+                PlayerPrefs.HasKey("RestaurantWizard_S4_R0") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S4_R0_Value") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S6_R0") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S6_R0_Value");
+
+            if (hasLegacyTail)
+            {
+                Dictionary<int, (int index, string value)> meal = SnapshotStep(4);
+                Dictionary<int, (int index, string value)> wait = SnapshotStep(5);
+                Dictionary<int, (int index, string value)> complaint = SnapshotStep(6);
+                ClearStep(3);
+                ClearStep(4);
+                ClearStep(5);
+                ClearStep(6);
+                RestoreStep(3, meal);
+                RestoreStep(4, wait);
+                RestoreStep(5, complaint);
+            }
+            else
+            {
+                string leftoverCook = PlayerPrefs.GetString("RestaurantWizard_S3_R0_Value", string.Empty);
+                if (leftoverCook.IndexOf('-') >= 0 && leftoverCook.IndexOf('초') >= 0)
+                    ClearStep(3);
+            }
+
+            PlayerPrefs.SetInt(flag, 1);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>
+        /// 위저드 기다리기 설정 단계 제거 후 PlayerPrefs 단계 인덱스를 한 번만 재배치합니다.
+        /// </summary>
+        public static void MigratePrefsAfterRemovingWaitStep()
+        {
+            const string flag = "WizardStepLayout_NoWaitPage_v1";
+            if (PlayerPrefs.GetInt(flag, 0) == 1) return;
+
+            bool hasLegacyComplaint =
+                PlayerPrefs.HasKey("RestaurantWizard_S5_R0") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S5_R0_Value") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S5_R1") ||
+                PlayerPrefs.HasKey("RestaurantWizard_S5_R1_Value");
+
+            if (hasLegacyComplaint)
+            {
+                Dictionary<int, (int index, string value)> complaint = SnapshotStep(5);
+                ClearStep(4);
+                ClearStep(5);
+                RestoreStep(4, complaint);
+            }
+            else
+            {
+                string leftoverWait = PlayerPrefs.GetString(
+                    "RestaurantWizard_S4_R0_Value", string.Empty);
+                // 대기시간 형태(예: "5초")이고 돌발 메시지 행이 없으면 클리어
+                bool looksLikeWaitSeconds =
+                    leftoverWait.Length > 0 &&
+                    leftoverWait.IndexOf('초') >= 0 &&
+                    leftoverWait.IndexOf('-') < 0 &&
+                    !PlayerPrefs.HasKey("RestaurantWizard_S4_R1_Value");
+                if (looksLikeWaitSeconds)
+                    ClearStep(4);
+            }
+
+            PlayerPrefs.SetInt(flag, 1);
+            PlayerPrefs.Save();
+        }
+
         public static string CompileToJson()
         {
-            int population = Mathf.Max(1, PlayerPrefs.GetInt("WizardTotalPopulation", 100));
-            int guestPercent = Mathf.Clamp(
-                Mathf.RoundToInt(PlayerPrefs.GetFloat("WizardGuestPercent", 30f)), 0, 100);
+            MigratePrefsAfterRemovingCookFoodStep();
+            MigratePrefsAfterRemovingWaitStep();
+
+            int totalPopulation = Mathf.Max(0, PlayerPrefs.GetInt("WizardTotalPopulation", 0));
+            if (totalPopulation <= 0)
+                totalPopulation = Mathf.Max(0, PlayerPrefs.GetInt(
+                    BlockEditorPopulationConnector.PopulationKey, 0));
+            int corePopulation = Mathf.Max(0, PlayerPrefs.GetInt(
+                PopulationGuestCalculator.CorePopulationKey, 0));
+            string sourceMode = PlayerPrefs.GetString("WizardGuestSourceMode",
+                PopulationGuestCalculator.SourceModeBase);
+            int populationBasis = sourceMode == PopulationGuestCalculator.SourceModeCore
+                ? corePopulation
+                : totalPopulation;
+
             int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
             HashSet<string> correctionFlags = new HashSet<string>();
             foreach (string part in PlayerPrefs.GetString("WizardGuestCorrectionFlags", string.Empty)
@@ -27,11 +116,9 @@ namespace Simulation.Compiler
             PopulationGuestCorrections corrections =
                 PopulationGuestCorrections.FromFlags(correctionFlags);
             PopulationGuestCalculation guestCalculation = PopulationGuestCalculator.Calculate(
-                population, PlayerPrefs.GetInt("RestaurantCount", 0), guestPercent,
+                populationBasis, PlayerPrefs.GetInt("RestaurantCount", 0),
                 maximumGuests, corrections);
             int totalGuests = guestCalculation.GuestCount;
-            string sourceMode = PlayerPrefs.GetString("WizardGuestSourceMode",
-                PopulationGuestCalculator.SourceModeBase);
             if (sourceMode == PopulationGuestCalculator.SourceModeManual)
             {
                 int manualBase = Mathf.Clamp(
@@ -62,8 +149,8 @@ namespace Simulation.Compiler
 
             CommandData arrival = new CommandData("GuestArrival")
             {
-                totalPopulation = population,
-                guestPercent = guestPercent,
+                totalPopulation = Mathf.Max(1, totalPopulation),
+                guestPercent = 100f,
                 totalGuestCount = totalGuests,
                 allowedTeamSizes = teamSizes,
                 minTeamSize = teamSizes.Min(),
@@ -73,43 +160,64 @@ namespace Simulation.Compiler
             };
 
             string[] savedMenus = BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
-            string[] menuNames = savedMenus
+            string[] allMenuNames = savedMenus
                 .Select(value => SimulationFoodMenus.Normalize(
                     value.Split(':')[0].Trim()))
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Distinct()
+                .ToArray();
+            if (allMenuNames.Length == 0)
+                allMenuNames = (string[])SimulationFoodMenus.Names.Clone();
+
+            string[] menuNames = FilterSelectedWizardMenus(allMenuNames)
                 .Take(6)
                 .ToArray();
             if (menuNames.Length == 0)
-                menuNames = (string[])SimulationFoodMenus.Names.Clone();
+                menuNames = allMenuNames.Take(6).ToArray();
 
-            int menuCookTime = Mathf.Clamp(PlayerPrefs.GetInt(
-                "WizardMenuCookTime", ReadSeconds(2, 1, 10)), 1, 600);
+            bool compress = PlayerPrefs.GetInt("WizardCookTimeCompress", 1) == 1;
+            Dictionary<string, int> cookMinutes = LoadWizardMenuCookMinutes();
+            Dictionary<string, int> eatSeconds = LoadWizardMenuEatSeconds();
+            float[] menuCookTimes = new float[menuNames.Length];
+            float[] menuEatTimes = new float[menuNames.Length];
+            for (int i = 0; i < menuNames.Length; i++)
+            {
+                int minutes = cookMinutes.TryGetValue(menuNames[i], out int savedCook)
+                    ? Mathf.Clamp(savedCook, 1, 1440)
+                    : 10;
+                float seconds = compress ? minutes : minutes * 60f;
+                menuCookTimes[i] = Mathf.Max(1f, seconds);
+
+                int eat = eatSeconds.TryGetValue(menuNames[i], out int savedEat)
+                    ? Mathf.Clamp(savedEat, 1, 120)
+                    : 5;
+                menuEatTimes[i] = Mathf.Max(1f, eat);
+            }
+
             CommandData order = new CommandData("GuestOrder")
             {
                 menuOptions = menuNames,
-                menuCookTimes = Enumerable.Repeat((float)menuCookTime, menuNames.Length).ToArray()
+                menuCookTimes = menuCookTimes,
+                menuEatTimes = menuEatTimes
             };
 
-            ParseRange(ReadValue(3, 0, "5-10초"), 5f, 10f,
-                out float minCookTime, out float maxCookTime);
+            // 위저드에서 최소·최대 조리시간 단계 제거 → CookFood는 기본 구간 사용
             CommandData cooking = new CommandData("CookFood")
             {
-                minCookTime = minCookTime,
-                maxCookTime = maxCookTime
+                minCookTime = 5f,
+                maxCookTime = 10f
             };
 
-            CommandData serveAndEat = new CommandData("ServeAndEat",
-                ReadSeconds(4, 0, 5));
-            CommandData wait = new CommandData("Wait", ReadSeconds(5, 0, 5));
+            // count는 유닛 eatDuration이 없을 때 쓰는 폴백 식사시간
+            CommandData serveAndEat = new CommandData("ServeAndEat", 5);
 
             CommandData complaint = new CommandData("FoodComplaint")
             {
                 complaintRuleId = 1,
-                complaintTarget = ReadValue(6, 0, "현재 손님"),
-                complaintType = ReadValue(6, 1, "음식 지연"),
-                occurrenceChance = ReadNumber(6, 2, 20),
-                complaintTimeLimit = ReadNumber(6, 3, 30),
+                complaintTarget = ReadValue(4, 0, "현재 손님"),
+                complaintType = ReadValue(4, 1, "음식 지연"),
+                occurrenceChance = ReadNumber(4, 2, 20),
+                complaintTimeLimit = ReadNumber(4, 3, 30),
                 complaintMessage = PlayerPrefs.GetString(
                     "WizardComplaintMessage", "음식이 너무 늦게 나와요!"),
                 maxConcurrentComplaints = 1
@@ -122,7 +230,6 @@ namespace Simulation.Compiler
                 order,
                 cooking,
                 serveAndEat,
-                wait,
                 complaint
             };
             return JsonUtility.ToJson(new CommandDataList(commands));
@@ -138,11 +245,59 @@ namespace Simulation.Compiler
             return values.Count > 0 ? values.OrderBy(value => value).ToArray() : new[] { 3, 4 };
         }
 
+        private static Dictionary<string, int> LoadWizardMenuCookMinutes()
+        {
+            Dictionary<string, int> result = new Dictionary<string, int>();
+            string json = PlayerPrefs.GetString("WizardMenuCookTimesJson", string.Empty);
+            if (string.IsNullOrWhiteSpace(json)) return result;
+            WizardMenuCookTimeCatalog catalog =
+                JsonUtility.FromJson<WizardMenuCookTimeCatalog>(json);
+            if (catalog?.items == null) return result;
+            foreach (WizardMenuCookTimeEntry entry in catalog.items)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
+                result[entry.name.Trim()] = Mathf.Clamp(entry.minutes, 1, 1440);
+            }
+            return result;
+        }
+
+        private static Dictionary<string, int> LoadWizardMenuEatSeconds()
+        {
+            Dictionary<string, int> result = new Dictionary<string, int>();
+            string json = PlayerPrefs.GetString("WizardMenuEatTimesJson", string.Empty);
+            if (string.IsNullOrWhiteSpace(json)) return result;
+            WizardMenuEatTimeCatalog catalog =
+                JsonUtility.FromJson<WizardMenuEatTimeCatalog>(json);
+            if (catalog?.items == null) return result;
+            foreach (WizardMenuEatTimeEntry entry in catalog.items)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
+                result[entry.name.Trim()] = Mathf.Clamp(entry.seconds, 1, 120);
+            }
+            return result;
+        }
+
+        private static string[] FilterSelectedWizardMenus(string[] allMenus)
+        {
+            if (allMenus == null || allMenus.Length == 0) return Array.Empty<string>();
+            string raw = PlayerPrefs.GetString("WizardSelectedMenus", "*");
+            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "*")
+                return allMenus;
+
+            HashSet<string> selected = new HashSet<string>();
+            foreach (string part in raw.Split(','))
+            {
+                string name = SimulationFoodMenus.Normalize(part.Trim());
+                if (!string.IsNullOrWhiteSpace(name)) selected.Add(name);
+            }
+
+            return allMenus
+                .Where(name => selected.Contains(SimulationFoodMenus.Normalize(name)))
+                .ToArray();
+        }
+
         private static string ReadValue(int step, int row, string fallback) =>
             PlayerPrefs.GetString($"RestaurantWizard_S{step}_R{row}_Value", fallback);
-
-        private static int ReadSeconds(int step, int row, int fallback) =>
-            ParseNumber(ReadValue(step, row, fallback + "초"), fallback);
 
         private static int ReadNumber(int step, int row, int fallback) =>
             ParseNumber(ReadValue(step, row, fallback.ToString()), fallback);
@@ -153,16 +308,70 @@ namespace Simulation.Compiler
             return int.TryParse(digits, out int result) ? result : fallback;
         }
 
-        private static void ParseRange(string value, float fallbackMin, float fallbackMax,
-            out float min, out float max)
+        private static Dictionary<int, (int index, string value)> SnapshotStep(int step)
         {
-            string[] parts = (value ?? string.Empty).Replace("초", string.Empty).Split('-');
-            min = parts.Length > 0 && float.TryParse(parts[0].Trim(), out float parsedMin)
-                ? parsedMin : fallbackMin;
-            max = parts.Length > 1 && float.TryParse(parts[1].Trim(), out float parsedMax)
-                ? parsedMax : fallbackMax;
-            min = Mathf.Max(1f, min);
-            max = Mathf.Max(min, max);
+            Dictionary<int, (int index, string value)> result =
+                new Dictionary<int, (int index, string value)>();
+            for (int row = 0; row < 8; row++)
+            {
+                string key = $"RestaurantWizard_S{step}_R{row}";
+                string valueKey = key + "_Value";
+                bool hasIndex = PlayerPrefs.HasKey(key);
+                bool hasValue = PlayerPrefs.HasKey(valueKey);
+                if (!hasIndex && !hasValue) continue;
+                result[row] = (
+                    hasIndex ? PlayerPrefs.GetInt(key, 0) : 0,
+                    hasValue ? PlayerPrefs.GetString(valueKey, string.Empty) : string.Empty);
+            }
+            return result;
+        }
+
+        private static void RestoreStep(int step, Dictionary<int, (int index, string value)> data)
+        {
+            if (data == null) return;
+            foreach (KeyValuePair<int, (int index, string value)> pair in data)
+            {
+                string key = $"RestaurantWizard_S{step}_R{pair.Key}";
+                PlayerPrefs.SetInt(key, pair.Value.index);
+                if (!string.IsNullOrEmpty(pair.Value.value))
+                    PlayerPrefs.SetString(key + "_Value", pair.Value.value);
+            }
+        }
+
+        private static void ClearStep(int step)
+        {
+            for (int row = 0; row < 8; row++)
+            {
+                string key = $"RestaurantWizard_S{step}_R{row}";
+                PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.DeleteKey(key + "_Value");
+            }
+        }
+
+        [Serializable]
+        private sealed class WizardMenuCookTimeCatalog
+        {
+            public List<WizardMenuCookTimeEntry> items = new List<WizardMenuCookTimeEntry>();
+        }
+
+        [Serializable]
+        private sealed class WizardMenuCookTimeEntry
+        {
+            public string name;
+            public int minutes;
+        }
+
+        [Serializable]
+        private sealed class WizardMenuEatTimeCatalog
+        {
+            public List<WizardMenuEatTimeEntry> items = new List<WizardMenuEatTimeEntry>();
+        }
+
+        [Serializable]
+        private sealed class WizardMenuEatTimeEntry
+        {
+            public string name;
+            public int seconds;
         }
     }
 }

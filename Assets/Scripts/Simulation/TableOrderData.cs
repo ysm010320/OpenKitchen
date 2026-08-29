@@ -13,6 +13,7 @@ namespace Simulation
     {
         public string menuName;
         public float cookDuration;
+        public float eatDuration;
         public float cookElapsed;
         public bool isCooking;
         public bool isReady;
