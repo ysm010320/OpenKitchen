@@ -41,7 +41,7 @@ namespace Simulation
 
         [Header("카메라 높이 조절")]
         public bool applyCameraHeight = true;
-        public float cameraHeight = 0.59f;
+        public float cameraHeight = 0.413f;
 
         private CharacterController characterController;
         private float locomotionRootY;
