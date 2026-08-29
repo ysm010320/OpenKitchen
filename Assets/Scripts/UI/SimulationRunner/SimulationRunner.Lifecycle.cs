@@ -56,7 +56,7 @@ namespace Simulation
 
             CreateKitchen();
 
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < SceneTableNames.Length; i++)
             {
                 CreatePreplacedTable(i);
             }

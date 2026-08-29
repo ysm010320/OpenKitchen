@@ -6,7 +6,7 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Simulation
 {
-    /// <summary>자동 생성된 좌석과 씬의 실제 의자를 연결했음.</summary>
+    /// <summary>자동 생성된 좌석과 씬의 실제 의자를 연결했음. 세트 이름을 우선 사용합니다.</summary>
     public class ChairSeatAnchor : MonoBehaviour
     {
         public Transform chair;
@@ -19,6 +19,18 @@ namespace Simulation
     /// </summary>
     public class RestaurantTable : MonoBehaviour
     {
+        /// <summary>
+        /// 좌석 감지 대상이 되는 테이블 오브젝트 이름 목록입니다.
+        /// 의자는 이름을 따로 등록할 필요 없이, 이 테이블들 중 가장 가까운 곳에
+        /// 자동으로 배정됩니다(하이러라키에 놓인 그대로).
+        /// </summary>
+        private static readonly string[] KnownTableNames =
+        {
+            "Table_0", "Table_1", "Table_2", "Table_3", "Table_4",
+            "Table_5", "Table_6", "SM_Long_Dining_Table_URP",
+            "SM_Long_Dining_Table_URP (3)", "SM_CS_table_02_URP (11)"
+        };
+
         private const float MaxControllerOrderDistance = 10f;
         private static int cachedPlateSceneHandle = -1;
         private static readonly List<Transform> cachedPlateRoots = new List<Transform>();
@@ -50,19 +62,16 @@ namespace Simulation
         public void Initialize(int id, int seatCapacity)
         {
             tableId = id;
-            capacity = Mathf.Max(1, seatCapacity);
+            capacity = Mathf.Max(0, seatCapacity);
 
-            if (seats.Count == 0)
-            {
-                CreateSeatPoints();
-            }
+            // 이전 실행이나 씬 저장 과정에서 남은 가상 좌석 참조를 사용하지 않고,
+            // 현재 1층에 놓인 실제 의자 배치로 매번 다시 계산합니다.
+            seats.Clear();
+            CreateSeatPoints();
 
-            // 실제 의자가 발견된 테이블은 눈에 보이는 좌석 수만 수용합니다.
-            // 테이블 위에 생성되는 가상 좌석으로 손님을 배치하지 않습니다.
-            if (seats.Count > 0)
-            {
-                capacity = Mathf.Min(capacity, seats.Count);
-            }
+            // 테이블의 정원은 추정값(4/6석)이 아니라 1층에 실제 배치된
+            // 의자 프리팹의 개수와 항상 같아야 합니다.
+            capacity = seats.Count;
 
             CollectFoodPoints();
             AlignFoodPointsToScenePlates();
@@ -322,7 +331,10 @@ namespace Simulation
                 while (current != null)
                 {
                     if (current.name.StartsWith("SM_Plate_",
-                            System.StringComparison.OrdinalIgnoreCase))
+                            System.StringComparison.OrdinalIgnoreCase) ||
+                        (current.name.StartsWith("Set",
+                            System.StringComparison.OrdinalIgnoreCase) &&
+                         current.name.Contains("_Plate_")))
                     {
                         if (current.gameObject.scene == gameObject.scene &&
                             uniquePlates.Add(current))
@@ -422,46 +434,19 @@ namespace Simulation
                 root = rootObject.transform;
             }
 
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Transform oldSeat = root.GetChild(i);
+                if (oldSeat.name.StartsWith("Seat_"))
+                {
+                    Destroy(oldSeat.gameObject);
+                }
+            }
+
             CreateSeatPointsFromNearbyChairs(root);
 
-            // 실제 의자가 하나라도 있으면 부족한 자리를 가상 좌표로 채우지 않습니다.
-            if (seats.Count > 0)
-            {
-                return;
-            }
-
-            bool longTable = capacity > 4;
-
-            for (int i = seats.Count; i < capacity; i++)
-            {
-                GameObject seatObject = new GameObject($"Seat_{i}");
-                Transform seat = seatObject.transform;
-                seat.SetParent(root, false);
-
-                if (longTable)
-                {
-                    int sideIndex = i % 3;
-                    float x = (sideIndex - 1) * 1.25f;
-                    float z = i < 3 ? 1.15f : -1.15f;
-                    seat.localPosition = new Vector3(x, 0f, z);
-                }
-                else
-                {
-                    Vector3[] positions =
-                    {
-                        new Vector3(0f, 0f, 1.15f),
-                        new Vector3(0f, 0f, -1.15f),
-                        new Vector3(-1.15f, 0f, 0f),
-                        new Vector3(1.15f, 0f, 0f)
-                    };
-                    seat.localPosition = positions[i];
-                }
-
-                Vector3 lookDirection = -seat.localPosition;
-                lookDirection.y = 0f;
-                seat.localRotation = Quaternion.LookRotation(lookDirection);
-                seats.Add(seat);
-            }
+            // 실제 의자가 없는 테이블에는 좌표만 존재하는 가상 좌석을 만들지 않습니다.
+            // 따라서 손님이 의자가 아닌 허공에 앉을 수 없습니다.
         }
 
         /// <summary>테이블 주변의 실제 의자를 찾아 앉기 시작 위치와 방향을 만들었음.</summary>
@@ -491,12 +476,24 @@ namespace Simulation
                     continue;
                 }
 
-                if (!IsClosestTableForChair(candidate.position))
+                // 의자 프리팹 내부의 메시 자식도 Chair라는 이름을 갖습니다.
+                // 이들을 각각 좌석으로 세지 않고 최상위 의자 프리팹 루트 하나로 통합합니다.
+                Transform chairRoot = GetOutermostChairRoot(
+                    candidate,
+                    restaurantProps != null ? restaurantProps.transform : null
+                );
+                if (chairRoot == null || nearbyChairs.Contains(chairRoot))
                 {
                     continue;
                 }
 
-                Vector3 difference = candidate.position - transform.position;
+                // 의자 이름을 따로 등록해두지 않고, 가장 가까운 테이블에 그대로 배정합니다.
+                if (!IsClosestTableForChair(chairRoot.position))
+                {
+                    continue;
+                }
+
+                Vector3 difference = chairRoot.position - transform.position;
                 difference.y = 0f;
                 if (difference.sqrMagnitude <= 9f)
                 {
@@ -505,7 +502,7 @@ namespace Simulation
                     {
                         if (HorizontalDistanceSquared(
                             addedChair.position,
-                            candidate.position
+                            chairRoot.position
                         ) < 0.04f)
                         {
                             sameChairAlreadyAdded = true;
@@ -515,7 +512,7 @@ namespace Simulation
 
                     if (!sameChairAlreadyAdded)
                     {
-                        nearbyChairs.Add(candidate);
+                        nearbyChairs.Add(chairRoot);
                     }
                 }
             }
@@ -533,7 +530,7 @@ namespace Simulation
                 return leftDistance.CompareTo(rightDistance);
             });
 
-            int chairCount = Mathf.Min(capacity, nearbyChairs.Count);
+            int chairCount = nearbyChairs.Count;
             for (int i = 0; i < chairCount; i++)
             {
                 Transform chair = nearbyChairs[i];
@@ -556,15 +553,36 @@ namespace Simulation
             }
         }
 
+        private static Transform GetOutermostChairRoot(
+            Transform candidate,
+            Transform searchRoot
+        )
+        {
+            Transform result = candidate;
+            Transform current = candidate.parent;
+
+            while (current != null && current != searchRoot)
+            {
+                if (current.name.Contains("Chair") &&
+                    !current.name.Contains("SeatPoint"))
+                {
+                    result = current;
+                }
+                current = current.parent;
+            }
+
+            return result;
+        }
+
         /// <summary>한 의자가 여러 테이블에 중복 배정되지 않도록 가장 가까운 Table만 허용했음.</summary>
         private bool IsClosestTableForChair(Vector3 chairPosition)
         {
             Transform closestTable = null;
             float closestDistance = float.PositiveInfinity;
 
-            for (int id = 0; id <= 6; id++)
+            foreach (string tableName in KnownTableNames)
             {
-                GameObject tableObject = GameObject.Find($"Table_{id}");
+                GameObject tableObject = GameObject.Find(tableName);
                 if (tableObject == null) continue;
 
                 float distance = HorizontalDistanceSquared(
