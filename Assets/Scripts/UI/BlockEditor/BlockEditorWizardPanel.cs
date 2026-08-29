@@ -41,6 +41,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private const string SelectionOverlayName = "SelectionOverlay";
     private const string PopulationNoticeOverlayName = "PopulationNoticeOverlay";
+    private const string GuestSourceModeKey = "WizardGuestSourceMode";
+    private const string GuestCorrectionFlagsKey = "WizardGuestCorrectionFlags";
+    private const string BaseGuestCountKey = "WizardBaseGuestCount";
+    private const string ManualGuestCountKey = "WizardManualGuestCount";
+    private const string GuestCountInputOverlayName = "GuestCountInputOverlay";
     private const float OverlayFontScale = 1.3f;
 
     private static float OverlayFontSize(float baseSize) => baseSize * OverlayFontScale;
@@ -54,6 +59,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         Transform notice = wizardRoot.Find(PopulationNoticeOverlayName);
         if (notice != null) Destroy(notice.gameObject);
+
+        Transform guestInput = wizardRoot.Find(GuestCountInputOverlayName);
+        if (guestInput != null) Destroy(guestInput.gameObject);
     }
 
     private TMP_FontAsset uiFont;
@@ -129,10 +137,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Color32(183, 144, 67, 255));
         SetRect(header, new Vector2(0.04f, 0.86f), new Vector2(0.96f, 0.96f));
         CreateText("Title", header, "레스토랑 운영 설정", 50f,
-            Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+            Color.white, TextAlignmentOptions.Center, FontStyles.Normal);
 
         stepCounter = CreateText("StepCounter", wizardRoot, "1 / 5", 30f,
-            new Color32(39, 62, 92, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(39, 62, 92, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(stepCounter.rectTransform, new Vector2(0.38f, 0.79f),
             new Vector2(0.62f, 0.85f));
 
@@ -141,7 +149,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(card, new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.79f));
 
         cardTitle = CreateText("StepTitle", card, string.Empty, 40f,
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(cardTitle.rectTransform, new Vector2(0.06f, 0.80f),
             new Vector2(0.94f, 0.96f));
 
@@ -150,14 +158,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(cardDescription.rectTransform, new Vector2(0.06f, 0.69f),
             new Vector2(0.94f, 0.81f));
 
-        populationResultText = CreateText("PopulationResult", card, string.Empty, 30f,
-            new Color32(202, 79, 71, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+        populationResultText = CreateText("PopulationResult", card, string.Empty, 27f,
+            new Color32(202, 79, 71, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(populationResultText.rectTransform, new Vector2(0.06f, 0.61f),
             new Vector2(0.94f, 0.70f));
 
         selectionHintText = CreateText("SelectionHint", card,
             "▼ 가운데 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있어요.", 30f,
-            new Color32(48, 91, 130, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(48, 91, 130, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(selectionHintText.rectTransform, new Vector2(0.06f, 0.61f),
             new Vector2(0.94f, 0.70f));
 
@@ -299,11 +307,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 string populationStatus = PlayerPrefs.GetString(
                     BlockEditorPopulationConnector.PopulationStatusKey,
                     "왼쪽에서 시·군·구를 선택해 주세요");
+                string baseGuestValue = FormatBaseGuestValueLabel();
+                if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeManual &&
+                    databasePopulation <= 0)
+                    baseGuestValue = populationStatus;
                 string[] populationRow = new[] {
-                    "전체 인원수",
-                    databasePopulation > 0
-                        ? $"{databasePopulation:N0}명"
-                        : populationStatus
+                    "기본 손님수",
+                    baseGuestValue
                 };
                 return new List<string[]> {
                     populationRow,
@@ -354,6 +364,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int index, int count)
     {
         string label = definition[0];
+        bool isBaseGuestRow = label == "기본 손님수";
         bool isTeamMultiSelect = label == "팀 크기 복수 선택";
         bool isComplaintMessage = label == "불만 메시지";
         bool isMenuCookTime = label == "메뉴별 조리시간";
@@ -368,7 +379,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(1f, top - 0.025f));
 
         TMP_Text labelText = CreateText("Setting_Label", row, label, 21f,
-            new Color32(20, 50, 88, 255), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            new Color32(20, 50, 88, 255), TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(labelText.rectTransform, new Vector2(0.05f, 0.12f),
             new Vector2(0.45f, 0.88f));
 
@@ -383,8 +394,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Button valueButton = valueBox.gameObject.AddComponent<Button>();
         valueButton.targetGraphic = valueBox.GetComponent<Image>();
         ApplyBlockButtonStyle(valueBox.gameObject, stepColor);
-        TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 16f,
-            Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+        TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 20f,
+            Color.white, TextAlignmentOptions.Center, FontStyles.Normal);
 
         Button plusButton = CreateSpriteSwapButton(
             "Plus", row, "+", plusNormalSprite, plusPressedSprite);
@@ -422,7 +433,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         minusButton.interactable = adjustable;
         plusButton.interactable = adjustable;
 
-        if (isTeamMultiSelect)
+        if (isBaseGuestRow)
+        {
+            valueText.text = FormatBaseGuestValueLabel() + "  ▼";
+            valueButton.onClick.RemoveAllListeners();
+            valueButton.onClick.AddListener(() => ShowBaseGuestSourcePanel(valueText));
+            minusButton.interactable = false;
+            plusButton.interactable = false;
+        }
+        else if (isTeamMultiSelect)
         {
             string multiKey = "WizardSelectedTeamSizes";
             string selectedTeams = PlayerPrefs.GetString(multiKey, "3,4");
@@ -488,7 +507,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popup, new Vector2(0.28f, 0.30f), new Vector2(0.72f, 0.70f));
 
         TMP_Text title = CreateText("Title", popup, "조리시간 직접 입력 (초)", 22f,
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.08f, 0.72f), new Vector2(0.92f, 0.92f));
 
         RectTransform inputBox = CreatePanel("Input", popup,
@@ -496,7 +515,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(inputBox, new Vector2(0.18f, 0.42f), new Vector2(0.82f, 0.66f));
         TMP_Text inputText = CreateText("Text", inputBox,
             PlayerPrefs.GetInt("WizardMenuCookTime", 10).ToString(), 22f,
-            new Color32(40, 40, 45, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(40, 40, 45, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
         input.textViewport = inputBox;
         input.textComponent = inputText as TextMeshProUGUI;
@@ -529,6 +548,264 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return int.TryParse(digits, out int result) ? result : fallback;
     }
 
+    private void ShowBaseGuestSourcePanel(TMP_Text valueText)
+    {
+        string mode = GetGuestSourceMode();
+        HashSet<string> corrections = LoadGuestCorrectionFlags();
+
+        CloseWizardModals();
+        RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
+            new Color(0.05f, 0.08f, 0.13f, 0.72f));
+        Stretch(overlay, 0f, 0f, 0f, 0f);
+        overlay.SetAsLastSibling();
+
+        RectTransform popup = CreatePanel("BaseGuestSourcePopup", overlay,
+            new Color32(232, 234, 241, 255));
+        SetRect(popup, new Vector2(0.22f, 0.16f), new Vector2(0.78f, 0.84f));
+
+        TMP_Text title = CreateText("Title", popup, "기본 손님수 설정", OverlayFontSize(22f),
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+        SetRect(title.rectTransform, new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.96f));
+
+        TMP_Text modeHint = CreateText("ModeHint", popup, "모드 (하나만 선택)",
+            OverlayFontSize(15f), new Color32(70, 76, 91, 255),
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.84f));
+
+        TMP_Text baseModeText = null;
+        TMP_Text manualModeText = null;
+        TMP_Text diningOutText = null;
+        Image baseModeImage = null;
+        Image manualModeImage = null;
+        Image diningOutImage = null;
+
+        void RefreshVisuals()
+        {
+            bool isBase = mode == PopulationGuestCalculator.SourceModeBase;
+            bool isManual = mode == PopulationGuestCalculator.SourceModeManual;
+            bool diningOut = corrections.Contains(PopulationGuestCorrections.DiningOutFlag);
+
+            baseModeText.text = (isBase ? "✓ " : string.Empty) + "기본";
+            baseModeImage.color = isBase
+                ? new Color32(20, 199, 120, 255)
+                : new Color32(69, 116, 154, 255);
+
+            manualModeText.text = (isManual ? "✓ " : string.Empty) + "직접선택";
+            manualModeImage.color = isManual
+                ? new Color32(20, 199, 120, 255)
+                : new Color32(69, 116, 154, 255);
+
+            diningOutText.text = (diningOut ? "✓ " : string.Empty) + "외식률";
+            diningOutImage.color = diningOut
+                ? new Color32(20, 199, 120, 255)
+                : new Color32(112, 146, 176, 255);
+
+            UpdatePopulationCalculation();
+            valueText.text = FormatBaseGuestValueLabel() + "  ▼";
+        }
+
+        void Persist()
+        {
+            PlayerPrefs.SetString(GuestSourceModeKey, mode);
+            SaveGuestCorrectionFlags(corrections);
+            PlayerPrefs.Save();
+            RefreshVisuals();
+        }
+
+        Button baseModeButton = CreateButton("Mode_Base", popup, "기본",
+            new Color32(69, 116, 154, 255), () =>
+            {
+                mode = PopulationGuestCalculator.SourceModeBase;
+                Persist();
+            }, OverlayFontSize(18f));
+        SetRect(baseModeButton.GetComponent<RectTransform>(),
+            new Vector2(0.08f, 0.60f), new Vector2(0.48f, 0.74f));
+        baseModeText = baseModeButton.GetComponentInChildren<TMP_Text>();
+        baseModeImage = baseModeButton.GetComponent<Image>();
+
+        Button manualModeButton = CreateButton("Mode_Manual", popup, "직접선택",
+            new Color32(69, 116, 154, 255), () =>
+            {
+                mode = PopulationGuestCalculator.SourceModeManual;
+                PlayerPrefs.SetString(GuestSourceModeKey, mode);
+                SaveGuestCorrectionFlags(corrections);
+                PlayerPrefs.Save();
+                Destroy(overlay.gameObject);
+                ShowDirectGuestCountInput(valueText);
+            }, OverlayFontSize(18f));
+        SetRect(manualModeButton.GetComponent<RectTransform>(),
+            new Vector2(0.52f, 0.60f), new Vector2(0.92f, 0.74f));
+        manualModeText = manualModeButton.GetComponentInChildren<TMP_Text>();
+        manualModeImage = manualModeButton.GetComponent<Image>();
+
+        TMP_Text correctionHint = CreateText("CorrectionHint", popup,
+            "보정치 (중복 선택 가능)", OverlayFontSize(15f),
+            new Color32(70, 76, 91, 255), TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(correctionHint.rectTransform,
+            new Vector2(0.08f, 0.48f), new Vector2(0.92f, 0.56f));
+
+        Button diningOutButton = CreateButton("Correction_DiningOut", popup, "외식률",
+            new Color32(112, 146, 176, 255), () =>
+            {
+                if (!corrections.Add(PopulationGuestCorrections.DiningOutFlag))
+                    corrections.Remove(PopulationGuestCorrections.DiningOutFlag);
+                Persist();
+            }, OverlayFontSize(18f));
+        SetRect(diningOutButton.GetComponent<RectTransform>(),
+            new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.46f));
+        diningOutText = diningOutButton.GetComponentInChildren<TMP_Text>();
+        diningOutImage = diningOutButton.GetComponent<Image>();
+
+        Button close = CreateButton("Close", popup, "확인",
+            new Color32(20, 199, 120, 255), () =>
+            {
+                Destroy(overlay.gameObject);
+                if (currentStep == 0) RefreshCurrentStep();
+            },
+            OverlayFontSize(18f));
+        SetRect(close.GetComponent<RectTransform>(),
+            new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
+
+        RefreshVisuals();
+    }
+
+    private void ShowDirectGuestCountInput(TMP_Text valueText)
+    {
+        int fallback = PlayerPrefs.GetInt(BaseGuestCountKey,
+            PopulationGuestCalculator.MinimumGuests);
+        int current = Mathf.Clamp(
+            PlayerPrefs.GetInt(ManualGuestCountKey, fallback),
+            PopulationGuestCalculator.MinimumGuests,
+            PopulationGuestCalculator.MaxGuestsUpperBound);
+
+        RectTransform overlay = CreatePanel(GuestCountInputOverlayName, wizardRoot,
+            new Color(0.05f, 0.08f, 0.13f, 0.75f));
+        Stretch(overlay, 0f, 0f, 0f, 0f);
+        overlay.SetAsLastSibling();
+
+        RectTransform popup = CreatePanel("GuestCountInputPopup", overlay,
+            new Color32(232, 234, 241, 255));
+        SetRect(popup, new Vector2(0.24f, 0.28f), new Vector2(0.76f, 0.72f));
+
+        TMP_Text title = CreateText("Title", popup,
+            $"손님수 직접 입력 ({PopulationGuestCalculator.MinimumGuests}~{PopulationGuestCalculator.MaxGuestsUpperBound}명)",
+            OverlayFontSize(20f), new Color32(14, 42, 83, 255),
+            TextAlignmentOptions.Center, FontStyles.Normal);
+        SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
+
+        RectTransform inputBox = CreatePanel("Input", popup,
+            new Color32(255, 255, 255, 255));
+        SetRect(inputBox, new Vector2(0.18f, 0.42f), new Vector2(0.82f, 0.66f));
+        TMP_Text inputText = CreateText("Text", inputBox, current.ToString(),
+            OverlayFontSize(22f), new Color32(40, 40, 45, 255),
+            TextAlignmentOptions.Center, FontStyles.Normal);
+        TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
+        input.textViewport = inputBox;
+        input.textComponent = inputText as TextMeshProUGUI;
+        input.contentType = TMP_InputField.ContentType.IntegerNumber;
+        input.SetTextWithoutNotify(current.ToString());
+
+        Button cancel = CreateButton("Cancel", popup, "취소",
+            new Color32(126, 135, 151, 255), () =>
+            {
+                Destroy(overlay.gameObject);
+                if (currentStep == 0) RefreshCurrentStep();
+            }, OverlayFontSize(18f));
+        SetRect(cancel.GetComponent<RectTransform>(),
+            new Vector2(0.12f, 0.10f), new Vector2(0.43f, 0.30f));
+
+        Button confirm = CreateButton("Confirm", popup, "적용",
+            new Color32(20, 199, 120, 255), () =>
+            {
+                int guests = Mathf.Clamp(
+                    ParseNumber(input.text, current),
+                    PopulationGuestCalculator.MinimumGuests,
+                    PopulationGuestCalculator.MaxGuestsUpperBound);
+                PlayerPrefs.SetString(GuestSourceModeKey,
+                    PopulationGuestCalculator.SourceModeManual);
+                PlayerPrefs.SetInt(ManualGuestCountKey, guests);
+                PlayerPrefs.Save();
+                UpdatePopulationCalculation();
+                valueText.text = FormatBaseGuestValueLabel() + "  ▼";
+                Destroy(overlay.gameObject);
+                if (currentStep == 0) RefreshCurrentStep();
+            }, OverlayFontSize(18f));
+        SetRect(confirm.GetComponent<RectTransform>(),
+            new Vector2(0.57f, 0.10f), new Vector2(0.88f, 0.30f));
+    }
+
+    private static string GetGuestSourceMode()
+    {
+        string mode = PlayerPrefs.GetString(GuestSourceModeKey,
+            PopulationGuestCalculator.SourceModeBase);
+        if (mode != PopulationGuestCalculator.SourceModeBase &&
+            mode != PopulationGuestCalculator.SourceModeManual)
+            return PopulationGuestCalculator.SourceModeBase;
+        return mode;
+    }
+
+    private static HashSet<string> LoadGuestCorrectionFlags()
+    {
+        HashSet<string> flags = new HashSet<string>();
+        string raw = PlayerPrefs.GetString(GuestCorrectionFlagsKey, string.Empty);
+        if (string.IsNullOrWhiteSpace(raw)) return flags;
+        foreach (string part in raw.Split(','))
+        {
+            string flag = part.Trim();
+            if (!string.IsNullOrEmpty(flag)) flags.Add(flag);
+        }
+        return flags;
+    }
+
+    private static void SaveGuestCorrectionFlags(HashSet<string> flags)
+    {
+        if (flags == null || flags.Count == 0)
+        {
+            PlayerPrefs.DeleteKey(GuestCorrectionFlagsKey);
+            return;
+        }
+
+        PlayerPrefs.SetString(GuestCorrectionFlagsKey,
+            string.Join(",", flags.OrderBy(value => value)));
+    }
+
+    private static string FormatBaseGuestValueLabel()
+    {
+        if (GetGuestSourceMode() == PopulationGuestCalculator.SourceModeManual)
+        {
+            int manual = Mathf.Clamp(
+                PlayerPrefs.GetInt(ManualGuestCountKey,
+                    PlayerPrefs.GetInt(BaseGuestCountKey,
+                        PopulationGuestCalculator.MinimumGuests)),
+                PopulationGuestCalculator.MinimumGuests,
+                PopulationGuestCalculator.MaxGuestsUpperBound);
+            return $"{manual:N0}명 (직접)";
+        }
+
+        int population = PlayerPrefs.GetInt(
+            BlockEditorPopulationConnector.PopulationKey, 0);
+        if (population <= 0)
+        {
+            return PlayerPrefs.GetString(
+                BlockEditorPopulationConnector.PopulationStatusKey,
+                "왼쪽에서 시·군·구를 선택해 주세요");
+        }
+
+        return $"{PlayerPrefs.GetInt(BaseGuestCountKey, 0):N0}명";
+    }
+
+    private static string FormatGuestSourceSummary()
+    {
+        string modeLabel = GetGuestSourceMode() == PopulationGuestCalculator.SourceModeManual
+            ? "직접선택"
+            : "기본";
+        HashSet<string> flags = LoadGuestCorrectionFlags();
+        List<string> parts = new List<string> { modeLabel };
+        if (flags.Contains(PopulationGuestCorrections.DiningOutFlag))
+            parts.Add("외식률");
+        return string.Join(" · ", parts);
+    }
+
     private void ShowTeamSizePanel(string key, TMP_Text valueText)
     {
         HashSet<int> selected = new HashSet<int>();
@@ -548,7 +825,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popup, new Vector2(0.25f, 0.18f), new Vector2(0.75f, 0.82f));
         TMP_Text title = CreateText("Title", popup, "팀 크기 복수 선택 (1~6명)",
             OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
 
         for (int i = 1; i <= 6; i++)
@@ -612,7 +889,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Color32(183, 144, 67, 255));
         SetRect(popupHeader, new Vector2(0f, 0.84f), Vector2.one);
         CreateText("Title", popupHeader, title + " 선택", OverlayFontSize(22f), Color.white,
-            TextAlignmentOptions.Center, FontStyles.Bold);
+            TextAlignmentOptions.Center, FontStyles.Normal);
 
         Button close = CreateButton("Close", popupHeader, "×",
             new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
@@ -670,7 +947,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popupHeader, new Vector2(0f, 0.50f), Vector2.one);
 
         CreateText("NoticeTitle", popupHeader, "알림", OverlayFontSize(16f), Color.white,
-            TextAlignmentOptions.Center, FontStyles.Bold);
+            TextAlignmentOptions.Center, FontStyles.Normal);
 
         Button close = CreateButton("Close", popupHeader, "×",
             new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
@@ -679,7 +956,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(0.92f, 0.12f), new Vector2(0.985f, 0.88f));
 
         TMP_Text body = CreateText("NoticeMessage", popup, message, OverlayFontSize(17f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Bold);
+            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(body.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.48f));
     }
 
@@ -695,12 +972,39 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int guestPercent = Mathf.Clamp(ReadWizardNumber(1, 30), 0, 100);
         int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
         int restaurantCount = PlayerPrefs.GetInt("RestaurantCount", 0);
+        int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
+        PopulationGuestCorrections corrections = PopulationGuestCorrections.FromFlags(
+            LoadGuestCorrectionFlags());
         PopulationGuestCalculation calculation = PopulationGuestCalculator.Calculate(
-            population, restaurantCount, guestPercent);
+            population, restaurantCount, guestPercent, maximumGuests, corrections);
+        string sourceMode = GetGuestSourceMode();
         int totalGuests = calculation.GuestCount;
+        if (sourceMode == PopulationGuestCalculator.SourceModeManual)
+        {
+            int manualBase = Mathf.Clamp(
+                PlayerPrefs.GetInt(ManualGuestCountKey,
+                    Mathf.Max(calculation.BaseGuestCount,
+                        PopulationGuestCalculator.MinimumGuests)),
+                PopulationGuestCalculator.MinimumGuests,
+                PopulationGuestCalculator.MaxGuestsUpperBound);
+            float adjusted = manualBase;
+            float[] multipliers = corrections.Multipliers;
+            if (multipliers != null)
+            {
+                for (int i = 0; i < multipliers.Length; i++)
+                    adjusted *= multipliers[i];
+            }
+
+            totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
+                PopulationGuestCalculator.MinimumGuests,
+                PopulationGuestCalculator.MaxGuestsUpperBound);
+            PlayerPrefs.SetInt(ManualGuestCountKey, manualBase);
+        }
+
         string region = PlayerPrefs.GetString(
             BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
-        if (databasePopulation <= 0)
+        if (databasePopulation <= 0 &&
+            sourceMode != PopulationGuestCalculator.SourceModeManual)
         {
             populationResultText.text = PlayerPrefs.GetString(
                 BlockEditorPopulationConnector.PopulationStatusKey,
@@ -708,20 +1012,29 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
         else
         {
-            string source = !string.IsNullOrEmpty(region) ? $"{region} DB · " : string.Empty;
-            populationResultText.text =
-                $"{source}총인구 {population:N0}명 · 핵심 고객층 {calculation.CorePopulation:N0}명\n" +
-                $"음식점 {restaurantCount:N0}개 · 밀도 {calculation.Density:0.##} " +
-                $"({calculation.DensityLabel}, ×{calculation.MarketCorrection:0.00}) " +
-                $"→ 기본 손님 {totalGuests:N0}명";
+            string source = !string.IsNullOrEmpty(region) ? $"{region} · " : string.Empty;
+            string correctionLabel = FormatGuestSourceSummary();
+            if (sourceMode == PopulationGuestCalculator.SourceModeManual)
+            {
+                int manual = PlayerPrefs.GetInt(ManualGuestCountKey, totalGuests);
+                populationResultText.text =
+                    $"{source}직접 입력 손님 {manual:N0}명 · 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
+            }
+            else
+            {
+                populationResultText.text =
+                    $"{source}총인구 {population:N0}명 · 핵심 고객층 {calculation.CorePopulation:N0}명\n" +
+                    $"가맹점 {restaurantCount:N0}개 · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
+                    $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
+            }
         }
 
         PlayerPrefs.SetInt("WizardTotalPopulation", population);
         PlayerPrefs.SetFloat("WizardGuestPercent", guestPercent);
         PlayerPrefs.SetFloat("WizardSpawnInterval", interval);
         PlayerPrefs.SetInt("WizardTotalGuestCount", totalGuests);
-        PlayerPrefs.SetFloat("WizardRestaurantDensity", calculation.Density);
-        PlayerPrefs.SetFloat("WizardMarketCorrection", calculation.MarketCorrection);
+        PlayerPrefs.SetInt(BaseGuestCountKey, calculation.BaseGuestCount);
+        PlayerPrefs.SetString(GuestSourceModeKey, sourceMode);
         PlayerPrefs.Save();
     }
 
@@ -784,7 +1097,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         button.spriteState = spriteState;
 
         CreateText("Text", rect, label, 20f, Color.white,
-            TextAlignmentOptions.Center, FontStyles.Bold);
+            TextAlignmentOptions.Center, FontStyles.Normal);
         return button;
     }
 
@@ -815,7 +1128,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         ApplyBlockButtonStyle(rect.gameObject, color);
         if (action != null) button.onClick.AddListener(action);
         CreateText("Text", rect, label, fontSize, Color.white,
-            TextAlignmentOptions.Center, FontStyles.Bold);
+            TextAlignmentOptions.Center, FontStyles.Normal);
         return button;
     }
 

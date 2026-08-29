@@ -16,10 +16,46 @@ namespace Simulation.Compiler
             int population = Mathf.Max(1, PlayerPrefs.GetInt("WizardTotalPopulation", 100));
             int guestPercent = Mathf.Clamp(
                 Mathf.RoundToInt(PlayerPrefs.GetFloat("WizardGuestPercent", 30f)), 0, 100);
+            int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
+            HashSet<string> correctionFlags = new HashSet<string>();
+            foreach (string part in PlayerPrefs.GetString("WizardGuestCorrectionFlags", string.Empty)
+                         .Split(','))
+            {
+                string flag = part.Trim();
+                if (!string.IsNullOrEmpty(flag)) correctionFlags.Add(flag);
+            }
+            PopulationGuestCorrections corrections =
+                PopulationGuestCorrections.FromFlags(correctionFlags);
             PopulationGuestCalculation guestCalculation = PopulationGuestCalculator.Calculate(
-                population, PlayerPrefs.GetInt("RestaurantCount", 0), guestPercent);
-            int totalGuests = Mathf.Max(1, PlayerPrefs.GetInt(
-                "WizardTotalGuestCount", guestCalculation.GuestCount));
+                population, PlayerPrefs.GetInt("RestaurantCount", 0), guestPercent,
+                maximumGuests, corrections);
+            int totalGuests = guestCalculation.GuestCount;
+            string sourceMode = PlayerPrefs.GetString("WizardGuestSourceMode",
+                PopulationGuestCalculator.SourceModeBase);
+            if (sourceMode == PopulationGuestCalculator.SourceModeManual)
+            {
+                int manualBase = Mathf.Clamp(
+                    PlayerPrefs.GetInt("WizardManualGuestCount",
+                        Mathf.Max(guestCalculation.BaseGuestCount,
+                            PopulationGuestCalculator.MinimumGuests)),
+                    PopulationGuestCalculator.MinimumGuests,
+                    PopulationGuestCalculator.MaxGuestsUpperBound);
+                float adjusted = manualBase;
+                if (corrections.Multipliers != null)
+                {
+                    for (int i = 0; i < corrections.Multipliers.Length; i++)
+                        adjusted *= corrections.Multipliers[i];
+                }
+
+                totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
+                    PopulationGuestCalculator.MinimumGuests,
+                    PopulationGuestCalculator.MaxGuestsUpperBound);
+            }
+            else
+            {
+                totalGuests = Mathf.Max(1, PlayerPrefs.GetInt(
+                    "WizardTotalGuestCount", guestCalculation.GuestCount));
+            }
             float maxInterval = Mathf.Clamp(
                 PlayerPrefs.GetFloat("WizardSpawnInterval", 8f), 1f, 30f);
             int[] teamSizes = ParseTeamSizes();

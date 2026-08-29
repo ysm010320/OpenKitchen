@@ -1,64 +1,99 @@
+using System.Collections.Generic;
 using UnityEngine;
-
-public enum RestaurantDensityLevel { Low, Normal, High, VeryHigh }
 
 public readonly struct PopulationGuestCalculation
 {
     public readonly int CorePopulation;
-    public readonly float Density;
-    public readonly RestaurantDensityLevel DensityLevel;
-    public readonly float MarketCorrection;
+    public readonly int BaseGuestCount;
     public readonly int GuestCount;
 
-    public PopulationGuestCalculation(int corePopulation, float density,
-        RestaurantDensityLevel densityLevel, float marketCorrection, int guestCount)
+    public PopulationGuestCalculation(int corePopulation, int baseGuestCount, int guestCount)
     {
         CorePopulation = corePopulation;
-        Density = density;
-        DensityLevel = densityLevel;
-        MarketCorrection = marketCorrection;
+        BaseGuestCount = baseGuestCount;
         GuestCount = guestCount;
     }
+}
 
-    public string DensityLabel => DensityLevel switch
+/// <summary>
+/// 기본 손님수에 곱해 최종 손님수를 만드는 보정치.
+/// 미적용은 빈 배열(×1). 이후 남여 등 필드를 여기에 추가한다.
+/// </summary>
+public readonly struct PopulationGuestCorrections
+{
+    public const string DiningOutFlag = "DiningOut";
+
+    /// <summary>실제 외식률 데이터 연동 전 자리표시용 배율(영향 없음).</summary>
+    public const float DiningOutPlaceholderMultiplier = 1f;
+
+    public readonly float[] Multipliers;
+
+    public static PopulationGuestCorrections None =>
+        new PopulationGuestCorrections(System.Array.Empty<float>());
+
+    public PopulationGuestCorrections(params float[] multipliers)
     {
-        RestaurantDensityLevel.Low => "적음",
-        RestaurantDensityLevel.Normal => "보통",
-        RestaurantDensityLevel.High => "많음",
-        _ => "매우 많음"
-    };
+        Multipliers = multipliers ?? System.Array.Empty<float>();
+    }
+
+    public static PopulationGuestCorrections FromFlags(IEnumerable<string> flags)
+    {
+        if (flags == null) return None;
+
+        List<float> multipliers = new List<float>();
+        foreach (string flag in flags)
+        {
+            if (string.IsNullOrWhiteSpace(flag)) continue;
+            if (flag == DiningOutFlag)
+                multipliers.Add(DiningOutPlaceholderMultiplier);
+            // 이후 보정 플래그 추가
+        }
+
+        return multipliers.Count == 0
+            ? None
+            : new PopulationGuestCorrections(multipliers.ToArray());
+    }
 }
 
 public static class PopulationGuestCalculator
 {
-    public const int DefaultMinimumGuests = 5;
+    public const int MinimumGuests = 5;
+    public const int MaxGuestsLowerBound = 5;
+    public const int MaxGuestsUpperBound = 1000;
     public const int DefaultMaximumGuests = 80;
+
+    public const string SourceModeBase = "Base";
+    public const string SourceModeManual = "Manual";
 
     public static PopulationGuestCalculation Calculate(int totalPopulation,
         int restaurantCount, float corePopulationPercent,
-        int minimumGuests = DefaultMinimumGuests,
-        int maximumGuests = DefaultMaximumGuests)
+        int maximumGuests,
+        PopulationGuestCorrections corrections = default)
     {
         totalPopulation = Mathf.Max(0, totalPopulation);
         restaurantCount = Mathf.Max(0, restaurantCount);
+        maximumGuests = Mathf.Clamp(maximumGuests, MaxGuestsLowerBound, MaxGuestsUpperBound);
+
         int corePopulation = Mathf.RoundToInt(totalPopulation *
             Mathf.Clamp(corePopulationPercent, 0f, 100f) / 100f);
-        float density = totalPopulation > 0
-            ? restaurantCount / (float)totalPopulation * 1000f
-            : 0f;
 
-        RestaurantDensityLevel level;
-        float correction;
-        if (density < 100f) { level = RestaurantDensityLevel.Low; correction = 1.10f; }
-        else if (density < 200f) { level = RestaurantDensityLevel.Normal; correction = 1.00f; }
-        else if (density < 350f) { level = RestaurantDensityLevel.High; correction = 0.90f; }
-        else { level = RestaurantDensityLevel.VeryHigh; correction = 0.80f; }
-
-        int guestCount = totalPopulation <= 0 || corePopulation <= 0
+        // 기본 손님수 = 핵심 고객층 ÷ 가맹점 수 (가맹점 0이면 0)
+        int baseGuestCount = corePopulation <= 0 || restaurantCount <= 0
             ? 0
-            : Mathf.Clamp(Mathf.RoundToInt(corePopulation / 1000f * correction),
-                Mathf.Max(0, minimumGuests), Mathf.Max(minimumGuests, maximumGuests));
-        return new PopulationGuestCalculation(corePopulation, density, level,
-            correction, guestCount);
+            : Mathf.RoundToInt((float)corePopulation / restaurantCount);
+
+        float adjustedGuestCount = baseGuestCount;
+        float[] multipliers = corrections.Multipliers;
+        if (multipliers != null)
+        {
+            for (int i = 0; i < multipliers.Length; i++)
+                adjustedGuestCount *= multipliers[i];
+        }
+
+        int guestCount = corePopulation <= 0 || restaurantCount <= 0
+            ? 0
+            : Mathf.Clamp(Mathf.RoundToInt(adjustedGuestCount), MinimumGuests, maximumGuests);
+
+        return new PopulationGuestCalculation(corePopulation, baseGuestCount, guestCount);
     }
 }
