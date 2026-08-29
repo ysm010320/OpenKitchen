@@ -224,24 +224,43 @@ namespace Simulation
                         ? cmd.menuOptions
                         : new string[] { "치킨" };
 
-                int selectedMenuIndex = Random.Range(0, menus.Length);
-                string selectedMenu = SimulationFoodMenus.Normalize(
-                    menus[selectedMenuIndex]);
-
-                float selectedCookTime = 10f;
-                if (
-                    cmd.menuCookTimes != null &&
-                    selectedMenuIndex < cmd.menuCookTimes.Length
-                )
+                // 테이블에 앉은 손님 한 명당 요리 하나를 무작위 메뉴로 배정합니다.
+                // 등록된 메뉴가 여러 개면 같은 테이블 안에서도 서로 다른 요리가 섞여 나올 수 있습니다.
+                int guestCount = Mathf.Max(1, currentTeamGuests.Count);
+                List<FoodOrderUnit> units = new List<FoodOrderUnit>(guestCount);
+                for (int i = 0; i < guestCount; i++)
                 {
-                    selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
+                    int selectedMenuIndex = Random.Range(0, menus.Length);
+                    string selectedMenu = SimulationFoodMenus.Normalize(
+                        menus[selectedMenuIndex]);
+
+                    float selectedCookTime = 10f;
+                    if (
+                        cmd.menuCookTimes != null &&
+                        selectedMenuIndex < cmd.menuCookTimes.Length
+                    )
+                    {
+                        selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
+                    }
+
+                    TestGuest orderingGuest = i < currentTeamGuests.Count
+                        ? currentTeamGuests[i]
+                        : null;
+
+                    units.Add(new FoodOrderUnit
+                    {
+                        menuName = selectedMenu,
+                        cookDuration = Mathf.Max(1f, selectedCookTime),
+                        guestSeatIndex = orderingGuest != null
+                            ? orderingGuest.seatIndex
+                            : i
+                    });
                 }
 
                 TableOrderData newOrder = new TableOrderData
                 {
                     tableId = requestedTable.tableId,
-                    menuName = selectedMenu,
-                    cookDuration = Mathf.Max(1f, selectedCookTime)
+                    units = units
                 };
 
                 tableOrders[requestedTable.tableId] = newOrder;
@@ -252,14 +271,15 @@ namespace Simulation
                         guest.BeginWaitingForFood();
                     }
                 }
-                StartCoroutine(CookSingleTableOrder(newOrder));
+                StartCookingOrder(newOrder);
 
-                ShowGuestSubtitle($"손님: {selectedMenu} 주문할게요.");
+                string orderSummary = newOrder.BuildSummary();
+                ShowGuestSubtitle($"손님: {orderSummary} 주세요.");
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideGuestSubtitle();
 
                 ShowSubtitle(
-                    $"직원: 네, {selectedMenu} 준비해 드리겠습니다."
+                    $"직원: 네, {orderSummary} 준비해 드리겠습니다."
                 );
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideSubtitle();
@@ -290,7 +310,7 @@ namespace Simulation
                     );
 
                     status.AppendLine(
-                        $"Table_{order.tableId} | {order.menuName} | " +
+                        $"Table_{order.tableId} | {order.BuildSummary(true)} | " +
                         (order.isReady ? "완료" : $"{percent}%")
                     );
                 }

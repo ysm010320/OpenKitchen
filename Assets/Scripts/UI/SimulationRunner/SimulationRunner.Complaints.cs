@@ -365,6 +365,11 @@ namespace Simulation
             yield return StartCoroutine(WaitDialogueAdvance(true));
             HideGuestSubtitle();
 
+            tableOrders.TryGetValue(tableId, out TableOrderData order);
+
+            // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
+            ClearTableOrderVisuals(tableId);
+
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null
                 ? guestSpawnPoint.position
@@ -388,7 +393,8 @@ namespace Simulation
             if (restaurantTables.TryGetValue(tableId, out RestaurantTable table))
                 table.Release();
             tableOccupancies[tableId] = 0;
-            ClearTableOrderAfterGuestsLeave(tableId);
+            // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
+            DestroyOrderFoodObjects(order);
         }
 
         /// <summary>

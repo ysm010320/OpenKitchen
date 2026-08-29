@@ -15,59 +15,99 @@ namespace Simulation
     /// </summary>
     public partial class SimulationRunner
     {
+        private static readonly string[] SceneTableNames =
+        {
+            "Table_0", "Table_1", "Table_2", "Table_3", "Table_4",
+            "Table_5", "Table_6", "SM_Long_Dining_Table_URP",
+            "SM_Long_Dining_Table_URP (3)", "SM_CS_table_02_URP (11)"
+        };
+
         /// <summary>
         /// 음식을 들고 있는 상태에서 지정한 테이블을 터치하면
         /// 음식을 해당 테이블 위에 배치
         /// </summary>
         public void OnTableTouched(int tableId)
         {
-            if (heldTableOrderId >= 0)
+            // 주문에 연결된 요리를 들고 있는 손부터 확인합니다.
+            // 양손에 서로 다른 테이블 주문이 있을 수 있으므로 맞는 손만 서빙합니다.
+            bool matched = false;
+            HeldFoodSlot mismatchSlot = null;
+
+            foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
             {
-                ServeTableOrder(tableId);
+                if (!slot.isHolding || slot.orderTableId < 0) continue;
+
+                if (slot.orderTableId == tableId)
+                {
+                    ServeHeldFood(slot, tableId);
+                    matched = true;
+                }
+                else if (mismatchSlot == null)
+                {
+                    mismatchSlot = slot;
+                }
+            }
+
+            if (matched)
+            {
                 return;
             }
 
-            if (isHoldingFood && !isFoodServed)
+            if (mismatchSlot != null)
             {
-                if (
-                    heldFoodObj != null &&
-                    tables.ContainsKey(tableId)
-                )
+                ShowSubtitle(
+                    $"잘못된 테이블입니다. {mismatchSlot.unit?.menuName}은 " +
+                    $"Table_{mismatchSlot.orderTableId} 주문입니다."
+                );
+                return;
+            }
+
+            // 주문에 연결되지 않은 단일 음식(구형 MakeFood/WaitFood 흐름)을 나르는 손을 찾습니다.
+            HeldFoodSlot legacySlot =
+                rightHandFood.isHolding && rightHandFood.orderTableId < 0 ? rightHandFood :
+                leftHandFood.isHolding && leftHandFood.orderTableId < 0 ? leftHandFood :
+                null;
+
+            if (
+                legacySlot != null &&
+                !legacySlot.isServed &&
+                legacySlot.foodObj != null &&
+                tables.ContainsKey(tableId)
+            )
+            {
+                legacySlot.isServed = true;
+
+                legacySlot.foodObj.transform.SetParent(
+                    null,
+                    true
+                );
+
+                Vector3 tablePos =
+                    tables[tableId]
+                        .transform.position;
+
+                legacySlot.foodObj.transform.position =
+                    new Vector3(
+                        tablePos.x,
+                        tablePos.y + 1f,
+                        tablePos.z
+                    );
+
+                SphereCollider sc =
+                    legacySlot.foodObj
+                        .GetComponent<SphereCollider>();
+
+                if (sc != null)
                 {
-                    isFoodServed = true;
-
-                    heldFoodObj.transform.SetParent(
-                        null,
-                        true
-                    );
-
-                    Vector3 tablePos =
-                        tables[tableId]
-                            .transform.position;
-
-                    heldFoodObj.transform.position =
-                        new Vector3(
-                            tablePos.x,
-                            tablePos.y + 1f,
-                            tablePos.z
-                        );
-
-                    SphereCollider sc =
-                        heldFoodObj
-                            .GetComponent<SphereCollider>();
-
-                    if (sc != null)
-                    {
-                        sc.enabled = false;
-                    }
-
-                    isHoldingFood = false;
-
-                    Debug.Log(
-                        $"[Serving] 음식이 테이블 " +
-                        $"{tableId}에 놓였습니다."
-                    );
+                    sc.enabled = false;
                 }
+
+                legacySlot.isHolding = false;
+
+                Debug.Log(
+                    $"[Serving] 음식이 테이블 " +
+                    $"{tableId}에 놓였습니다."
+                );
             }
         }
 
@@ -77,8 +117,13 @@ namespace Simulation
         /// </summary>
         private void CreatePreplacedTable(int tableId)
         {
-            string tableName =
-                $"Table_{tableId}";
+            if (tableId < 0 || tableId >= SceneTableNames.Length)
+            {
+                Debug.LogError($"등록되지 않은 테이블 ID: {tableId}");
+                return;
+            }
+
+            string tableName = SceneTableNames[tableId];
 
             Transform tableTrans =
                 FindInEnvironment(tableName);
@@ -217,9 +262,12 @@ namespace Simulation
         /// </summary>
         private void UpdateFoodServingInput()
         {
+            bool anyHandHoldingUnserved =
+                (rightHandFood.isHolding && !rightHandFood.isServed) ||
+                (leftHandFood.isHolding && !leftHandFood.isServed);
+
             if (
-                !isHoldingFood ||
-                isFoodServed ||
+                !anyHandHoldingUnserved ||
                 Camera.main == null
             )
             {
@@ -288,8 +336,12 @@ namespace Simulation
             bool tableFound = false;
             foreach (RaycastHit hit in hits)
             {
-                if (heldFoodObj != null &&
-                    hit.transform.IsChildOf(heldFoodObj.transform))
+                if (
+                    (rightHandFood.foodObj != null &&
+                        hit.transform.IsChildOf(rightHandFood.foodObj.transform)) ||
+                    (leftHandFood.foodObj != null &&
+                        hit.transform.IsChildOf(leftHandFood.foodObj.transform))
+                )
                 {
                     continue;
                 }
@@ -345,9 +397,16 @@ namespace Simulation
             // 레이 가까이에 있는 주문 대상 테이블로 음식을 놓습니다.
             if (!tableFound && hasControllerRay)
             {
-                int targetTableId = heldTableOrderId;
-                if (targetTableId >= 0 && tables.ContainsKey(targetTableId))
+                foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
                 {
+                    if (!slot.isHolding) continue;
+
+                    int targetTableId = slot.orderTableId;
+                    if (targetTableId < 0 || !tables.ContainsKey(targetTableId))
+                    {
+                        continue;
+                    }
+
                     GameObject target = tables[targetTableId];
                     Vector3 toTable = target.transform.position - ray.origin;
                     float forwardDistance = Vector3.Dot(toTable, ray.direction);

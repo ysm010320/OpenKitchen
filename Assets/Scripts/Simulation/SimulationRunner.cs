@@ -171,8 +171,20 @@ namespace Simulation
         private int expectedTableOrderCount;
         private int initialConfiguredGuestCount;
         private bool arrivalSequenceCompleted = true;
-        private int heldTableOrderId = -1;
         private float tableEatingDuration = 5f;
+
+        /// <summary>한쪽 손이 현재 나르고 있는 음식 상태입니다. 양손이 각각 하나씩 들 수 있습니다.</summary>
+        private sealed class HeldFoodSlot
+        {
+            public int orderTableId = -1;
+            public FoodOrderUnit unit;
+            public GameObject foodObj;
+            public bool isHolding;
+            public bool isServed;
+        }
+
+        private readonly HeldFoodSlot rightHandFood = new HeldFoodSlot();
+        private readonly HeldFoodSlot leftHandFood = new HeldFoodSlot();
 
         private Text subtitleText;
         private Text guestSubtitleText;
@@ -186,10 +198,6 @@ namespace Simulation
 
         private GameObject kitchenCounter;
         private Transform foodSpawnPoint;
-        private GameObject heldFoodObj;
-
-        private bool isHoldingFood = false;
-        private bool isFoodServed = false;
 
         private GameObject cookingCanvasObj;
         private Image loadingFill;

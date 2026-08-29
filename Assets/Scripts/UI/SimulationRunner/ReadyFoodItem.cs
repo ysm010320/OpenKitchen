@@ -6,10 +6,11 @@ namespace Simulation
     {
         public SimulationRunner runner;
         public int tableId;
+        public FoodOrderUnit unit;
 
         private void OnMouseDown()
         {
-            runner?.PickupTableOrder(tableId);
+            runner?.PickupTableOrder(tableId, unit);
         }
 
         private void OnTriggerEnter(Collider other)
@@ -19,7 +20,7 @@ namespace Simulation
                 !other.gameObject.name.Contains("Guest")
             )
             {
-                runner?.PickupTableOrder(tableId);
+                runner?.PickupTableOrder(tableId, unit);
             }
         }
     }

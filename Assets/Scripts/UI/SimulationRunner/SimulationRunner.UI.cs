@@ -55,6 +55,15 @@ namespace Simulation
             Transform guestTransform
         )
         {
+            if (guestCanvasObj != null)
+            {
+                // 이전 손님에게 붙인 대화창이 남아있으면 먼저 지워서
+                // 화면에 여러 개의 말풍선이 동시에 떠 있지 않게 합니다.
+                Destroy(guestCanvasObj);
+                guestCanvasObj = null;
+                guestSubtitleText = null;
+            }
+
             guestCanvasObj =
                 new GameObject("GuestSubtitleCanvas");
 

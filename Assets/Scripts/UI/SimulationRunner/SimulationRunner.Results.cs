@@ -42,28 +42,34 @@ namespace Simulation
             if (order == null || order.resultRecorded) return;
             order.resultRecorded = true;
 
-            string menuName = string.IsNullOrWhiteSpace(order.menuName)
-                ? "메뉴"
-                : order.menuName.Trim();
-            if (!resultMenus.TryGetValue(menuName, out SimulationMenuResult menu))
+            // 테이블 주문은 손님 수만큼의 개별 요리로 구성되므로 요리 단위로 집계합니다.
+            foreach (FoodOrderUnit unit in order.units)
             {
-                menu = new SimulationMenuResult { menuName = menuName };
-                resultMenus.Add(menuName, menu);
-            }
+                if (unit == null) continue;
 
-            resultTotalOrders++;
-            menu.orderCount++;
-            menu.totalCookSeconds += Mathf.Max(0f, order.cookElapsed);
-            if (succeeded)
-            {
-                resultCompletedOrders++;
-                menu.completedCount++;
-                menu.revenue += GetSavedMenuPrice(menuName);
-            }
-            else
-            {
-                resultFailedOrders++;
-                menu.failedCount++;
+                string menuName = string.IsNullOrWhiteSpace(unit.menuName)
+                    ? "메뉴"
+                    : unit.menuName.Trim();
+                if (!resultMenus.TryGetValue(menuName, out SimulationMenuResult menu))
+                {
+                    menu = new SimulationMenuResult { menuName = menuName };
+                    resultMenus.Add(menuName, menu);
+                }
+
+                resultTotalOrders++;
+                menu.orderCount++;
+                menu.totalCookSeconds += Mathf.Max(0f, unit.cookElapsed);
+                if (succeeded)
+                {
+                    resultCompletedOrders++;
+                    menu.completedCount++;
+                    menu.revenue += GetSavedMenuPrice(menuName);
+                }
+                else
+                {
+                    resultFailedOrders++;
+                    menu.failedCount++;
+                }
             }
         }
 
