@@ -17225,7 +17225,7 @@ Transform:
   m_GameObject: {fileID: 345652964}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.87, y: 1.102, z: 6.94}
+  m_LocalPosition: {x: 0.87, y: 1.002, z: 6.94}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -115849,7 +115849,7 @@ MonoBehaviour:
   - {x: 0, y: -0.05, z: 0}
   - {x: 1.45, y: 304.47, z: 269.72}
   smoothValue: 0.1
-  modelHight: 1.8078902
+  modelHight: 1.7078902
 --- !u!95 &2100000061 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 95329262496227494, guid: 030120e2b4bf7c24bb2eaf7ba969252c, type: 3}
