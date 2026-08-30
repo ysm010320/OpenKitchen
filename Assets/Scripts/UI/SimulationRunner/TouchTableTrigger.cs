@@ -11,6 +11,34 @@ namespace Simulation
         public SimulationRunner runner;
         public int tableId;
 
+        private void Awake()
+        {
+            RefreshTableIdFromParent();
+        }
+
+        private void RefreshTableIdFromParent()
+        {
+            RestaurantTable table = GetComponentInParent<RestaurantTable>();
+            if (table != null)
+            {
+                tableId = table.tableId;
+                return;
+            }
+
+            Transform current = transform;
+            while (current != null)
+            {
+                const string prefix = "Table_";
+                if (current.name.StartsWith(prefix) &&
+                    int.TryParse(current.name.Substring(prefix.Length), out int parsedId))
+                {
+                    tableId = parsedId;
+                    return;
+                }
+                current = current.parent;
+            }
+        }
+
         /// <summary>
         /// 손님과 UI 오브젝트를 제외한 충돌을
         /// 테이블 터치 입력으로 처리
@@ -39,6 +67,7 @@ namespace Simulation
 
             if (runner != null)
             {
+                RefreshTableIdFromParent();
                 runner.OnTableTouched(tableId);
             }
         }

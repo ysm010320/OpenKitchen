@@ -6,10 +6,12 @@ namespace Simulation
     {
         public SimulationRunner runner;
         public int tableId;
+        public GameObject dishObject;
+        public string menuName;
 
         private void OnMouseDown()
         {
-            runner?.PickupTableOrder(tableId);
+            runner?.PickupTableOrder(tableId, dishObject != null ? dishObject : gameObject, null);
         }
 
         private void OnTriggerEnter(Collider other)
@@ -19,7 +21,7 @@ namespace Simulation
                 !other.gameObject.name.Contains("Guest")
             )
             {
-                runner?.PickupTableOrder(tableId);
+                runner?.PickupTableOrder(tableId, dishObject != null ? dishObject : gameObject, other.transform);
             }
         }
     }

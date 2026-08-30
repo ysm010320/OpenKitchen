@@ -9,6 +9,7 @@ namespace Simulation
     {
         public int tableId;
         public string menuName;
+        public List<string> menuNames = new List<string>();
         public float cookDuration;
         public float cookElapsed;
         public bool isCooking;
@@ -18,12 +19,15 @@ namespace Simulation
         public bool isFinished;
         [NonSerialized] public float cookingStartedAt = -1f;
         [NonSerialized] public bool incidentSelectionMade;
+        [NonSerialized] public GameObject foodObject;
+        [NonSerialized] public List<GameObject> foodObjects =
+            new List<GameObject>();
+        [NonSerialized] public int servedDishCount;
         [NonSerialized] public bool willIncidentOccur;
         [NonSerialized] public bool incidentTriggered;
         [NonSerialized] public bool incidentSucceeded;
         [NonSerialized] public bool incidentFailed;
         [NonSerialized] public int readyKitchenSlotIndex = -1;
-        [NonSerialized] public GameObject foodObject;
         [NonSerialized] public List<GameObject> servedFoodObjects =
             new List<GameObject>();
 

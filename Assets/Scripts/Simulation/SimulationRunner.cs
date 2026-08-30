@@ -55,6 +55,11 @@ namespace Simulation
         public GameObject fishDishFoodPrefab;
         public GameObject octopusDishFoodPrefab;
         public GameObject basicChickenFoodPrefab;
+        public GameObject pizzaFoodPrefab;
+        public GameObject pastaFoodPrefab;
+        public GameObject saladFoodPrefab;
+        public GameObject steakFoodPrefab;
+        public GameObject tteokbokkiFoodPrefab;
 
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
@@ -187,6 +192,10 @@ namespace Simulation
         private GameObject kitchenCounter;
         private Transform foodSpawnPoint;
         private GameObject heldFoodObj;
+        private GameObject leftHeldFoodObj;
+        private GameObject rightHeldFoodObj;
+        private int leftHeldTableOrderId = -1;
+        private int rightHeldTableOrderId = -1;
 
         private bool isHoldingFood = false;
         private bool isFoodServed = false;

@@ -224,23 +224,49 @@ namespace Simulation
                         ? cmd.menuOptions
                         : new string[] { "치킨" };
 
-                int selectedMenuIndex = Random.Range(0, menus.Length);
-                string selectedMenu = SimulationFoodMenus.Normalize(
-                    menus[selectedMenuIndex]);
-
-                float selectedCookTime = 10f;
-                if (
-                    cmd.menuCookTimes != null &&
-                    selectedMenuIndex < cmd.menuCookTimes.Length
-                )
+                // 대화 시점의 activeGuests 조회가 한 프레임 늦거나 일부 손님만
+                // 반환하더라도, 착석 완료 때 기록한 테이블 점유 인원수를 기준으로
+                // 손님 한 명당 메뉴 하나를 반드시 생성합니다.
+                int seatedGuestCount = currentTeamGuests.Count;
+                seatedGuestCount = Mathf.Max(
+                    seatedGuestCount, requestedTable.OccupiedGuestCount);
+                if (tableOccupancies.TryGetValue(
+                    requestedTable.tableId, out int recordedOccupancy))
                 {
-                    selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
+                    seatedGuestCount = Mathf.Max(
+                        seatedGuestCount, recordedOccupancy);
                 }
+                seatedGuestCount = Mathf.Clamp(
+                    seatedGuestCount, 1, requestedTable.capacity);
+
+                List<string> orderedMenus = new List<string>(seatedGuestCount);
+                float selectedCookTime = 1f;
+                for (int guestIndex = 0; guestIndex < seatedGuestCount; guestIndex++)
+                {
+                    int menuIndex = Random.Range(0, menus.Length);
+                    orderedMenus.Add(menus[menuIndex]);
+                    float cookTime = cmd.menuCookTimes != null &&
+                        menuIndex < cmd.menuCookTimes.Length
+                            ? cmd.menuCookTimes[menuIndex]
+                            : 10f;
+                    selectedCookTime = Mathf.Max(selectedCookTime, cookTime);
+                }
+
+                string orderSummary = BuildMenuOrderSummary(orderedMenus);
+                string guestOrderDialogue =
+                    $"손님: 저희 {seatedGuestCount}명이에요. " +
+                    $"{orderSummary} 주세요.";
+
+                Debug.Log(
+                    $"[MultiGuestOrder] Table_{requestedTable.tableId} | " +
+                    $"인원={seatedGuestCount} | 주문={orderSummary} | " +
+                    $"대화={guestOrderDialogue}");
 
                 TableOrderData newOrder = new TableOrderData
                 {
                     tableId = requestedTable.tableId,
-                    menuName = selectedMenu,
+                    menuName = orderSummary,
+                    menuNames = orderedMenus,
                     cookDuration = Mathf.Max(1f, selectedCookTime)
                 };
 
@@ -254,17 +280,39 @@ namespace Simulation
                 }
                 StartCoroutine(CookSingleTableOrder(newOrder));
 
-                ShowGuestSubtitle($"손님: {selectedMenu} 주문할게요.");
+                ShowGuestSubtitle(guestOrderDialogue);
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideGuestSubtitle();
 
                 ShowSubtitle(
-                    $"직원: 네, {selectedMenu} 준비해 드리겠습니다."
+                    $"직원: 네, {orderSummary} 준비해 드리겠습니다."
                 );
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideSubtitle();
                 handledTableCount++;
             }
+        }
+
+        private static string BuildMenuOrderSummary(List<string> orderedMenus)
+        {
+            Dictionary<string, int> counts = new Dictionary<string, int>();
+            List<string> order = new List<string>();
+            foreach (string menu in orderedMenus)
+            {
+                if (!counts.ContainsKey(menu))
+                {
+                    counts[menu] = 0;
+                    order.Add(menu);
+                }
+                counts[menu]++;
+            }
+
+            List<string> parts = new List<string>();
+            foreach (string menu in order)
+            {
+                parts.Add($"{menu} {counts[menu]}개");
+            }
+            return string.Join("랑 ", parts);
         }
 
         private IEnumerator ExecuteCookFoodBlock(CommandData cmd)

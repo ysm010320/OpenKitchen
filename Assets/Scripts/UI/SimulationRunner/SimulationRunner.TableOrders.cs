@@ -70,22 +70,18 @@ namespace Simulation
 
         private void CreateReadyFoodForOrder(TableOrderData order)
         {
-            if (order == null || order.foodObject != null)
+            int dishCount = order != null && order.menuNames != null && order.menuNames.Count > 0
+                ? order.menuNames.Count : 1;
+            if (order == null || order.foodObjects.Count >= dishCount)
             {
-                return;
-            }
-
-            int kitchenSlot = GetFreeKitchenReadyPlateSlot();
-            if (kitchenSlot < 0)
-            {
-                if (!waitingReadyFoodOrders.Contains(order))
-                    waitingReadyFoodOrders.Enqueue(order);
-                Debug.Log($"[Cooking] Table_{order.tableId} 완성 음식 접시 대기 중");
                 return;
             }
 
             GameObject food;
-            string menu = order.menuName ?? "메뉴";
+            int dishIndex = order.foodObjects.Count;
+            string menu = order.menuNames != null && dishIndex < order.menuNames.Count
+                ? order.menuNames[dishIndex]
+                : order.menuName ?? "메뉴";
 
             GameObject mappedPrefab = GetFoodPrefab(menu);
 
@@ -100,15 +96,27 @@ namespace Simulation
 
             food.name = $"ReadyFood_Table_{order.tableId}_{menu}";
 
+            Transform basis = foodSpawnPoint != null
+                ? foodSpawnPoint
+                : transform;
+
+            int column = readyFoodSlotIndex % 4;
+            int row = readyFoodSlotIndex / 4;
+            Vector3 basePosition = foodSpawnPoint != null
+                ? foodSpawnPoint.position
+                : transform.position + Vector3.up;
+
+            food.transform.position =
+                basePosition +
+                basis.right * ((column - 1.5f) * 0.8f) +
+                basis.forward * (row * 0.8f);
+            readyFoodSlotIndex++;
+
             Bounds foodBounds = GetRendererBounds(food);
-            Transform readyPlate = kitchenReadyPlateSlots[kitchenSlot];
-            Vector3 readyFoodPosition = readyPlate.position +
-                                        Vector3.up *
-                                        (KitchenReadyFoodLift + foodSpawnHeightOffset);
-            food.transform.position += new Vector3(
-                readyFoodPosition.x - foodBounds.center.x,
-                readyFoodPosition.y - foodBounds.min.y,
-                readyFoodPosition.z - foodBounds.center.z);
+            float counterTop = GetKitchenCounterTop();
+            food.transform.position += Vector3.up *
+                (counterTop + foodSpawnHeightOffset - foodBounds.min.y);
+
             foodBounds = GetRendererBounds(food);
             SphereCollider touchCollider =
                 food.GetComponent<SphereCollider>();
@@ -139,6 +147,8 @@ namespace Simulation
 
             item.runner = this;
             item.tableId = order.tableId;
+            item.dishObject = food;
+            item.menuName = menu;
 
             Collider[] foodColliders =
                 food.GetComponentsInChildren<Collider>(true);
@@ -156,6 +166,8 @@ namespace Simulation
 
                 colliderItem.runner = this;
                 colliderItem.tableId = order.tableId;
+                colliderItem.dishObject = food;
+                colliderItem.menuName = menu;
             }
 
             CreateFoodPickupButton(food.transform, menu, order.tableId);
@@ -167,11 +179,16 @@ namespace Simulation
                 interactable = food.AddComponent<XRSimpleInteractable>();
             }
             int pickupTableId = order.tableId;
-            interactable.selectEntered.AddListener(_ =>
-                PickupTableOrder(pickupTableId));
+            interactable.selectEntered.AddListener(args =>
+                PickupTableOrder(pickupTableId, food,
+                    args.interactorObject != null ? args.interactorObject.transform : null));
 
-            order.foodObject = food;
-            order.readyKitchenSlotIndex = kitchenSlot;
+            order.foodObjects.Add(food);
+            if (order.foodObject == null) order.foodObject = food;
+            if (order.foodObjects.Count < dishCount)
+            {
+                CreateReadyFoodForOrder(order);
+            }
         }
 
         private int GetFreeKitchenReadyPlateSlot()
@@ -289,7 +306,7 @@ namespace Simulation
 
         private void UpdateReadyFoodPickupInput()
         {
-            if (heldTableOrderId >= 0 || Camera.main == null)
+            if ((leftHeldFoodObj != null && rightHeldFoodObj != null) || Camera.main == null)
             {
                 return;
             }
@@ -337,7 +354,8 @@ namespace Simulation
                     continue;
                 }
 
-                PickupTableOrder(item.tableId);
+                PickupTableOrder(item.tableId,
+                    item.dishObject != null ? item.dishObject : item.gameObject, null);
                 break;
             }
         }
@@ -409,42 +427,44 @@ namespace Simulation
         private GameObject GetFoodPrefab(string menu)
         {
             if (string.IsNullOrWhiteSpace(menu)) return null;
-            string normalizedMenu = menu.Trim().ToLowerInvariant();
 
-            // Wizard 메뉴 표의 6개 항목을 우선 정확하게 매핑한다.
-            if (menu.Contains("기본 치킨") || normalizedMenu.Contains("chickenprefab"))
-            {
-                return basicChickenFoodPrefab;
-            }
-
-            if (menu.Contains("버거") || normalizedMenu.Contains("burger"))
+            if (menu.Contains("버거"))
             {
                 return burgerFoodPrefab;
             }
 
-            if (menu.Contains("소고기") || menu.Contains("비프") ||
-                normalizedMenu.Contains("beef"))
+            if (menu.Contains("소고기") || menu.Contains("비프"))
             {
                 return beefDishFoodPrefab;
             }
 
-            if (menu.Contains("치킨") || normalizedMenu.Contains("chicken"))
+            if (menu.Contains("치킨"))
             {
                 return chickenDishFoodPrefab != null
                     ? chickenDishFoodPrefab
-                    : basicChickenFoodPrefab;
+                    : chickenPrefab;
             }
 
-            if (menu.Contains("생선") || menu.Contains("대구") ||
-                normalizedMenu.Contains("fish") || normalizedMenu.Contains("cod"))
+            if (menu.Contains("생선") || menu.Contains("대구"))
             {
                 return fishDishFoodPrefab;
             }
 
-            if (menu.Contains("문어") || normalizedMenu.Contains("octopus"))
+            if (menu.Contains("문어"))
             {
                 return octopusDishFoodPrefab;
             }
+
+            if (menu.Contains("피자")) return pizzaFoodPrefab;
+            if (menu.Contains("파스타")) return pastaFoodPrefab;
+            if (menu.Contains("샐러드")) return saladFoodPrefab;
+            if (menu.Contains("스테이크"))
+            {
+                return steakFoodPrefab != null
+                    ? steakFoodPrefab
+                    : beefDishFoodPrefab;
+            }
+            if (menu.Contains("떡볶이")) return tteokbokkiFoodPrefab;
 
             return null;
         }
@@ -827,25 +847,49 @@ namespace Simulation
 
         public void PickupTableOrder(int tableId)
         {
-            if (heldTableOrderId >= 0 || !tableOrders.ContainsKey(tableId))
+            if (!tableOrders.ContainsKey(tableId))
             {
                 return;
             }
 
             TableOrderData order = tableOrders[tableId];
-            if (!order.isReady || order.isServed || order.foodObject == null)
+            GameObject dish = order.foodObjects.Find(candidate =>
+                candidate != null && candidate != leftHeldFoodObj && candidate != rightHeldFoodObj);
+            PickupTableOrder(tableId, dish, null);
+        }
+
+        public void PickupTableOrder(int tableId, GameObject dish, Transform interactor)
+        {
+            if (!tableOrders.ContainsKey(tableId) || dish == null)
             {
                 return;
             }
 
+            TableOrderData order = tableOrders[tableId];
+            if (!order.isReady || order.isServed || !order.foodObjects.Contains(dish)) return;
+
+            bool wantsLeft = IsLeftHandTransform(interactor);
+            bool useLeft = wantsLeft ? leftHeldFoodObj == null :
+                rightHeldFoodObj != null && leftHeldFoodObj == null;
+            if (useLeft && leftHeldFoodObj != null || !useLeft && rightHeldFoodObj != null) return;
+
             heldTableOrderId = tableId;
-            heldFoodObj = order.foodObject;
-            order.readyKitchenSlotIndex = -1;
+            heldFoodObj = dish;
+            if (useLeft)
+            {
+                leftHeldFoodObj = dish;
+                leftHeldTableOrderId = tableId;
+            }
+            else
+            {
+                rightHeldFoodObj = dish;
+                rightHeldTableOrderId = tableId;
+            }
             isHoldingFood = true;
             isFoodServed = false;
 
             Rigidbody[] foodBodies =
-                heldFoodObj.GetComponentsInChildren<Rigidbody>(true);
+                dish.GetComponentsInChildren<Rigidbody>(true);
 
             foreach (Rigidbody foodBody in foodBodies)
             {
@@ -855,41 +899,68 @@ namespace Simulation
                 foodBody.angularVelocity = Vector3.zero;
             }
 
-            Transform holdAnchor = FindFoodHoldAnchor();
+            Transform holdAnchor = FindFoodHoldAnchor(useLeft);
             if (holdAnchor != null)
             {
-                heldFoodObj.transform.SetParent(holdAnchor, false);
-                heldFoodObj.transform.localPosition = Vector3.zero;
-                heldFoodObj.transform.localRotation = Quaternion.identity;
+                dish.transform.SetParent(holdAnchor, false);
+                dish.transform.localPosition = Vector3.zero;
+                dish.transform.localRotation = Quaternion.identity;
             }
 
-            // 집어서 접시가 비는 순간 다음 완성 주문을 해당 접시에 채웁니다.
-            FillNextWaitingReadyFood();
-
-            ShowSubtitle($"{order.menuName}: Table_{tableId} 주문입니다.");
+            ReadyFoodItem dishItem = dish.GetComponentInChildren<ReadyFoodItem>(true);
+            string dishMenu = dishItem != null && !string.IsNullOrEmpty(dishItem.menuName)
+                ? dishItem.menuName : order.menuName;
+            ShowSubtitle($"{dishMenu}: Table_{tableId} 주문입니다. (양손에 최대 2개 운반 가능)");
         }
 
-        private Transform FindFoodHoldAnchor()
+        private Transform FindFoodHoldAnchor(bool leftHand)
         {
-            GameObject rightController = GameObject.Find("Right Controller");
-            Transform hand = rightController != null
-                ? rightController.transform
+            GameObject controller = GameObject.Find(leftHand ? "Left Controller" : "Right Controller");
+            if (controller == null)
+            {
+                string handToken = leftHand ? "left" : "right";
+                foreach (ActionBasedController candidate in
+                    FindObjectsByType<ActionBasedController>(
+                        FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    if (candidate.name.ToLowerInvariant().Contains(handToken))
+                    {
+                        controller = candidate.gameObject;
+                        break;
+                    }
+                }
+            }
+            Transform hand = controller != null
+                ? controller.transform
                 : Camera.main != null
                     ? Camera.main.transform
                     : transform;
 
-            Transform existing = hand.Find("Food Hold Anchor");
+            string anchorName = leftHand ? "Left Food Hold Anchor" : "Right Food Hold Anchor";
+            Transform existing = hand.Find(anchorName);
             if (existing != null)
             {
                 return existing;
             }
 
-            GameObject anchorObject = new GameObject("Food Hold Anchor");
+            GameObject anchorObject = new GameObject(anchorName);
             Transform anchor = anchorObject.transform;
             anchor.SetParent(hand, false);
             anchor.localPosition = new Vector3(0f, 0.02f, 0.12f);
             anchor.localRotation = Quaternion.Euler(15f, 0f, 0f);
             return anchor;
+        }
+
+        private static bool IsLeftHandTransform(Transform candidate)
+        {
+            while (candidate != null)
+            {
+                string lowerName = candidate.name.ToLowerInvariant();
+                if (lowerName.Contains("left")) return true;
+                if (lowerName.Contains("right")) return false;
+                candidate = candidate.parent;
+            }
+            return false;
         }
 
         private void ServeTableOrder(int tableId)
@@ -904,7 +975,7 @@ namespace Simulation
 
             TableOrderData order = tableOrders[heldTableOrderId];
 
-            if (order.isServed || order.incidentFailed)
+            if (order.isServed)
             {
                 return;
             }
@@ -935,31 +1006,39 @@ namespace Simulation
                 return;
             }
 
-            GameObject servedPrefab = GetFoodPrefab(order.menuName);
-            List<Transform> targetPoints = new List<Transform>();
-            foreach (TestGuest guest in tableGuests)
-            {
-                Transform point = targetTable.GetFoodPoint(guest.seatIndex);
-                if (point == null)
-                {
-                    ShowSubtitle(
-                        $"Table_{tableId} Seat_{guest.seatIndex}의 FoodPoint가 없습니다.");
-                    return;
-                }
-                targetPoints.Add(point);
-            }
-
             if (order.servedFoodObjects == null)
             {
                 order.servedFoodObjects = new List<GameObject>();
             }
 
-            for (int i = 0; i < targetPoints.Count; i++)
+            List<GameObject> carriedDishes = new List<GameObject>();
+            if (leftHeldTableOrderId == tableId && leftHeldFoodObj != null)
+                carriedDishes.Add(leftHeldFoodObj);
+            if (rightHeldTableOrderId == tableId && rightHeldFoodObj != null)
+                carriedDishes.Add(rightHeldFoodObj);
+
+            if (carriedDishes.Count == 0) return;
+
+            foreach (GameObject transportFood in carriedDishes)
             {
-                Transform point = targetPoints[i];
+                if (order.servedDishCount >= tableGuests.Count) break;
+
+                ReadyFoodItem dishItem =
+                    transportFood.GetComponentInChildren<ReadyFoodItem>(true);
+                string dishMenu = dishItem != null && !string.IsNullOrEmpty(dishItem.menuName)
+                    ? dishItem.menuName : order.menuName;
+                TestGuest guest = tableGuests[order.servedDishCount];
+                Transform point = targetTable.GetFoodPoint(guest.seatIndex);
+                if (point == null)
+                {
+                    ShowSubtitle($"Table_{tableId} Seat_{guest.seatIndex}의 FoodPoint가 없습니다.");
+                    return;
+                }
+
+                GameObject servedPrefab = GetFoodPrefab(dishMenu);
                 GameObject servedFood = servedPrefab != null
                     ? Instantiate(servedPrefab, point.position, point.rotation)
-                    : CreateMenuVisual(order.menuName);
+                    : CreateMenuVisual(dishMenu);
 
                 if (servedPrefab == null)
                 {
@@ -968,25 +1047,46 @@ namespace Simulation
                 }
 
                 servedFood.name =
-                    $"ServedFood_Table_{tableId}_Seat_{tableGuests[i].seatIndex}_{order.menuName}";
+                    $"ServedFood_Table_{tableId}_Seat_{guest.seatIndex}_{dishMenu}";
                 order.servedFoodObjects.Add(servedFood);
+                order.servedDishCount++;
+
+                transportFood.transform.SetParent(null, true);
+                order.foodObjects.Remove(transportFood);
+                Destroy(transportFood);
+
+                if (transportFood == leftHeldFoodObj)
+                {
+                    leftHeldFoodObj = null;
+                    leftHeldTableOrderId = -1;
+                }
+                if (transportFood == rightHeldFoodObj)
+                {
+                    rightHeldFoodObj = null;
+                    rightHeldTableOrderId = -1;
+                }
             }
 
-            GameObject transportFood = heldFoodObj;
-            order.foodObject = null;
-            heldFoodObj = null;
-            if (transportFood != null)
+            order.foodObject = order.foodObjects.Find(candidate => candidate != null);
+            heldFoodObj = rightHeldFoodObj != null ? rightHeldFoodObj : leftHeldFoodObj;
+            heldTableOrderId = rightHeldTableOrderId >= 0
+                ? rightHeldTableOrderId : leftHeldTableOrderId;
+            isHoldingFood = heldFoodObj != null;
+            isFoodServed = !isHoldingFood;
+
+            int requiredDishCount = order.menuNames != null && order.menuNames.Count > 0
+                ? order.menuNames.Count : tableGuests.Count;
+            if (order.servedDishCount < requiredDishCount)
             {
-                transportFood.transform.SetParent(null, true);
-                Destroy(transportFood);
+                ShowSubtitle(
+                    $"Table_{tableId}: {order.servedDishCount}/{requiredDishCount}개 서빙 완료. " +
+                    $"남은 음식 {requiredDishCount - order.servedDishCount}개를 가져오세요.");
+                return;
             }
 
             order.isServed = true;
             // 제한시간이 끝나기 전에 해당 테이블에 음식이 실제로 놓였을 때 돌발상황 성공을 판정했음.
             NotifyFoodServedForComplaint(order.tableId);
-            heldTableOrderId = -1;
-            isHoldingFood = false;
-            isFoodServed = true;
             StartCoroutine(EatTableOrder(order));
         }
 
@@ -1087,6 +1187,15 @@ namespace Simulation
                 order.servedFoodObjects.Clear();
             }
 
+            if (order != null && order.foodObjects != null)
+            {
+                foreach (GameObject pendingFood in order.foodObjects)
+                {
+                    if (pendingFood != null) Destroy(pendingFood);
+                }
+                order.foodObjects.Clear();
+            }
+
             GameObject panel;
             if (tableOrderPanelObjects.TryGetValue(tableId, out panel) && panel != null)
             {
@@ -1103,6 +1212,16 @@ namespace Simulation
                 heldTableOrderId = -1;
                 heldFoodObj = null;
                 isHoldingFood = false;
+            }
+            if (leftHeldTableOrderId == tableId)
+            {
+                leftHeldTableOrderId = -1;
+                leftHeldFoodObj = null;
+            }
+            if (rightHeldTableOrderId == tableId)
+            {
+                rightHeldTableOrderId = -1;
+                rightHeldFoodObj = null;
             }
 
             UpdateSimulationDashboard();

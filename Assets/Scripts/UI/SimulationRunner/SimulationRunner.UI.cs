@@ -82,7 +82,7 @@ namespace Simulation
                 guestCanvasObj.AddComponent<BoxCollider>();
 
             col.isTrigger = true;
-            col.size = new Vector3(200f, 75f, 5f);
+            col.size = new Vector3(800f, 220f, 5f);
 
             TouchAdvanceTrigger trigger =
                 guestCanvasObj
@@ -104,12 +104,14 @@ namespace Simulation
             guestSubtitleText.font =
                 GetKoreanUIFont();
 
-            guestSubtitleText.fontSize = 40;
+            // 여러 손님의 메뉴와 수량이 한 문장에 들어가므로 화면 밖으로
+            // 흘러나가지 않게 자동 줄바꿈 가능한 크기로 표시합니다.
+            guestSubtitleText.fontSize = 30;
             guestSubtitleText.alignment =
                 TextAnchor.MiddleCenter;
 
             guestSubtitleText.horizontalOverflow =
-                HorizontalWrapMode.Overflow;
+                HorizontalWrapMode.Wrap;
 
             guestSubtitleText.verticalOverflow =
                 VerticalWrapMode.Overflow;
@@ -130,7 +132,7 @@ namespace Simulation
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
             textRect.sizeDelta =
-                new Vector2(500, 150);
+                new Vector2(800, 220);
 
             textRect.anchoredPosition =
                 Vector2.zero;

@@ -121,11 +121,25 @@ namespace Simulation
                 trigCol.size =
                     new Vector3(1.2f, 1.5f, 1.2f);
 
-                TouchTableTrigger ttt =
-                    newTrig.AddComponent<TouchTableTrigger>();
+                trigObj = newTrig.transform;
+            }
 
-                ttt.runner = this;
-                ttt.tableId = tableId;
+            // 씬/프리팹에서 복제된 트리거에는 원본 테이블 ID가 남을 수 있습니다.
+            // 매 실행마다 실제 부모 Table_N의 ID와 runner를 다시 주입합니다.
+            TouchTableTrigger[] tableTriggers =
+                tableObj.GetComponentsInChildren<TouchTableTrigger>(true);
+            if (tableTriggers.Length == 0)
+            {
+                tableTriggers = new[]
+                {
+                    trigObj.gameObject.AddComponent<TouchTableTrigger>()
+                };
+            }
+
+            foreach (TouchTableTrigger tableTrigger in tableTriggers)
+            {
+                tableTrigger.runner = this;
+                tableTrigger.tableId = tableId;
             }
 
             tables[tableId] = tableObj;
@@ -204,6 +218,7 @@ namespace Simulation
             }
 
             tableOccupancies[table.tableId] = assignedGuests.Count;
+            table.SetOccupiedGuestCount(assignedGuests.Count);
 
             // 먼저 도착한 사람이 의자를 움직여 뒤 사람의 길을 막지 않도록
             // 같은 팀 전원이 좌석 앞에 도착한 뒤 착석을 시작합니다.
