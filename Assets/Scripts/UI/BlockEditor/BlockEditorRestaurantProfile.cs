@@ -50,6 +50,20 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallInBlockEditor()
     {
+        // RuntimeInitializeOnLoadMethod만으로는 최초 씬 로드 때만 실행되어
+        // 돌아가기 -> 불러오기로 씬을 재진입해도 재생성되지 않는다.
+        // sceneLoaded에 구독해 씬을 다시 열 때마다 재설치를 시도한다.
+        SceneManager.sceneLoaded += OnSceneLoadedForInstall;
+        TryInstallInBlockEditor();
+    }
+
+    private static void OnSceneLoadedForInstall(Scene scene, LoadSceneMode mode)
+    {
+        TryInstallInBlockEditor();
+    }
+
+    private static void TryInstallInBlockEditor()
+    {
         if (SceneManager.GetActiveScene().name != "BlockEditor" ||
             FindFirstObjectByType<BlockEditorRestaurantProfile>() != null)
             return;
@@ -240,6 +254,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     public void LoadProfileIntoUI()
     {
+        EnsureUiBound();
+
         if (restaurantNameInput != null)
             restaurantNameInput.SetTextWithoutNotify(
                 PlayerPrefs.GetString(RestaurantNameKey, restaurantNameInput.text));

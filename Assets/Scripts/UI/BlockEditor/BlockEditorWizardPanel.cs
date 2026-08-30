@@ -50,6 +50,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string SelectedMenusKey = "WizardSelectedMenus";
     private const string SelectedMenusAllToken = "*";
     private const string CookTimeCompressKey = "WizardCookTimeCompress";
+    private const string EatTimeCompressKey = "WizardEatTimeCompress";
     private const int MinCookMinutes = 1;
     private const int MaxCookMinutes = 1440;
     private const int DefaultCookMinutes = 10;
@@ -911,17 +912,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Dictionary<string, int> savedSeconds = LoadMenuEatSeconds();
+        bool compress = PlayerPrefs.GetInt(EatTimeCompressKey, 1) == 1;
         List<TMP_InputField> inputs = new List<TMP_InputField>();
         List<string> orderedNames = new List<string>();
 
         TMP_Text unitHint = CreateText("UnitHint", popup,
-            $"식사시간 (초, {MinEatSeconds}~{MaxEatSeconds})",
+            $"식사시간 (분, {MinEatSeconds}~{MaxEatSeconds})",
             OverlayFontSize(14f), new Color32(70, 76, 91, 255),
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(unitHint.rectTransform, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.87f));
 
         float listTop = 0.78f;
-        float listBottom = 0.20f;
+        float listBottom = 0.28f;
         float rowH = (listTop - listBottom) / Mathf.Max(1, menuNames.Length);
         for (int i = 0; i < menuNames.Length; i++)
         {
@@ -955,12 +957,32 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             input.SetTextWithoutNotify(seconds.ToString());
             inputs.Add(input);
 
-            TMP_Text unitText = CreateText($"Unit_{i}", popup, "초",
+            TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
                 OverlayFontSize(14f), new Color32(70, 76, 91, 255),
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(unitText.rectTransform,
                 new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
         }
+
+        Button compressButton = null;
+        void RefreshCompressVisual()
+        {
+            compressButton.GetComponentInChildren<TMP_Text>().text =
+                compress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
+            compressButton.GetComponent<Image>().color = compress
+                ? new Color32(20, 199, 120, 255)
+                : new Color32(112, 146, 176, 255);
+        }
+
+        compressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
+            new Color32(112, 146, 176, 255), () =>
+            {
+                compress = !compress;
+                RefreshCompressVisual();
+            }, OverlayFontSize(16f));
+        SetRect(compressButton.GetComponent<RectTransform>(),
+            new Vector2(0.08f, 0.16f), new Vector2(0.92f, 0.26f));
+        RefreshCompressVisual();
 
         Button cancel = CreateButton("Cancel", popup, "취소",
             new Color32(126, 135, 151, 255), () => Destroy(overlay.gameObject),
@@ -997,6 +1019,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 }
 
                 PlayerPrefs.SetString(MenuEatTimesJsonKey, JsonUtility.ToJson(catalog));
+                PlayerPrefs.SetInt(EatTimeCompressKey, compress ? 1 : 0);
                 BlockEditorProjectStorage.ScheduleAutoSave();
                 valueText.text = "식사시간 설정  ▼";
                 Destroy(overlay.gameObject);

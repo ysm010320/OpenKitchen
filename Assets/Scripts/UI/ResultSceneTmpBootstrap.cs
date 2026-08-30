@@ -3,6 +3,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Simulation.UI
 {
@@ -38,7 +39,7 @@ namespace Simulation.UI
                 float successRate = report.totalOrders <= 0 ? 0f :
                     report.completedOrders * 100f / report.totalOrders;
                 orders.text =
-                    "완료한 주문 수 / 실패한 주문 수\n" +
+                    "<b><size=115%>주문 처리 현황</size></b>\n" +
                     $"전체 주문: {report.totalOrders}건\n" +
                     $"완료한 주문: {report.completedOrders}건 ({successRate:0.#}%)\n" +
                     $"실패한 주문: {report.failedOrders}건";
@@ -46,12 +47,49 @@ namespace Simulation.UI
 
             if (menus != null) menus.text = BuildMenuText(report);
             if (incidents != null) incidents.text = BuildIncidentText(report);
+
+            StackSections(orders, incidents, menus);
+        }
+
+        /// <summary>
+        /// VerticalLayoutGroup은 폭이 확정되기 전에 높이를 미리 계산해 버려서
+        /// 실제 줄 수와 어긋나는 간격이 생겼습니다. 텍스트를 다 채운 뒤
+        /// 실제 폭 기준으로 필요한 높이를 직접 계산해 순서대로 쌓습니다.
+        /// </summary>
+        private static void StackSections(params TMP_Text[] sections)
+        {
+            GameObject contentRoot = GameObject.Find("Content_Root");
+            if (contentRoot == null) return;
+
+            RectTransform contentRect = contentRoot.GetComponent<RectTransform>();
+            VerticalLayoutGroup layoutGroup =
+                contentRoot.GetComponent<VerticalLayoutGroup>();
+            if (layoutGroup != null) layoutGroup.enabled = false;
+
+            float width = contentRect.rect.width;
+            if (width <= 1f) width = 1584f;
+
+            const float spacing = 36f;
+            float cursorY = 0f;
+            foreach (TMP_Text text in sections)
+            {
+                if (text == null) continue;
+                Vector2 preferred = text.GetPreferredValues(text.text, width, 0f);
+                RectTransform rect = text.rectTransform;
+                rect.anchorMin = new Vector2(0f, 1f);
+                rect.anchorMax = new Vector2(1f, 1f);
+                rect.pivot = new Vector2(0.5f, 1f);
+                rect.sizeDelta = new Vector2(0f, preferred.y);
+                rect.anchoredPosition = new Vector2(0f, -cursorY);
+                cursorY += preferred.y + spacing;
+            }
         }
 
         private static string BuildMenuText(SimulationResultReport report)
         {
             StringBuilder text = new StringBuilder(
-                "메뉴별 현황\n메뉴 | 주문 수 | 매출 비중 | 평균 조리시간 | 실패율");
+                "<b><size=115%>메뉴별 현황</size></b>\n" +
+                "<i>메뉴 | 주문 수 | 매출 비중 | 평균 조리시간 | 실패율</i>");
             if (report.menus == null || report.menus.Count == 0)
                 return text.Append("\n- (주문 데이터 없음)").ToString();
 
@@ -80,8 +118,9 @@ namespace Simulation.UI
         {
             int total = report.resolvedComplaints + report.failedComplaints;
             StringBuilder text = new StringBuilder(
-                $"돌발상황 대처\n{total}번 중 {report.resolvedComplaints}번 성공\n" +
-                $"실패: {report.failedComplaints}번\n실패 케이스 불만 메시지 로그:");
+                "<b><size=115%>돌발상황 대처</size></b>\n" +
+                $"{total}번 중 {report.resolvedComplaints}번 성공 (실패 {report.failedComplaints}번)\n" +
+                "<i>실패 케이스 불만 메시지 로그</i>");
             List<string> failures = report.failureMessages;
             if (failures == null || failures.Count == 0)
                 return text.Append("\n- (없음)").ToString();

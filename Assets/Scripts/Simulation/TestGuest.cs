@@ -21,13 +21,14 @@ namespace Simulation
 
         [Header("식사 도구 손 부착 위치")]
         [SerializeField] private Vector3 spoonHandPosition =
-            new Vector3(0.015f, 0.025f, 0.055f);
+            new Vector3(0.02f, 0.02f, 0.03f);
         [SerializeField] private Vector3 spoonHandRotation =
-            new Vector3(0f, 0f, 90f);
+            new Vector3(0f, 90f, 90f);
         [SerializeField] private Vector3 knifeHandPosition =
-            new Vector3(-0.015f, 0.025f, 0.055f);
+            new Vector3(-0.02f, 0.02f, 0.03f);
         [SerializeField] private Vector3 knifeHandRotation =
-            new Vector3(0f, 0f, -90f);
+            new Vector3(0f, -90f, -90f);
+        [SerializeField] private float utensilScaleMultiplier = 0.5f;
         private Transform currentSeatTransform;
         private ChairSeatAnchor currentChairAnchor;
         private Transform guestOriginalParent;
@@ -120,10 +121,10 @@ namespace Simulation
 
             heldSpoon = CreateHeldUtensil(
                 spoonSource, rightHand, "EatingSpoon",
-                spoonHandPosition, spoonHandRotation);
+                spoonHandPosition, spoonHandRotation, utensilScaleMultiplier);
             heldKnife = CreateHeldUtensil(
                 knifeSource, leftHand, "EatingKnife",
-                knifeHandPosition, knifeHandRotation);
+                knifeHandPosition, knifeHandRotation, utensilScaleMultiplier);
         }
 
         private static GameObject CreateHeldUtensil(
@@ -131,7 +132,8 @@ namespace Simulation
             Transform hand,
             string objectName,
             Vector3 localPosition,
-            Vector3 localEulerAngles)
+            Vector3 localEulerAngles,
+            float scaleMultiplier)
         {
             if (source == null || hand == null) return null;
 
@@ -139,7 +141,7 @@ namespace Simulation
             utensil.name = objectName;
             utensil.transform.localPosition = localPosition;
             utensil.transform.localRotation = Quaternion.Euler(localEulerAngles);
-            utensil.transform.localScale = source.transform.localScale * 0.7f;
+            utensil.transform.localScale = source.transform.localScale * scaleMultiplier;
 
             foreach (Collider collider in utensil.GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;

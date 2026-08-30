@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -26,9 +27,24 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     private bool listenersBound;
     private bool initialized;
     private bool suppressDropdownEvents;
+    private static bool populationFetchInProgress;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
+    {
+        // RuntimeInitializeOnLoadMethod만으로는 최초 씬 로드 때만 실행되어
+        // 돌아가기 -> 불러오기로 씬을 재진입해도 재생성되지 않는다.
+        // sceneLoaded에 구독해 씬을 다시 열 때마다 재설치를 시도한다.
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        TryInstall();
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        TryInstall();
+    }
+
+    private static void TryInstall()
     {
         string sceneName = SceneManager.GetActiveScene().name;
         if ((sceneName != "BlockEditor" && sceneName != "BlockEditorWizard") ||
@@ -42,9 +58,29 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     private void Start()
     {
         if (PlayerPrefs.GetInt(BlockEditorProjectStorage.PendingLoadKey, 0) == 1)
+        {
+            StartCoroutine(FallbackIfPendingLoadNotConsumed());
             return;
+        }
 
         RunNormalStartupInternal();
+    }
+
+    private IEnumerator FallbackIfPendingLoadNotConsumed()
+    {
+        const float timeoutSeconds = 3f;
+        float elapsed = 0f;
+        while (!BlockEditorProjectStorage.WasPendingLoadConsumed() && elapsed < timeoutSeconds)
+        {
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
+
+        if (!BlockEditorProjectStorage.WasPendingLoadConsumed())
+        {
+            Debug.LogWarning("인구 연동: PendingLoad가 처리되지 않아 일반 초기화로 대체합니다.");
+            RunNormalStartupInternal();
+        }
     }
 
     public static void RunNormalStartupIfNeeded()
@@ -74,6 +110,8 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         if (HasSavedLocationInPrefs())
             RequestSelectedPopulation(forceRefresh: true);
     }
+
+    public static bool IsPopulationFetchInProgress() => populationFetchInProgress;
 
     public static bool IsPlaceholderOption(string text)
     {
@@ -116,6 +154,23 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             FindFirstObjectByType<BlockEditorPopulationConnector>();
         if (connector != null)
             connector.RefreshFromSavedLocationInternal(forceRebind);
+    }
+
+    public static IEnumerator RefreshFromSavedLocationUntilReady(float timeoutSeconds = 2f)
+    {
+        BlockEditorPopulationConnector connector =
+            FindFirstObjectByType<BlockEditorPopulationConnector>();
+        if (connector == null)
+            yield break;
+
+        float elapsed = 0f;
+        while (elapsed < timeoutSeconds && !connector.EnsureInitialized(out _))
+        {
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
+
+        connector.RefreshFromSavedLocationInternal(forceRebind: false);
     }
 
     private void RefreshFromSavedLocationInternal(bool forceRebind)
@@ -233,9 +288,11 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private void RefreshSigungu(string preferred)
     {
-        string sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
+        // 드롭다운이 이미 값을 갖고 있으면(사용자가 방금 바꾼 경우 등) 그 값이
+        // 아직 저장 전인 Prefs보다 항상 최신이므로 우선한다.
+        string sido = Current(sidoDropdown);
         if (string.IsNullOrEmpty(sido))
-            sido = Current(sidoDropdown);
+            sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
 
         SetOptions(sigunguDropdown,
             PopulationRegionDatabase.GetSigunguList(sido), preferred);
@@ -243,13 +300,17 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private void RefreshDong(string preferred)
     {
-        string sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
+        // 드롭다운이 이미 값을 갖고 있으면(사용자가 방금 바꾼 경우 등) 그 값이
+        // 아직 저장 전인 Prefs보다 항상 최신이므로 우선한다.
+        // 그렇지 않으면 시군구를 새로 골라도 저장 전(SaveLocation 호출 전)의
+        // 예전 시군구 Prefs 값이 읽혀 읍면동 목록이 엉뚱하거나 비어버렸다.
+        string sido = Current(sidoDropdown);
         if (string.IsNullOrEmpty(sido))
-            sido = Current(sidoDropdown);
+            sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
 
-        string sigungu = ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey);
+        string sigungu = Current(sigunguDropdown);
         if (string.IsNullOrEmpty(sigungu))
-            sigungu = Current(sigunguDropdown);
+            sigungu = ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey);
 
         SetOptions(dongDropdown,
             PopulationRegionDatabase.GetDongList(sido, sigungu), preferred);
@@ -269,6 +330,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             return;
         }
 
+        populationFetchInProgress = true;
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
@@ -337,6 +399,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private static void SavePopulation(PopulationData data)
     {
+        populationFetchInProgress = false;
         PlayerPrefs.SetInt(PopulationKey, Mathf.Max(0, data.totalPopulation));
         PlayerPrefs.SetString(PopulationRegionNameKey, data.regionName ?? string.Empty);
         PlayerPrefs.SetString(PopulationUpdatedAtKey, data.updatedAt ?? string.Empty);
@@ -355,6 +418,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private static void SavePopulationError(PopulationRegion region, string message)
     {
+        populationFetchInProgress = false;
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");

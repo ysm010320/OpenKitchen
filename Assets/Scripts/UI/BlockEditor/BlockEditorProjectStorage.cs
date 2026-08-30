@@ -15,6 +15,17 @@ public static class BlockEditorProjectStorage
     private const float AutoSaveDelaySeconds = 0.4f;
     private static readonly int[] WizardStepRowCounts = { 4, 1, 2, 1, 5 };
 
+    private static readonly string[] PopulationDataKeys =
+    {
+        BlockEditorPopulationConnector.PopulationKey,
+        BlockEditorPopulationConnector.PopulationRegionNameKey,
+        BlockEditorPopulationConnector.PopulationUpdatedAtKey,
+        "RestaurantCount",
+        "RestaurantMalePopulation",
+        "RestaurantFemalePopulation",
+        PopulationGuestCalculator.CorePopulationKey
+    };
+
     private static AutoSaveRunner runner;
     private static bool skipNextDisableSave;
     private static bool pendingLoadConsumed;
@@ -215,23 +226,25 @@ public static class BlockEditorProjectStorage
             PlayerPrefs.DeleteKey(spec.key);
     }
 
-    private static void RetryLocationRefresh()
-    {
-        BlockEditorPopulationConnector.RefreshFromSavedLocation(forceRebind: true);
-        BlockEditorPopulationConnector.RunNormalStartupIfNeeded();
-
-        BlockEditorWizardPanel wizard = FindWizardPanel();
-        if (wizard != null)
-            wizard.RefreshCurrentStep();
-    }
-
     private static List<SnapshotEntry> CollectSnapshotEntries()
     {
+        Dictionary<string, SnapshotEntry> previousEntries =
+            BlockEditorPopulationConnector.IsPopulationFetchInProgress()
+                ? LoadExistingSnapshotEntries()
+                : null;
+
         List<SnapshotEntry> entries = new List<SnapshotEntry>();
         foreach (KeySpec spec in BuildKeyRegistry())
         {
             if (!PlayerPrefs.HasKey(spec.key))
+            {
+                if (previousEntries != null &&
+                    Array.IndexOf(PopulationDataKeys, spec.key) >= 0 &&
+                    previousEntries.TryGetValue(spec.key, out SnapshotEntry preserved))
+                    entries.Add(preserved);
+
                 continue;
+            }
 
             SnapshotEntry entry = new SnapshotEntry
             {
@@ -259,6 +272,24 @@ public static class BlockEditorProjectStorage
         }
 
         return entries;
+    }
+
+    private static Dictionary<string, SnapshotEntry> LoadExistingSnapshotEntries()
+    {
+        var map = new Dictionary<string, SnapshotEntry>();
+        string json = PlayerPrefs.GetString(SnapshotKey, string.Empty);
+        if (string.IsNullOrWhiteSpace(json))
+            return map;
+
+        SnapshotData data = JsonUtility.FromJson<SnapshotData>(json);
+        if (data?.entries == null)
+            return map;
+
+        foreach (SnapshotEntry entry in data.entries)
+            if (entry != null && !string.IsNullOrEmpty(entry.key))
+                map[entry.key] = entry;
+
+        return map;
     }
 
     private static void WriteSnapshot(List<SnapshotEntry> entries)
@@ -359,6 +390,7 @@ public static class BlockEditorProjectStorage
         yield return Key("WizardMenuCookTimesJson", PrefKind.String);
         yield return Key("WizardCookTimeCompress", PrefKind.Int);
         yield return Key("WizardMenuEatTimesJson", PrefKind.String);
+        yield return Key("WizardEatTimeCompress", PrefKind.Int);
         yield return Key("WizardComplaintMessage", PrefKind.String);
 
         yield return Key("WizardTotalGuestCount", PrefKind.Int);
@@ -453,7 +485,14 @@ public static class BlockEditorProjectStorage
 
             string sceneName = SceneManager.GetActiveScene().name;
             if (sceneName == "BlockEditor" || sceneName == "BlockEditorWizard")
-                RetryLocationRefresh();
+            {
+                yield return BlockEditorPopulationConnector.RefreshFromSavedLocationUntilReady();
+                BlockEditorPopulationConnector.RunNormalStartupIfNeeded();
+
+                BlockEditorWizardPanel wizard = FindWizardPanel();
+                if (wizard != null)
+                    wizard.RefreshCurrentStep();
+            }
 
             loadRetryCompleted = true;
         }

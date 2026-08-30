@@ -6,6 +6,35 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-08-30)
+
+### 완료된 작업
+
+| 영역 | 내용 |
+|------|------|
+| **저장·불러오기 전면 개편** | `BlockEditorProjectStorage`: `ClearProjectData`, replace-load `LoadAll`, `TryRunPendingLoad`, `HasSavedSnapshot`, `SaveSnapshotFromPrefsOnly`, 저장 검증 로그 |
+| **오케스트레이션** | `BlockEditorSceneBootstrap` 단일 PendingLoad, Profile 이중 LoadAll 제거, `NewGameCreator`→`ClearProjectData`, `MainMenuManager` 스냅샷 없으면 불러오기 차단 |
+| **저장 경로 보강** | 돌아가기/적용 전 `EnsureUiBound`, Play Stop 시 Prefs→스냅샷만, inactive 위자드 패널 flush |
+| **메뉴 UI** | `AddMenu_Button` 중복 리스너 방지, 저장된 메뉴 행 수만큼 `Inputs_Panel` 자동 생성 |
+| **Location/인구 (1차)** | placeholder(`Option A/B/C`) 스냅샷·저장 제외, Prefs 우선 복원, `RunNormalStartupIfNeeded`, `SanitizeLocationPrefs` |
+| **씬 부트스트랩** | Canvas scale 복구, Wizard 패널 enable, PendingLoad gate |
+| **`fix_population_load` 적용 (2026-08-30)** | `RefreshFromSavedLocationUntilReady` 폴링 코루틴(최대 2초, `EnsureInitialized` 매 프레임 재시도)으로 1회성 재시도 대체; `populationFetchInProgress` 플래그로 인구 API 진행 중 스냅샷 쓰기 시 이전 값 보존(`CollectSnapshotEntries`+`LoadExistingSnapshotEntries`); `PopulationConnector.Start()`에 PendingLoad 3초 미소비 시 일반 초기화 fallback 추가. `FlushLocationToPrefs`의 placeholder 유지는 기존 `SaveLocationPref` 스킵 로직으로 이미 해결되어 있음을 확인, 코드 변경 없음. |
+| **씬 재진입 시 Bootstrap/Connector 미생성 버그 수정 (2026-08-30, 근본 원인)** | `BlockEditorSceneBootstrap`·`BlockEditorPopulationConnector`·`BlockEditorRestaurantProfile`(BlockEditor 씬용)가 모두 `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`로 자기 자신을 1회만 생성했음 — 이 어트리뷰트는 **Play 세션당 정확히 1번**만 실행되어, 돌아가기→불러오기로 같은 씬을 재진입해도 재실행되지 않음. 그 결과 `BlockEditorSceneBootstrap`이 재생성 안 됨→`TryRunPendingLoad()` 영원히 미호출→`PendingLoadKey` 소비 안 됨→`BlockEditorPopulationConnector`도 미생성→드롭다운은 씬 파일의 원본 placeholder(Option A/B/C)로 방치, `BlockEditorRestaurantProfile.StartLoadSequence()`는 "PendingLoad 대기 중"으로 판단해 자체 로드도 스킵 → 이름/메뉴까지 전부 비어보임(단, `PlayerPrefs` 자체의 저장 데이터는 훼손되지 않고 그대로 남아있었음 — 순수 UI 미반영 버그). 3개 파일 모두 `SceneManager.sceneLoaded` 구독 방식으로 변경해 씬 재진입마다 재설치되도록 수정. `BlockEditorRestaurantProfile.LoadProfileIntoUI()`에도 저장 경로와 대칭으로 `EnsureUiBound()` 방어 호출 추가. **Unity 에디터(Play 모드) 재현·검증 완료**: 돌아가기→불러오기 재현 시나리오에서 드롭다운·식당 이름 모두 정상 복원 확인. |
+| **시도→시군구→읍면동 캐스케이드 버그 수정 (2026-08-30)** | `RefreshSigungu`/`RefreshDong`이 방금 바뀐 드롭다운 값보다 **저장 전(Save 호출 전)의 예전 Prefs 값을 우선** 읽고 있었음 — 시군구를 새로 고르면 `OnSigunguChanged`가 `SaveLocation()`을 부르기 *전에* `RefreshDong`부터 실행해, 아직 저장되지 않은 예전 시군구 Prefs로 읍면동 목록을 조회 → sido/sigungu 불일치로 읍면동 목록이 비거나 엉뚱하게 나옴. `Current(dropdown)`을 우선하고 비어있을 때만 Prefs로 폴백하도록 우선순위를 뒤집어 수정. **Play 모드에서 TMP_Dropdown.value를 직접 조작해 재현·검증**: 강릉시→춘천시로 변경 시 읍면동이 실제 춘천시 동(강남동 등)으로 정상 갱신됨 확인. |
+
+### 알려진 문제 (미해결)
+
+- (에디터 표시 전용, 기능엔 영향 없음) `BlockEditorWizardPanel`은 `[ExecuteAlways]`지만 씬에 기본 비활성 상태로 저장돼 있고, `BlockEditorSceneBootstrap.PrepareScene()`의 `wizardPanel.enabled = true`는 `Application.isPlaying`일 때만 실행됨 → Play를 누르지 않은 순수 에디터 뷰에서는 위저드 패널이 꺼져 있어 그 아래의 구형 `NodeWorkspaceManager` UI(손님 입장/자동 착석/…/RUN VR 탭바)가 그대로 보임. Play를 누르면 `EnforceWizardOnly()`가 정리해 사라짐. 에디터 뷰에서도 자동 정리할지는 사용자 확인 대기 중.
+- (참고, 버그 아님) 완전히 비어 있는 스냅샷(한 번도 인구 API가 완료되지 않은 채 저장된 경우)은 여전히 Location/인구 복원 불가 — 저장할 데이터 자체가 없었으므로 정상.
+
+### 이전에 완료된 UI/위저드 항목 (요약)
+
+- 7/7 불만 메시지 NRE 수정, 인구 없을 때 `PopulationNoticeOverlay` 알림
+- 인구 API 실패 문구: `"인구를 불러올 수 없습니다."`
+- ResultScene `Result_Panel` 셸, 위저드 오버레이 폰트 +30% 등
+
+---
+
 ## 루트 파일
 
 | 파일 | 역할 |
@@ -125,6 +154,8 @@ Prefs 재배치(각 1회):
 **메뉴 추가 버튼**: `AddMenu_Button`/`RemoveMenu_Button` 리스너는 `BindMenuRowButtons()`에서 1회만 등록 (`RemoveListener` 후 `AddListener`).
 
 **저장 필수 경로**: BlockEditor에서 **돌아가기** 또는 **적용** (Play Stop은 Prefs→스냅샷 동기화만).
+
+**현재 한계**: 위 「진행 상황」 참고 — `fix_population_load` 적용 완료, Unity 에디터 검증 대기 중.
 
 ---
 

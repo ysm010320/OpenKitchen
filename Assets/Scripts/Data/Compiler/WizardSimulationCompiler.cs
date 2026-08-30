@@ -175,7 +175,8 @@ namespace Simulation.Compiler
             if (menuNames.Length == 0)
                 menuNames = allMenuNames.Take(6).ToArray();
 
-            bool compress = PlayerPrefs.GetInt("WizardCookTimeCompress", 1) == 1;
+            bool cookCompress = PlayerPrefs.GetInt("WizardCookTimeCompress", 1) == 1;
+            bool eatCompress = PlayerPrefs.GetInt("WizardEatTimeCompress", 1) == 1;
             Dictionary<string, int> cookMinutes = LoadWizardMenuCookMinutes();
             Dictionary<string, int> eatSeconds = LoadWizardMenuEatSeconds();
             float[] menuCookTimes = new float[menuNames.Length];
@@ -185,13 +186,14 @@ namespace Simulation.Compiler
                 int minutes = cookMinutes.TryGetValue(menuNames[i], out int savedCook)
                     ? Mathf.Clamp(savedCook, 1, 1440)
                     : 10;
-                float seconds = compress ? minutes : minutes * 60f;
-                menuCookTimes[i] = Mathf.Max(1f, seconds);
+                float cookSeconds = cookCompress ? minutes : minutes * 60f;
+                menuCookTimes[i] = Mathf.Max(1f, cookSeconds);
 
                 int eat = eatSeconds.TryGetValue(menuNames[i], out int savedEat)
                     ? Mathf.Clamp(savedEat, 1, 120)
                     : 5;
-                menuEatTimes[i] = Mathf.Max(1f, eat);
+                float eatSecondsValue = eatCompress ? eat : eat * 60f;
+                menuEatTimes[i] = Mathf.Max(1f, eatSecondsValue);
             }
 
             CommandData order = new CommandData("GuestOrder")
