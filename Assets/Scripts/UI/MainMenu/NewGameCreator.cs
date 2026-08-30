@@ -203,10 +203,7 @@ public class NewGameCreator : MonoBehaviour
         // ������Ʈ�� ����
         PlayerPrefs.SetString("ProjectName", projectName);
 
-        // �� ������Ʈ ���� �� ���� ���� ���� ������ ����
-        PlayerPrefs.DeleteKey("BlockSaveData");
-
-        PlayerPrefs.Save();
+        BlockEditorProjectStorage.ClearProjectData();
 
         Debug.Log("���� �Ϸ� : " + projectName);
 

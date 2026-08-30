@@ -145,6 +145,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             manager.enabled = false;
         }
 
+        EnsureParentCanvasUsable();
+
         RemoveLegacyChildren();
         EnsureButtonSprites();
 
@@ -281,6 +283,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             return;
         }
 
+        BlockEditorProjectStorage.SaveAll();
+
         PlayerPrefs.SetInt("RestaurantWizardCompleted", 1);
         PlayerPrefs.SetString("SimulationData", json);
         PlayerPrefs.SetString("SimulationDataSource", "Wizard");
@@ -293,6 +297,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         if (cardContent == null || cardTitle == null) return;
         ShowStep(currentStep);
+    }
+
+    public void FlushWizardToPrefs()
+    {
+        UpdatePopulationCalculation();
     }
 
     private void ShowStep(int index)
@@ -421,14 +430,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
             if (isComplaintMessage)
                 PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
-            PlayerPrefs.Save();
+            BlockEditorProjectStorage.ScheduleAutoSave();
             if (currentStep == 0) UpdatePopulationCalculation();
         };
 
         valueText.text = options[selectedIndex] + "  ▼";
-        PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
-        if (isComplaintMessage)
-            PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
+        string valueKey = key + "_Value";
+        string selectedValue = options[selectedIndex];
+        if (PlayerPrefs.GetString(valueKey, string.Empty) != selectedValue)
+            PlayerPrefs.SetString(valueKey, selectedValue);
+        if (isComplaintMessage &&
+            PlayerPrefs.GetString("WizardComplaintMessage", string.Empty) != selectedValue)
+            PlayerPrefs.SetString("WizardComplaintMessage", selectedValue);
         minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
         plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
         valueButton.onClick.AddListener(() => ShowSelectionPanel(
@@ -566,7 +579,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             PlayerPrefs.SetString(SelectedMenusKey, SelectedMenusAllToken);
         else
             PlayerPrefs.SetString(SelectedMenusKey, string.Join(",", selected));
-        PlayerPrefs.Save();
+        BlockEditorProjectStorage.ScheduleAutoSave();
     }
 
     private static string[] GetWizardActiveMenuNames()
@@ -855,7 +868,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 PlayerPrefs.SetString(MenuCookTimesJsonKey, JsonUtility.ToJson(catalog));
                 PlayerPrefs.SetInt(CookTimeCompressKey, compress ? 1 : 0);
                 PlayerPrefs.DeleteKey("WizardMenuCookTime");
-                PlayerPrefs.Save();
+                BlockEditorProjectStorage.ScheduleAutoSave();
                 valueText.text = "조리시간 설정  ▼";
                 Destroy(overlay.gameObject);
             }, OverlayFontSize(17f));
@@ -984,7 +997,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 }
 
                 PlayerPrefs.SetString(MenuEatTimesJsonKey, JsonUtility.ToJson(catalog));
-                PlayerPrefs.Save();
+                BlockEditorProjectStorage.ScheduleAutoSave();
                 valueText.text = "식사시간 설정  ▼";
                 Destroy(overlay.gameObject);
             }, OverlayFontSize(17f));
@@ -1033,6 +1046,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         string mode = GetGuestSourceMode();
         HashSet<string> corrections = LoadGuestCorrectionFlags();
 
+        EnsureParentCanvasUsable();
         CloseWizardModals();
         RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
@@ -1130,7 +1144,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         {
             PlayerPrefs.SetString(GuestSourceModeKey, mode);
             SaveGuestCorrectionFlags(corrections);
-            PlayerPrefs.Save();
+            BlockEditorProjectStorage.ScheduleAutoSave();
             RefreshVisuals();
         }
 
@@ -1200,7 +1214,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 mode = PopulationGuestCalculator.SourceModeManual;
                 PlayerPrefs.SetString(GuestSourceModeKey, mode);
                 SaveGuestCorrectionFlags(corrections);
-                PlayerPrefs.Save();
+                BlockEditorProjectStorage.ScheduleAutoSave();
                 Destroy(overlay.gameObject);
                 ShowDirectGuestCountInput(valueText);
             }, OverlayFontSize(17f));
@@ -1280,9 +1294,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         weatherScroll.movementType = ScrollRect.MovementType.Clamped;
         weatherScroll.scrollSensitivity = 40f;
 
-        ScrollRectWheelRelay contentRelay =
-            weatherContent.gameObject.AddComponent<ScrollRectWheelRelay>();
-        contentRelay.Target = weatherScroll;
+        weatherScroll.verticalScrollbar =
+            CreateThinVerticalScrollbar("Scrollbar", weatherViewport, weatherScroll);
+        weatherScroll.verticalScrollbarVisibility =
+            ScrollRect.ScrollbarVisibility.Permanent;
+
+        AttachScrollWheelForwarder(weatherContent.gameObject, weatherScroll);
+        AttachScrollWheelForwarder(weatherViewport.gameObject, weatherScroll);
+
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(weatherViewport);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(weatherContent);
 
         for (int i = 0; i < weatherFlags.Length; i++)
         {
@@ -1295,12 +1317,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 () => ToggleWeatherBaseFlag(flag),
                 OverlayFontSize(15f));
             SetRect(weatherButton.GetComponent<RectTransform>(),
-                new Vector2(0.04f, bottom), new Vector2(0.96f, top));
+                new Vector2(0.04f, bottom), new Vector2(0.90f, top));
             weatherTexts[i] = weatherButton.GetComponentInChildren<TMP_Text>();
             weatherImages[i] = weatherButton.GetComponent<Image>();
-            ScrollRectWheelRelay buttonRelay =
-                weatherButton.gameObject.AddComponent<ScrollRectWheelRelay>();
-            buttonRelay.Target = weatherScroll;
+            AttachScrollWheelForwarder(weatherButton.gameObject, weatherScroll);
         }
 
         Button heatwaveButton = CreateButton("Weather_Heatwave", popup, "폭염",
@@ -1393,7 +1413,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 PlayerPrefs.SetString(GuestSourceModeKey,
                     PopulationGuestCalculator.SourceModeManual);
                 PlayerPrefs.SetInt(ManualGuestCountKey, guests);
-                PlayerPrefs.Save();
+                BlockEditorProjectStorage.ScheduleAutoSave();
                 UpdatePopulationCalculation();
                 valueText.text = FormatBaseGuestValueLabel() + "  ▼";
                 Destroy(overlay.gameObject);
@@ -1465,7 +1485,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         void PersistAndRefresh()
         {
             SaveGuestCorrectionFlags(flags);
-            PlayerPrefs.Save();
+            BlockEditorProjectStorage.ScheduleAutoSave();
             UpdatePopulationCalculation();
             valueText.text = FormatTimeSlotLabel() + "  ▼";
 
@@ -1580,7 +1600,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         flags.Add(PopulationGuestCorrections.TimeAllFlag);
         SaveGuestCorrectionFlags(flags);
-        PlayerPrefs.Save();
+        BlockEditorProjectStorage.ScheduleAutoSave();
     }
 
 
@@ -1724,7 +1744,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 if (!selected.Add(size) && selected.Count > 1) selected.Remove(size);
                 PlayerPrefs.SetString(key, string.Join(",", selected.OrderBy(v => v)));
                 valueText.text = FormatTeamSizes(PlayerPrefs.GetString(key)) + "  ▼";
-                PlayerPrefs.Save();
+                BlockEditorProjectStorage.ScheduleAutoSave();
                 bool isSelected = selected.Contains(size);
                 optionText.text = (isSelected ? "* " : string.Empty) + size + "명";
                 optionImage.color = isSelected
@@ -1935,7 +1955,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         PlayerPrefs.SetInt("WizardTotalGuestCount", totalGuests);
         PlayerPrefs.SetInt(BaseGuestCountKey, calculation.BaseGuestCount);
         PlayerPrefs.SetString(GuestSourceModeKey, sourceMode);
-        PlayerPrefs.Save();
+        BlockEditorProjectStorage.ScheduleAutoSave();
     }
 
     private static int ReadWizardNumber(int row, int fallback)
@@ -1960,6 +1980,54 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         obj.layer = gameObject.layer;
         obj.transform.SetParent(parent, false);
         return obj.GetComponent<RectTransform>();
+    }
+
+    private static void AttachScrollWheelForwarder(GameObject target, ScrollRect scroll)
+    {
+        if (target == null || scroll == null) return;
+
+        ScrollRectWheelForwarder forwarder = target.GetComponent<ScrollRectWheelForwarder>();
+        if (forwarder == null)
+            forwarder = target.AddComponent<ScrollRectWheelForwarder>();
+        forwarder.Target = scroll;
+    }
+
+    /// <summary>
+    /// 스크롤이 가능하다는 것만 보여줄 정도의 얇은 세로 스크롤바를 뷰포트 오른쪽 안쪽에
+    /// 붙입니다. 핸들 길이는 ScrollRect가 내용 비율에 맞춰 조절합니다.
+    /// </summary>
+    private Scrollbar CreateThinVerticalScrollbar(
+        string name, RectTransform viewport, ScrollRect scroll)
+    {
+        const float barWidth = 6f;
+        const float barInset = 3f;
+
+        RectTransform barRect = CreatePanel(name, viewport,
+            new Color32(188, 196, 210, 255));
+        barRect.anchorMin = new Vector2(1f, 0f);
+        barRect.anchorMax = new Vector2(1f, 1f);
+        barRect.pivot = new Vector2(1f, 0.5f);
+        barRect.sizeDelta = new Vector2(barWidth, -barInset * 2f);
+        barRect.anchoredPosition = new Vector2(-barInset, 0f);
+
+        RectTransform slidingArea = CreateRect("SlidingArea", barRect);
+        Stretch(slidingArea, 0f, 0f, 0f, 0f);
+
+        RectTransform handle = CreatePanel("Handle", slidingArea,
+            new Color32(96, 118, 145, 255));
+        handle.anchorMin = Vector2.zero;
+        handle.anchorMax = Vector2.one;
+        handle.offsetMin = Vector2.zero;
+        handle.offsetMax = Vector2.zero;
+
+        Scrollbar scrollbar = barRect.gameObject.AddComponent<Scrollbar>();
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.transition = Selectable.Transition.None;
+        scrollbar.handleRect = handle;
+        scrollbar.targetGraphic = handle.GetComponent<Image>();
+        AttachScrollWheelForwarder(barRect.gameObject, scroll);
+        AttachScrollWheelForwarder(handle.gameObject, scroll);
+        return scrollbar;
     }
 
     private TMP_Text CreateText(string name, Transform parent, string value,
@@ -2079,6 +2147,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
+    private void EnsureParentCanvasUsable()
+    {
+        Canvas canvas = GetComponentInParent<Canvas>(true);
+        if (canvas == null) return;
+
+        Transform canvasTransform = canvas.transform;
+        if (canvasTransform.localScale.sqrMagnitude < 0.01f)
+            canvasTransform.localScale = Vector3.one;
+    }
+
     private static void Stretch(RectTransform rect, float left, float right,
         float bottom, float top)
     {
@@ -2099,16 +2177,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     /// <summary>
-    /// 버튼 위에서 발생한 마우스 휠을 ScrollRect로 넘깁니다.
+    /// Button 등 ScrollRect 자식이 휠 이벤트를 먹을 때, 뒤쪽 ScrollRect로 넘깁니다.
     /// </summary>
-    private sealed class ScrollRectWheelRelay : MonoBehaviour, IScrollHandler
+    private sealed class ScrollRectWheelForwarder : MonoBehaviour, IScrollHandler
     {
         public ScrollRect Target;
 
         public void OnScroll(PointerEventData eventData)
         {
-            if (Target != null)
-                Target.OnScroll(eventData);
+            if (Target == null) return;
+            Target.OnScroll(eventData);
         }
     }
 }

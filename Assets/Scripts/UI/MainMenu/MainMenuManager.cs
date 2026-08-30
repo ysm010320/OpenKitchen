@@ -80,11 +80,12 @@ public class MainMenuManager : MonoBehaviour
         if (textProjectName == null) return;
         string savedName = PlayerPrefs.GetString("ProjectName", string.Empty);
         bool hasSavedRestaurant = !string.IsNullOrWhiteSpace(savedName);
+        bool hasSnapshot = BlockEditorProjectStorage.HasSavedSnapshot();
         textProjectName.text = hasSavedRestaurant
             ? savedName
             : "저장된 프로젝트가 없습니다.";
         if (buttonProjectName != null)
-            buttonProjectName.interactable = hasSavedRestaurant;
+            buttonProjectName.interactable = hasSavedRestaurant && hasSnapshot;
     }
 
     /// <summary>
@@ -164,8 +165,17 @@ public class MainMenuManager : MonoBehaviour
             return;
         }
 
+        if (!BlockEditorProjectStorage.HasSavedSnapshot())
+        {
+            Debug.LogWarning(
+                "저장된 BlockEditor 설정이 없습니다. BlockEditor에서 돌아가기 또는 적용으로 저장한 뒤 다시 불러와 주세요.");
+            return;
+        }
+
         // "불러오기"는 저장된 프로젝트 설정을 BlockEditorWizard에서 다시 열어 확인/수정합니다.
         Debug.Log($"저장된 프로젝트 불러오기: {projectName} -> {blockUISceneName}");
+        PlayerPrefs.SetInt(BlockEditorProjectStorage.PendingLoadKey, 1);
+        PlayerPrefs.Save();
         SceneManager.LoadScene(blockUISceneName);
     }
 

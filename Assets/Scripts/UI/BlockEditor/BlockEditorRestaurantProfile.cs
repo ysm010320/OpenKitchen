@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NodeSystem;
@@ -38,12 +39,13 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private TMP_InputField restaurantNameInput;
     private readonly List<TMP_InputField> menuNameInputs = new List<TMP_InputField>();
     private readonly List<TMP_InputField> menuPriceInputs = new List<TMP_InputField>();
-    private TMP_Dropdown sidoDropdown;
-    private TMP_Dropdown sigunguDropdown;
-    private TMP_Dropdown detailDropdown;
     private Transform menuRowsParent;
     private GameObject menuRowTemplate;
     private int knownMenuInputCount = -1;
+    private bool menuRowButtonsBound;
+
+    private const int MaxMenuRows = 5;
+    private const string MenuRowObjectName = "Inputs_Panel";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallInBlockEditor()
@@ -59,17 +61,30 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void Start()
     {
         FindAndBindUI();
-        LoadProfileIntoUI();
-        ApplyMenusToBlocks();
         BindSaveAndRunButtons();
-        EnsureReturnToMainMenuButton();
+        StartCoroutine(StartLoadSequence());
+    }
+
+    private IEnumerator StartLoadSequence()
+    {
+        yield return null;
+
+        if (PlayerPrefs.GetInt(BlockEditorProjectStorage.PendingLoadKey, 0) == 1 ||
+            BlockEditorProjectStorage.WasPendingLoadConsumed())
+            yield break;
+
+        LoadProfileIntoUI();
+        BlockEditorWizardPanel wizard =
+            FindFirstObjectByType<BlockEditorWizardPanel>();
+        if (wizard != null)
+            wizard.RefreshCurrentStep();
+        ApplyMenusToBlocks();
     }
 
     private void Update()
     {
-        // 메뉴 추가 버튼이 새 입력 행을 만든 경우 자동으로 다시 연결합니다.
-        int count = FindObjectsByType<TMP_InputField>(FindObjectsInactive.Include,
-            FindObjectsSortMode.None).Count(IsMenuField);
+        EnsureMenuRowsParentResolved();
+        int count = CountMenuRowInputs();
         if (count != knownMenuInputCount)
         {
             FindAndBindMenuInputs();
@@ -79,25 +94,37 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void OnDisable()
     {
-        // 메인 메뉴로 씬을 이동하는 순간에도 마지막 입력값을 보존합니다.
-        SaveProfile();
+        if (BlockEditorProjectStorage.ShouldSkipDisableSave())
+            return;
+
+        string sceneName = SceneManager.GetActiveScene().name;
+        if (sceneName != "BlockEditor" && sceneName != "BlockEditorWizard")
+            return;
+
+        if (!Application.isPlaying)
+        {
+            BlockEditorProjectStorage.SaveSnapshotFromPrefsOnly();
+            return;
+        }
+
+        BlockEditorProjectStorage.SaveAll();
+    }
+
+    public void EnsureUiBound()
+    {
+        FindAndBindUI();
     }
 
     private void FindAndBindUI()
     {
         restaurantNameInput = FindInput("RestaurantName_InputField");
-        sidoDropdown = FindDropdown("Location_sido_Dropdown");
-        sigunguDropdown = FindDropdown("Location_sigungu_Dropdown");
-        detailDropdown = FindDropdown("Location_eupmyeondong_Dropdown (2)");
+        ResolveMenuRowsParent();
         FindAndBindMenuInputs();
         BindMenuRowButtons();
         EnsureMenuLimitLabel();
 
         if (restaurantNameInput != null)
-            restaurantNameInput.onValueChanged.AddListener(_ => SaveProfile());
-        BindDropdown(sidoDropdown);
-        BindDropdown(sigunguDropdown);
-        BindDropdown(detailDropdown);
+            restaurantNameInput.onValueChanged.AddListener(_ => OnProfileFieldChanged());
     }
 
     private void FindAndBindMenuInputs()
@@ -109,20 +136,15 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         menuNameInputs.Clear();
         menuPriceInputs.Clear();
+        ResolveMenuRowsParent();
 
-        TMP_InputField[] inputs = FindObjectsByType<TMP_InputField>(
-            FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (TMP_InputField input in inputs)
+        foreach (Transform row in GetMenuRows())
         {
-            string lower = input.gameObject.name.ToLowerInvariant();
-            if (lower.Contains("menu") && !lower.Contains("restaurant"))
-                menuNameInputs.Add(input);
-            else if (lower.Contains("price") || lower.Contains("cost"))
-                menuPriceInputs.Add(input);
+            TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField priceInput);
+            if (nameInput != null) menuNameInputs.Add(nameInput);
+            if (priceInput != null) menuPriceInputs.Add(priceInput);
         }
 
-        menuNameInputs.Sort(CompareHierarchyOrder);
-        menuPriceInputs.Sort(CompareHierarchyOrder);
         foreach (TMP_InputField input in menuNameInputs)
             input.onValueChanged.AddListener(OnMenuChanged);
         foreach (TMP_InputField input in menuPriceInputs)
@@ -134,6 +156,13 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         SaveProfile();
         ApplyMenusToBlocks();
+        BlockEditorProjectStorage.ScheduleAutoSave();
+    }
+
+    private void OnProfileFieldChanged()
+    {
+        SaveProfile();
+        BlockEditorProjectStorage.ScheduleAutoSave();
     }
 
     public void SaveProfile()
@@ -147,11 +176,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 PlayerPrefs.SetString(RestaurantNameKey, value);
         }
 
-        SaveDropdown(LocationSidoKey, sidoDropdown);
-        SaveDropdown(LocationSigunguKey, sigunguDropdown);
-        SaveDropdown(LocationDetailKey, detailDropdown);
         PlayerPrefs.SetString(MenuCatalogKey, JsonUtility.ToJson(BuildCatalog()));
-        PlayerPrefs.Save();
     }
 
     public void ApplyMenusToBlocks()
@@ -169,11 +194,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     public static void SaveAndApplyCurrent()
     {
-        BlockEditorRestaurantProfile profile =
-            FindFirstObjectByType<BlockEditorRestaurantProfile>();
-        if (profile == null) return;
-        profile.SaveProfile();
-        profile.ApplyMenusToBlocks();
+        BlockEditorProjectStorage.SaveAll();
     }
 
     public static string[] GetSavedSimulationMenuOptions()
@@ -202,37 +223,51 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private MenuCatalog BuildCatalog()
     {
         MenuCatalog catalog = new MenuCatalog();
-        for (int i = 0; i < menuNameInputs.Count && i < 5; i++)
+        EnsureMenuRowsParentResolved();
+        foreach (Transform row in GetMenuRows())
         {
-            string menuName = menuNameInputs[i] != null
-                ? menuNameInputs[i].text.Trim() : string.Empty;
+            if (catalog.items.Count >= MaxMenuRows) break;
+            TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField priceInput);
+            string menuName = nameInput != null ? nameInput.text.Trim() : string.Empty;
             if (string.IsNullOrEmpty(menuName)) continue;
             int price = 0;
-            if (i < menuPriceInputs.Count && menuPriceInputs[i] != null)
-                int.TryParse(menuPriceInputs[i].text.Trim(), out price);
+            if (priceInput != null)
+                int.TryParse(priceInput.text.Trim(), out price);
             catalog.items.Add(new MenuEntry { name = menuName, price = Mathf.Max(0, price) });
         }
         return catalog;
     }
 
-    private void LoadProfileIntoUI()
+    public void LoadProfileIntoUI()
     {
         if (restaurantNameInput != null)
             restaurantNameInput.SetTextWithoutNotify(
                 PlayerPrefs.GetString(RestaurantNameKey, restaurantNameInput.text));
-        LoadDropdown(LocationSidoKey, sidoDropdown);
-        LoadDropdown(LocationSigunguKey, sigunguDropdown);
-        LoadDropdown(LocationDetailKey, detailDropdown);
 
         string json = PlayerPrefs.GetString(MenuCatalogKey, string.Empty);
         if (string.IsNullOrWhiteSpace(json)) return;
         MenuCatalog catalog = JsonUtility.FromJson<MenuCatalog>(json);
         if (catalog == null || catalog.items == null) return;
-        for (int i = 0; i < catalog.items.Count && i < menuNameInputs.Count; i++)
+
+        int targetRows = Mathf.Clamp(Mathf.Max(1, catalog.items.Count), 1, MaxMenuRows);
+        EnsureMenuRowCount(targetRows);
+        FindAndBindMenuInputs();
+
+        int rowIndex = 0;
+        foreach (Transform row in GetMenuRows())
         {
-            menuNameInputs[i].SetTextWithoutNotify(catalog.items[i].name ?? string.Empty);
-            if (i < menuPriceInputs.Count)
-                menuPriceInputs[i].SetTextWithoutNotify(catalog.items[i].price.ToString());
+            TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField priceInput);
+            if (rowIndex < catalog.items.Count)
+            {
+                nameInput?.SetTextWithoutNotify(catalog.items[rowIndex].name ?? string.Empty);
+                priceInput?.SetTextWithoutNotify(catalog.items[rowIndex].price.ToString());
+            }
+            else
+            {
+                nameInput?.SetTextWithoutNotify(string.Empty);
+                priceInput?.SetTextWithoutNotify(string.Empty);
+            }
+            rowIndex++;
         }
     }
 
@@ -242,115 +277,167 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             string name = button.gameObject.name;
-            if (name == "Button_SaveGraph" || name.Contains("RunSimulation") ||
-                name == "Apply_Button")
-                button.onClick.AddListener(SaveApplyAndRefreshWizard);
-        }
-    }
-
-    private void SaveApplyAndRefreshWizard()
-    {
-        SaveProfile();
-        ApplyMenusToBlocks();
-
-        BlockEditorWizardPanel wizard =
-            FindFirstObjectByType<BlockEditorWizardPanel>();
-        if (wizard != null) wizard.RefreshCurrentStep();
-    }
-
-    /// <summary>
-    /// "적용" 버튼 디자인을 그대로 복제해 바로 위에 "돌아가기" 버튼을 만듭니다.
-    /// 누르면 저장하고 메인 메뉴 씬으로 돌아갑니다.
-    /// </summary>
-    private void EnsureReturnToMainMenuButton()
-    {
-        if (GameObject.Find("ReturnToMainMenu_Button") != null) return;
-
-        GameObject applyButtonObject = GameObject.Find("Apply_Button");
-        if (applyButtonObject == null) return;
-
-        GameObject returnButtonObject =
-            Instantiate(applyButtonObject, applyButtonObject.transform.parent);
-        returnButtonObject.name = "ReturnToMainMenu_Button";
-
-        RectTransform applyRect = applyButtonObject.GetComponent<RectTransform>();
-        RectTransform returnRect = returnButtonObject.GetComponent<RectTransform>();
-        float buttonHeight = Mathf.Max(1f, applyRect.rect.height);
-        returnRect.anchoredPosition =
-            applyRect.anchoredPosition + new Vector2(0f, buttonHeight + 12f);
-
-        Button returnButton = returnButtonObject.GetComponent<Button>();
-        returnButton.onClick.RemoveAllListeners();
-        returnButton.onClick.AddListener(SaveAndReturnToMainMenu);
-
-        TMP_Text tmpLabel = returnButtonObject.GetComponentInChildren<TMP_Text>(true);
-        if (tmpLabel != null)
-        {
-            tmpLabel.text = "돌아가기";
-        }
-        else
-        {
-            Text legacyLabel = returnButtonObject.GetComponentInChildren<Text>(true);
-            if (legacyLabel != null) legacyLabel.text = "돌아가기";
+            if (name == "Apply_Button")
+                button.onClick.AddListener(BlockEditorProjectStorage.SaveAllExplicit);
+            else if (name == "ReturnToMainMenu_Button")
+                button.onClick.AddListener(SaveAndReturnToMainMenu);
         }
     }
 
     private void SaveAndReturnToMainMenu()
     {
-        SaveProfile();
-        ApplyMenusToBlocks();
+        BlockEditorProjectStorage.SaveAllBeforeSceneChange();
         SceneManager.LoadScene("MainMenu");
     }
 
-    private void BindMenuRowButtons()
+    private void ResolveMenuRowsParent()
     {
-        GameObject template = GameObject.Find("Inputs_Panel");
+        if (menuRowsParent != null && menuRowTemplate != null) return;
+
+        GameObject template = GameObject.Find(MenuRowObjectName);
         if (template != null)
         {
             menuRowTemplate = template;
             menuRowsParent = template.transform.parent;
         }
+    }
+
+    private void BindMenuRowButtons()
+    {
+        ResolveMenuRowsParent();
+        if (menuRowButtonsBound)
+            return;
 
         GameObject addObject = GameObject.Find("AddMenu_Button");
         Button addButton = addObject != null ? addObject.GetComponent<Button>() : null;
-        if (addButton != null) addButton.onClick.AddListener(AddMenuRow);
+        if (addButton != null)
+        {
+            addButton.onClick.RemoveListener(AddMenuRow);
+            addButton.onClick.AddListener(AddMenuRow);
+        }
 
         GameObject removeObject = GameObject.Find("RemoveMenu_Button");
         Button removeButton = removeObject != null ? removeObject.GetComponent<Button>() : null;
-        if (removeButton != null) removeButton.onClick.AddListener(RemoveMenuRow);
+        if (removeButton != null)
+        {
+            removeButton.onClick.RemoveListener(RemoveMenuRow);
+            removeButton.onClick.AddListener(RemoveMenuRow);
+        }
+
+        menuRowButtonsBound = true;
     }
 
     private void AddMenuRow()
     {
-        if (menuRowTemplate == null || menuRowsParent == null) return;
-        int rowCount = 0;
-        for (int i = 0; i < menuRowsParent.childCount; i++)
-            if (menuRowsParent.GetChild(i).name == "Inputs_Panel") rowCount++;
-        if (rowCount >= 5)
+        if (CountMenuRows() >= MaxMenuRows)
         {
             Debug.Log("[식당 메뉴] 메뉴는 최대 5개까지 추가할 수 있습니다.");
             return;
         }
 
-        GameObject row = Instantiate(menuRowTemplate, menuRowsParent);
-        row.name = "Inputs_Panel";
-        foreach (TMP_InputField input in row.GetComponentsInChildren<TMP_InputField>(true))
-            input.SetTextWithoutNotify(string.Empty);
+        AddMenuRowInternal(clearInputs: true);
         FindAndBindMenuInputs();
     }
 
     private void RemoveMenuRow()
     {
+        if (CountMenuRows() <= 1) return;
+        RemoveLastMenuRowInternal();
+        Invoke(nameof(RefreshAfterRowRemoved), 0f);
+    }
+
+    private void EnsureMenuRowCount(int targetCount)
+    {
+        EnsureMenuRowsParentResolved();
+        if (menuRowTemplate == null || menuRowsParent == null) return;
+
+        targetCount = Mathf.Clamp(targetCount, 1, MaxMenuRows);
+        while (CountMenuRows() < targetCount)
+            AddMenuRowInternal(clearInputs: true);
+        while (CountMenuRows() > targetCount)
+            RemoveLastMenuRowInternal();
+    }
+
+    private void AddMenuRowInternal(bool clearInputs)
+    {
+        if (menuRowTemplate == null || menuRowsParent == null) return;
+
+        GameObject row = Instantiate(menuRowTemplate, menuRowsParent);
+        row.name = MenuRowObjectName;
+        if (clearInputs)
+        {
+            foreach (TMP_InputField input in row.GetComponentsInChildren<TMP_InputField>(true))
+                input.SetTextWithoutNotify(string.Empty);
+        }
+    }
+
+    private void RemoveLastMenuRowInternal()
+    {
         if (menuRowsParent == null) return;
+        List<Transform> rows = new List<Transform>();
+        foreach (Transform row in GetMenuRows())
+            rows.Add(row);
+        if (rows.Count == 0) return;
+        Destroy(rows[rows.Count - 1].gameObject);
+    }
+
+    private void EnsureMenuRowsParentResolved()
+    {
+        ResolveMenuRowsParent();
+    }
+
+    private int CountMenuRows()
+    {
+        int count = 0;
+        foreach (Transform _ in GetMenuRows())
+            count++;
+        return count;
+    }
+
+    private int CountMenuRowInputs()
+    {
+        int count = 0;
+        foreach (Transform row in GetMenuRows())
+        {
+            TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField priceInput);
+            if (nameInput != null) count++;
+            if (priceInput != null) count++;
+        }
+        return count;
+    }
+
+    private IEnumerable<Transform> GetMenuRows()
+    {
+        if (menuRowsParent == null) yield break;
+
         List<Transform> rows = new List<Transform>();
         for (int i = 0; i < menuRowsParent.childCount; i++)
         {
             Transform child = menuRowsParent.GetChild(i);
-            if (child.name == "Inputs_Panel") rows.Add(child);
+            if (child.name == MenuRowObjectName)
+                rows.Add(child);
         }
-        if (rows.Count <= 1) return;
-        Destroy(rows[rows.Count - 1].gameObject);
-        Invoke(nameof(RefreshAfterRowRemoved), 0f);
+
+        rows.Sort((a, b) => a.GetSiblingIndex().CompareTo(b.GetSiblingIndex()));
+        foreach (Transform row in rows)
+            yield return row;
+    }
+
+    private static void TryGetRowInputs(
+        Transform row, out TMP_InputField nameInput, out TMP_InputField priceInput)
+    {
+        nameInput = null;
+        priceInput = null;
+        if (row == null) return;
+
+        foreach (TMP_InputField input in row.GetComponentsInChildren<TMP_InputField>(true))
+        {
+            string lower = input.gameObject.name.ToLowerInvariant();
+            if (lower.Contains("menu") && !lower.Contains("restaurant"))
+                nameInput = input;
+            else if (lower.Contains("price") || lower.Contains("cost"))
+                priceInput = input;
+        }
     }
 
     private void RefreshAfterRowRemoved()
@@ -358,6 +445,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         FindAndBindMenuInputs();
         SaveProfile();
         ApplyMenusToBlocks();
+        BlockEditorProjectStorage.ScheduleAutoSave();
     }
 
     private void EnsureMenuLimitLabel()
@@ -386,47 +474,5 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         GameObject go = GameObject.Find(name);
         return go != null ? go.GetComponent<TMP_InputField>() : null;
-    }
-
-    private static TMP_Dropdown FindDropdown(string name)
-    {
-        GameObject go = GameObject.Find(name);
-        return go != null ? go.GetComponent<TMP_Dropdown>() : null;
-    }
-
-    private static bool IsMenuField(TMP_InputField input)
-    {
-        string name = input.gameObject.name.ToLowerInvariant();
-        return (name.Contains("menu") && !name.Contains("restaurant")) ||
-            name.Contains("price") || name.Contains("cost");
-    }
-
-    private static int CompareHierarchyOrder(TMP_InputField a, TMP_InputField b)
-    {
-        int parentOrder = a.transform.parent.GetSiblingIndex()
-            .CompareTo(b.transform.parent.GetSiblingIndex());
-        return parentOrder != 0
-            ? parentOrder
-            : a.transform.GetSiblingIndex().CompareTo(b.transform.GetSiblingIndex());
-    }
-
-    private void BindDropdown(TMP_Dropdown dropdown)
-    {
-        if (dropdown != null) dropdown.onValueChanged.AddListener(_ => SaveProfile());
-    }
-
-    private static void SaveDropdown(string key, TMP_Dropdown dropdown)
-    {
-        if (dropdown != null && dropdown.options.Count > 0)
-            PlayerPrefs.SetString(key, dropdown.options[dropdown.value].text);
-    }
-
-    private static void LoadDropdown(string key, TMP_Dropdown dropdown)
-    {
-        if (dropdown == null || !PlayerPrefs.HasKey(key)) return;
-        string value = PlayerPrefs.GetString(key);
-        int index = dropdown.options.FindIndex(option => option.text == value);
-        if (index >= 0) dropdown.SetValueWithoutNotify(index);
-        dropdown.RefreshShownValue();
     }
 }
