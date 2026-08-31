@@ -348,7 +348,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     populationRow,
                     new[] { "시간대", "시간대 선택" },
                     new[] { "팀 크기 복수 선택", "1명", "2명", "3명", "4명", "5명", "6명" },
-                    new[] { "다음 팀 최대 간격", "8초", "1초", "3초", "5초", "10초", "15초", "20초", "25초", "30초" }
+                    new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초" }
                 };
             case 1:
                 return new List<string[]> {
@@ -368,7 +368,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     new[] { "대상 손님", "현재 손님" },
                     new[] { "불만 유형", "음식 지연" },
                     new[] { "발생 확률", "20%", "10%", "30%", "50%", "75%", "100%" },
-                    new[] { "제한 시간", "30초", "10초", "20초", "45초", "60초" },
+                    new[] { "제한 시간", "10초", "20초", "30초", "45초", "60초" },
                     new[] { "불만 메시지", "음식이 너무 늦게 나와요!" }
                 };
         }
@@ -385,6 +385,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         bool isRegisteredMenus = label == "등록 메뉴";
         bool isMenuCookTime = label == "메뉴별 조리시간";
         bool isMenuEatTime = label == "메뉴별 식사시간";
+        bool hideStepperButtons =
+            isBaseGuestRow || isTimeSlotRow || isTeamMultiSelect ||
+            isRegisteredMenus || isMenuCookTime || isMenuEatTime ||
+            isComplaintMessage ||
+            label == "자동 착석" || label == "대상 손님" || label == "불만 유형";
         string[] options = definition.Length > 1
             ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
             : new[] { "설정 없음" };
@@ -420,8 +425,32 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(0.87f, 0.17f), new Vector2(0.95f, 0.83f));
 
         string key = $"RestaurantWizard_S{currentStep}_R{index}";
-        int selectedIndex = Mathf.Clamp(PlayerPrefs.GetInt(key, 0), 0,
-            Mathf.Max(0, options.Length - 1));
+        string valueKey = key + "_Value";
+        string savedValue = PlayerPrefs.GetString(valueKey, string.Empty);
+        int fallbackIndex = 0;
+        if (label == "다음 팀 최대 간격")
+        {
+            int defaultIdx = Array.IndexOf(options, "8초");
+            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        }
+        else if (label == "제한 시간")
+        {
+            int defaultIdx = Array.IndexOf(options, "30초");
+            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        }
+
+        int selectedIndex;
+        if (!string.IsNullOrEmpty(savedValue))
+        {
+            int savedIdx = Array.IndexOf(options, savedValue);
+            selectedIndex = savedIdx >= 0 ? savedIdx : fallbackIndex;
+        }
+        else
+        {
+            selectedIndex = Mathf.Clamp(
+                PlayerPrefs.GetInt(key, fallbackIndex), 0,
+                Mathf.Max(0, options.Length - 1));
+        }
 
         Action<int> applySelection = newIndex =>
         {
@@ -436,7 +465,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         };
 
         valueText.text = options[selectedIndex] + "  ▼";
-        string valueKey = key + "_Value";
         string selectedValue = options[selectedIndex];
         if (PlayerPrefs.GetString(valueKey, string.Empty) != selectedValue)
             PlayerPrefs.SetString(valueKey, selectedValue);
@@ -460,8 +488,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             valueText.text = FormatBaseGuestValueLabel() + "  ▼";
             valueButton.onClick.RemoveAllListeners();
             valueButton.onClick.AddListener(() => ShowBaseGuestSourcePanel(valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
         }
         else if (isTimeSlotRow)
         {
@@ -469,8 +495,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             valueText.text = FormatTimeSlotLabel() + "  ▼";
             valueButton.onClick.RemoveAllListeners();
             valueButton.onClick.AddListener(() => ShowTimeSlotPanel(valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
         }
         else if (isTeamMultiSelect)
         {
@@ -481,32 +505,30 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             valueButton.onClick.AddListener(() => ShowTeamSizePanel(
                 multiKey,
                 valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
         }
         else if (isRegisteredMenus)
         {
             valueText.text = FormatSelectedMenusLabel() + "  ▼";
             valueButton.onClick.RemoveAllListeners();
             valueButton.onClick.AddListener(() => ShowRegisteredMenuPanel(valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
         }
         else if (isMenuCookTime)
         {
             valueText.text = "조리시간 설정  ▼";
             valueButton.onClick.RemoveAllListeners();
             valueButton.onClick.AddListener(() => ShowMenuCookTimePanel(valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
         }
         else if (isMenuEatTime)
         {
             valueText.text = "식사시간 설정  ▼";
             valueButton.onClick.RemoveAllListeners();
             valueButton.onClick.AddListener(() => ShowMenuEatTimePanel(valueText));
-            minusButton.interactable = false;
-            plusButton.interactable = false;
+        }
+
+        if (hideStepperButtons)
+        {
+            minusButton.gameObject.SetActive(false);
+            plusButton.gameObject.SetActive(false);
         }
     }
 
