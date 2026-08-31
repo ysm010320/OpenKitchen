@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using Simulation.Compiler;
 
@@ -39,6 +40,8 @@ namespace Simulation
 
             int totalToSpawn =
                 fCount + mCount;
+
+            currentTeamGuests.Clear();
 
             for (int i = 0; i < totalToSpawn; i++)
             {
@@ -116,6 +119,13 @@ namespace Simulation
 
                 activeGuests.Add(guest);
                 currentTeamGuests.Add(guest);
+            }
+
+            // 같이 생성된 손님은 한 세트로 묶어서, 테이블 배정 시
+            // 흩어지지 않고 함께 앉거나 함께 대기하도록 기록합니다.
+            if (currentTeamGuests.Count > 0)
+            {
+                guestTeams.Add(new List<TestGuest>(currentTeamGuests));
             }
 
             yield return new WaitForSeconds(1f);

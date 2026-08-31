@@ -344,14 +344,24 @@ namespace Simulation
                 "완성된 음식을 조리대에서 선택해 주문한 테이블로 서빙하세요."
             );
 
+            // 손님이 식사를 마치고 나가기 시작하면 해당 테이블 주문은
+            // tableOrders에서 즉시 제거됩니다(퇴장 애니메이션을 기다리지
+            // 않음). 그래서 "주문이 하나라도 있어야 완료"로 판단하면
+            // 마지막 주문이 제거된 순간 tableOrders.Count가 0이 되어
+            // 영원히 끝나지 않는 조건이 됩니다. 대신 "끝나지 않은 주문이
+            // 남아있는가"만 확인합니다.
             bool allFinished = false;
             while (!allFinished)
             {
-                allFinished = tableOrders.Count > 0;
+                allFinished = true;
 
                 foreach (TableOrderData order in tableOrders.Values)
                 {
-                    allFinished &= order.isFinished;
+                    if (!order.isFinished)
+                    {
+                        allFinished = false;
+                        break;
+                    }
                 }
 
                 yield return null;

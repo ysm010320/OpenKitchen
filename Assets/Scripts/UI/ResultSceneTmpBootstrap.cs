@@ -9,7 +9,18 @@ namespace Simulation.UI
 {
     internal static class ResultSceneTmpBootstrap
     {
+        // RuntimeInitializeOnLoadMethod는 씬이 로드될 때마다가 아니라
+        // 게임 시작 시 딱 한 번만 실행됩니다. VRSimulationScene에서
+        // SceneManager.LoadScene("ResultScene")으로 나중에 이 씬을 불러오는
+        // 경우를 처리하려면 sceneLoaded 이벤트를 구독해서 매번 다시
+        // 확인해야 합니다.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RegisterResultSheetBinding()
+        {
+            SceneManager.sceneLoaded += (scene, mode) => BindResultSheet();
+            BindResultSheet();
+        }
+
         private static void BindResultSheet()
         {
             if (SceneManager.GetActiveScene().name != "ResultScene") return;
