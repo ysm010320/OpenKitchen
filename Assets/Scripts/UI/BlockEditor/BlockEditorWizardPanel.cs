@@ -367,7 +367,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 return new List<string[]> {
                     new[] { "대상 손님", "현재 손님" },
                     new[] { "불만 유형", "음식 지연" },
-                    new[] { "발생 확률", "20%", "10%", "30%", "50%", "75%", "100%" },
+                    new[] { "발생 확률", "10%", "20%", "30%", "50%", "75%", "100%" },
                     new[] { "제한 시간", "10초", "20초", "30초", "45초", "60초" },
                     new[] { "불만 메시지", "음식이 너무 늦게 나와요!" }
                 };
@@ -436,6 +436,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         else if (label == "제한 시간")
         {
             int defaultIdx = Array.IndexOf(options, "30초");
+            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+        }
+        else if (label == "발생 확률")
+        {
+            int defaultIdx = Array.IndexOf(options, "20%");
             fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
         }
 
