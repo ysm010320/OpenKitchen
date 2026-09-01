@@ -25,6 +25,9 @@ public static class BlockEditorEditModeUpdater
         // 열린 씬 갱신과 수동 메뉴만 사용합니다.
         EditorApplication.playModeStateChanged += state =>
         {
+            if (state == PlayModeStateChange.ExitingPlayMode)
+                BlockEditorProjectStorage.DestroyRunnerIfExists();
+
             if (state == PlayModeStateChange.EnteredEditMode)
             {
                 QueueRefresh();

@@ -207,6 +207,20 @@ public static class BlockEditorProjectStorage
             runner.ScheduleSave(AutoSaveDelaySeconds);
     }
 
+    /// <summary>
+    /// Play 모드 종료 시 DontDestroyOnLoad AutoSave 호스트를 정리합니다.
+    /// </summary>
+    public static void DestroyRunnerIfExists()
+    {
+        if (runner == null)
+            return;
+
+        AutoSaveRunner activeRunner = runner;
+        runner = null;
+        if (activeRunner != null)
+            UnityEngine.Object.Destroy(activeRunner.gameObject);
+    }
+
     private static void PrepareForSave()
     {
         BlockEditorRestaurantProfile profile =
@@ -450,6 +464,12 @@ public static class BlockEditorProjectStorage
         private void OnDisable()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        private void OnDestroy()
+        {
+            if (runner == this)
+                runner = null;
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)

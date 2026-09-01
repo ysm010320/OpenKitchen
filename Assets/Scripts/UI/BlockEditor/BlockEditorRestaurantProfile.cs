@@ -368,10 +368,21 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (menuRowTemplate == null || menuRowsParent == null) return;
 
         targetCount = Mathf.Clamp(targetCount, 1, MaxMenuRows);
+
+        // Destroy()는 실제 자식 제거를 프레임 종료 시점까지 지연시키므로,
+        // CountMenuRows()를 조건으로 사용하는 while 루프는 같은 프레임 안에서
+        // 절대 줄어들지 않는 값을 계속 비교하게 되어 무한 루프에 빠진다.
+        // 그래서 늘릴 때는 즉시 반영되는 Instantiate만 루프 조건으로 쓰고,
+        // 줄일 때는 한 번 스냅샷을 뜬 뒤 그 개수만큼만 정확히 제거한다.
         while (CountMenuRows() < targetCount)
             AddMenuRowInternal(clearInputs: true);
-        while (CountMenuRows() > targetCount)
-            RemoveLastMenuRowInternal();
+
+        List<Transform> rows = new List<Transform>();
+        foreach (Transform row in GetMenuRows())
+            rows.Add(row);
+
+        for (int i = rows.Count - 1; i >= targetCount; i--)
+            DetachAndDestroyRow(rows[i]);
     }
 
     private void AddMenuRowInternal(bool clearInputs)
@@ -394,7 +405,20 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         foreach (Transform row in GetMenuRows())
             rows.Add(row);
         if (rows.Count == 0) return;
-        Destroy(rows[rows.Count - 1].gameObject);
+        DetachAndDestroyRow(rows[rows.Count - 1]);
+    }
+
+    // Destroy 대상 트랜스폼을 부모에서 즉시 떼어내 GetMenuRows()/CountMenuRows()가
+    // 같은 프레임 안에서도 곧바로 줄어든 개수를 보게 만든다. 실제 오브젝트 파괴는
+    // Application.isPlaying 여부에 맞춰 Destroy/DestroyImmediate로 처리한다.
+    private void DetachAndDestroyRow(Transform row)
+    {
+        if (row == null) return;
+        row.SetParent(null, false);
+        if (Application.isPlaying)
+            Destroy(row.gameObject);
+        else
+            DestroyImmediate(row.gameObject);
     }
 
     private void EnsureMenuRowsParentResolved()
