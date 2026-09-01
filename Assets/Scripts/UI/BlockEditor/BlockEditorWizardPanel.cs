@@ -126,17 +126,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Transform existing = transform.Find("WizardSettingsRoot");
         if (existing != null)
         {
-            if (!Application.isPlaying)
-            {
-                // 편집 상태에서도 최신 디자인이 바로 보이도록 재구성합니다.
-                DestroyImmediate(existing.gameObject);
-            }
+            if (Application.isPlaying)
+                Destroy(existing.gameObject);
             else
-            {
-                // 편집 모드에서 생성된 UI의 Button 이벤트는 씬에 직렬화되지
-                // 않으므로 플레이 진입 시 새로 만들어 런타임 이벤트를 연결합니다.
                 DestroyImmediate(existing.gameObject);
-            }
         }
 
         NodeWorkspaceManager manager = GetComponent<NodeWorkspaceManager>();
@@ -825,11 +818,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             TMP_Text inputLabel = CreateText("Text", inputBox, minutes.ToString(),
                 OverlayFontSize(16f), new Color32(40, 40, 45, 255),
                 TextAlignmentOptions.Center, FontStyles.Normal);
-            TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
-            input.textViewport = inputBox;
-            input.textComponent = inputLabel as TextMeshProUGUI;
-            input.contentType = TMP_InputField.ContentType.IntegerNumber;
-            input.SetTextWithoutNotify(minutes.ToString());
+            TMP_InputField input = ConfigureWizardNumericInput(
+                inputBox,
+                inputLabel as TextMeshProUGUI,
+                minutes.ToString(),
+                TMP_InputField.ContentType.IntegerNumber);
             inputs.Add(input);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
@@ -977,11 +970,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             TMP_Text inputLabel = CreateText("Text", inputBox, seconds.ToString(),
                 OverlayFontSize(16f), new Color32(40, 40, 45, 255),
                 TextAlignmentOptions.Center, FontStyles.Normal);
-            TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
-            input.textViewport = inputBox;
-            input.textComponent = inputLabel as TextMeshProUGUI;
-            input.contentType = TMP_InputField.ContentType.IntegerNumber;
-            input.SetTextWithoutNotify(seconds.ToString());
+            TMP_InputField input = ConfigureWizardNumericInput(
+                inputBox,
+                inputLabel as TextMeshProUGUI,
+                seconds.ToString(),
+                TMP_InputField.ContentType.IntegerNumber);
             inputs.Add(input);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
@@ -1438,11 +1431,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text inputText = CreateText("Text", inputBox, current.ToString(),
             OverlayFontSize(22f), new Color32(40, 40, 45, 255),
             TextAlignmentOptions.Center, FontStyles.Normal);
-        TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
-        input.textViewport = inputBox;
-        input.textComponent = inputText as TextMeshProUGUI;
-        input.contentType = TMP_InputField.ContentType.IntegerNumber;
-        input.SetTextWithoutNotify(current.ToString());
+        TMP_InputField input = ConfigureWizardNumericInput(
+            inputBox,
+            inputText as TextMeshProUGUI,
+            current.ToString(),
+            TMP_InputField.ContentType.IntegerNumber);
 
         Button cancel = CreateButton("Cancel", popup, "취소",
             new Color32(126, 135, 151, 255), () =>
@@ -2022,6 +2015,29 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Image image = rect.gameObject.AddComponent<Image>();
         image.color = color;
         return rect;
+    }
+
+    private static TMP_InputField ConfigureWizardNumericInput(
+        RectTransform inputBox,
+        TextMeshProUGUI label,
+        string initialValue,
+        TMP_InputField.ContentType contentType)
+    {
+        if (inputBox.GetComponent<RectMask2D>() == null)
+            inputBox.gameObject.AddComponent<RectMask2D>();
+
+        TMP_InputField input = inputBox.gameObject.AddComponent<TMP_InputField>();
+        input.enabled = false;
+        input.textViewport = inputBox;
+        input.textComponent = label;
+        input.contentType = contentType;
+        input.SetTextWithoutNotify(initialValue);
+        input.caretBlinkRate = 0.85f;
+        input.customCaretColor = true;
+        input.caretColor = label != null ? label.color : new Color32(40, 40, 45, 255);
+        input.caretWidth = 2;
+        input.enabled = true;
+        return input;
     }
 
     private RectTransform CreateRect(string name, Transform parent)
