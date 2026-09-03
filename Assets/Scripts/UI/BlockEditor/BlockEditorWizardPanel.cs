@@ -81,7 +81,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         if (eatTime != null) Destroy(eatTime.gameObject);
     }
 
-    private TMP_FontAsset uiFont;
+    [SerializeField] private TMP_FontAsset uiFont;
     private RectTransform wizardRoot;
     private RectTransform cardContent;
     private TMP_Text stepCounter;
@@ -132,14 +132,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 DestroyImmediate(existing.gameObject);
         }
 
-        NodeWorkspaceManager manager = GetComponent<NodeWorkspaceManager>();
-        if (manager != null)
-        {
-            uiFont = manager.blockEditorFont;
-            manager.enabled = false;
-        }
-
         EnsureParentCanvasUsable();
+
+        if (uiFont != null)
+            TMPUIRuntimeConverter.ConfigureFont(uiFont);
+        TMPUIRuntimeConverter.InstallOn(GetComponentInParent<Canvas>(true));
 
         RemoveLegacyChildren();
         EnsureButtonSprites();
