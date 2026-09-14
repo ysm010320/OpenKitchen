@@ -76,7 +76,9 @@ namespace Simulation
             );
 
             guestCanvasObj.transform.localPosition =
-                new Vector3(0, 2.5f, 0);
+                // 테이블 위 조리 현황 패널(테이블 기준 y=2.75)과 거의 같은 높이라
+                // 화면에서 서로 겹쳐 지저분해 보였음. 그보다 확실히 높게 띄운다.
+                new Vector3(0, 3.4f, 0);
 
             guestCanvasObj.transform.localRotation =
                 Quaternion.identity;
@@ -90,17 +92,49 @@ namespace Simulation
             canvas.renderMode =
                 RenderMode.WorldSpace;
 
+            // 조리 현황 패널(sortingOrder 120)보다 항상 위에 그려지도록.
+            canvas.sortingOrder = 200;
+
             BoxCollider col =
                 guestCanvasObj.AddComponent<BoxCollider>();
 
             col.isTrigger = true;
-            col.size = new Vector3(200f, 75f, 5f);
+            col.size = new Vector3(650f, 220f, 5f);
 
             TouchAdvanceTrigger trigger =
                 guestCanvasObj
                     .AddComponent<TouchAdvanceTrigger>();
 
             trigger.runner = this;
+
+            // 텍스트 뒤에 어두운 배경판을 깔아 대비를 확보한다.
+            // 배경이 없으면 매장 풍경/다른 패널과 뒤섞여 글자가 묻혀 보였음.
+            GameObject backgroundObj =
+                new GameObject("GuestSubtitleBackground");
+
+            backgroundObj.transform.SetParent(
+                guestCanvasObj.transform,
+                false
+            );
+
+            Image background =
+                backgroundObj.AddComponent<Image>();
+
+            background.color =
+                new Color(0.02f, 0.02f, 0.02f, 0.72f);
+
+            background.raycastTarget = false;
+
+            RectTransform backgroundRect =
+                backgroundObj.GetComponent<RectTransform>();
+
+            backgroundRect.anchorMin = Vector2.zero;
+            backgroundRect.anchorMax = Vector2.one;
+            backgroundRect.sizeDelta =
+                new Vector2(650, 220);
+
+            backgroundRect.anchoredPosition =
+                Vector2.zero;
 
             GameObject textObj =
                 new GameObject("GuestSubtitleText");
@@ -120,8 +154,10 @@ namespace Simulation
             guestSubtitleText.alignment =
                 TextAnchor.MiddleCenter;
 
+            // 문장이 길면 화면 폭을 넘어가 좌우로 잘려 보였던 문제.
+            // 고정 폭 안에서 줄바꿈되도록 바꾼다.
             guestSubtitleText.horizontalOverflow =
-                HorizontalWrapMode.Overflow;
+                HorizontalWrapMode.Wrap;
 
             guestSubtitleText.verticalOverflow =
                 VerticalWrapMode.Overflow;
@@ -142,7 +178,7 @@ namespace Simulation
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
             textRect.sizeDelta =
-                new Vector2(500, 150);
+                new Vector2(600, 200);
 
             textRect.anchoredPosition =
                 Vector2.zero;
@@ -221,6 +257,33 @@ namespace Simulation
                     RenderMode.ScreenSpaceOverlay;
             }
 
+            GameObject backgroundObj =
+                new GameObject("SubtitleBackground");
+
+            backgroundObj.transform.SetParent(
+                canvasObj.transform,
+                false
+            );
+
+            Image background =
+                backgroundObj.AddComponent<Image>();
+
+            background.color =
+                new Color(0.02f, 0.02f, 0.02f, 0.72f);
+
+            background.raycastTarget = false;
+
+            RectTransform backgroundRect =
+                backgroundObj.GetComponent<RectTransform>();
+
+            backgroundRect.anchorMin = Vector2.zero;
+            backgroundRect.anchorMax = Vector2.one;
+            backgroundRect.sizeDelta =
+                new Vector2(900, 300);
+
+            backgroundRect.anchoredPosition =
+                Vector2.zero;
+
             GameObject textObj =
                 new GameObject("SubtitleText");
 
@@ -240,7 +303,7 @@ namespace Simulation
                 TextAnchor.MiddleCenter;
 
             subtitleText.horizontalOverflow =
-                HorizontalWrapMode.Overflow;
+                HorizontalWrapMode.Wrap;
 
             subtitleText.verticalOverflow =
                 VerticalWrapMode.Overflow;
