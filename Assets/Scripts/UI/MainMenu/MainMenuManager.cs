@@ -131,6 +131,12 @@ public class MainMenuManager : MonoBehaviour
     private void HandleQuit()
     {
         Debug.Log("[MainMenuManager] 종료 버튼 클릭");
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     private void HandleHelp()

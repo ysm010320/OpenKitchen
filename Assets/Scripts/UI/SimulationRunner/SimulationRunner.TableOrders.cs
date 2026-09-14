@@ -353,26 +353,35 @@ namespace Simulation
                 return;
             }
 
-            bool clicked = false;
+            Ray ray;
+
+            // VR 컨트롤러 검지 트리거가 눌렸으면 컨트롤러가 가리키는
+            // 방향으로, 아니면 마우스 클릭 시 화면 중앙 방향으로
+            // 레이캐스트합니다. 기존에는 마우스 클릭만 확인해서
+            // VR에서는 음식을 절대 집을 수 없었습니다.
+            if (!XRControllerInputBootstrap.TryGetTriggerRayThisFrame(out ray))
+            {
+                bool clicked = false;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            clicked |= Input.GetMouseButtonDown(0);
+                clicked |= Input.GetMouseButtonDown(0);
 #endif
 
 #if ENABLE_INPUT_SYSTEM
-            clicked |=
-                UnityEngine.InputSystem.Mouse.current != null &&
-                UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
+                clicked |=
+                    UnityEngine.InputSystem.Mouse.current != null &&
+                    UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
 #endif
 
-            if (!clicked)
-            {
-                return;
-            }
+                if (!clicked)
+                {
+                    return;
+                }
 
-            Ray ray = Camera.main.ScreenPointToRay(
-                new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
-            );
+                ray = Camera.main.ScreenPointToRay(
+                    new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
+                );
+            }
 
             RaycastHit[] hits = Physics.RaycastAll(
                 ray,

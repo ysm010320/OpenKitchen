@@ -90,6 +90,12 @@ namespace Simulation
 
             ApplyCameraHeight();
 
+            // 조이스틱으로 실제 이동할 때만 갱신하면, 가만히 서서 고개를 숙이거나
+            // 몸을 기울여 테이블/주방 쪽으로 다가가는 실제 VR 머리 움직임에는
+            // 충돌 캡슐이 못 따라가서 그 부분만 충돌이 안 되는 것처럼 보입니다.
+            // 이동 여부와 상관없이 매 프레임 카메라 위치에 맞춰 갱신합니다.
+            RefreshCharacterController();
+
             float h = 0f;
             float v = 0f;
             float turn = 0f;
@@ -100,6 +106,12 @@ namespace Simulation
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) h += 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) h -= 1f;
+
+            // VR의 왼쪽 스틱 회전에 대응하는 키보드 회전(Q/E)입니다.
+            // 이게 없으면 카메라 방향이 고정된 채로 A/D로만 미끄러지듯
+            // 이동하게 되어, VR처럼 자유롭게 방향을 바꿀 수 없습니다.
+            if (Input.GetKey(KeyCode.E)) turn += 1f;
+            if (Input.GetKey(KeyCode.Q)) turn -= 1f;
 #endif
 
 #if ENABLE_INPUT_SYSTEM
@@ -112,6 +124,10 @@ namespace Simulation
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) v -= 1f;
                 if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) h += 1f;
                 if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) h -= 1f;
+
+                // VR의 왼쪽 스틱 회전에 대응하는 키보드 회전(Q/E)입니다.
+                if (keyboard.eKey.isPressed) turn += 1f;
+                if (keyboard.qKey.isPressed) turn -= 1f;
             }
 
             // 오른쪽 스틱은 이동, 왼쪽 스틱 좌우는 회전에 사용합니다.
@@ -193,8 +209,6 @@ namespace Simulation
 
         private void MovePlayer(Vector3 movement)
         {
-            RefreshCharacterController();
-
             // VR 식당은 평면 이동 씬입니다. 바닥 MeshCollider가 누락되거나
             // 한 프레임 늦게 생성돼도 XR Origin이 지하로 내려가지 않게 합니다.
             movement.y = 0f;

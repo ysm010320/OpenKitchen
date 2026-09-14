@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -43,6 +44,18 @@ public sealed class PopulationApiClient : MonoBehaviour
     private static IEnumerator RequestPopulation(string regionCode,
         Action<PopulationData> onSuccess, Action<string> onError)
     {
+        // 일부 빌드 환경(구형 .NET/Windows 기본값)은 TLS 1.2를 기본으로
+        // 켜지 않아 HTTPS 요청이 조용히 실패합니다. 에디터에서는 우연히
+        // 시스템 기본값으로 되는 경우가 많아 빌드에서만 재현됩니다.
+        try
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        }
+        catch (NotSupportedException)
+        {
+            // 일부 플랫폼은 SecurityProtocol 설정 자체를 지원하지 않습니다.
+        }
+
         if (!ApiConfigLoader.TryGetConfig(out ApiConfig config, out string configError))
         {
             onError?.Invoke(configError);
@@ -91,7 +104,9 @@ public sealed class PopulationApiClient : MonoBehaviour
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                onError?.Invoke($"인구 API 요청 실패 ({request.responseCode}): {request.error}");
+                onError?.Invoke(
+                    $"인구 API 요청 실패 [{request.result}] " +
+                    $"({request.responseCode}): {request.error}");
                 yield break;
             }
 

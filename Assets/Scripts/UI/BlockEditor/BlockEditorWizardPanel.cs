@@ -255,7 +255,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void ExecuteWizardSimulation()
     {
         UpdatePopulationCalculation();
-        if (PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
+        // 직접선택 모드는 인구 API 값을 쓰지 않고 사용자가 입력한 손님
+        // 수를 그대로 사용하므로, API 연동이 안 되는 환경(빌드 등)에서도
+        // 이 지역 인구수 체크에 막히면 안 됩니다.
+        if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeManual &&
+            PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
         {
             ShowNoticeOverlay("선택 지역의 실제 인구수가 없습니다.");
             return;
