@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Simulation.Compiler;
 
 namespace Simulation
@@ -22,6 +23,7 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
+            ResetSimulationResultTracking();
             complaintRules.Clear();
             foreach (CommandData command in commands)
             {
@@ -166,6 +168,60 @@ namespace Simulation
                 "SimulationRunner: 시뮬레이션의 " +
                 "모든 명령이 종료되었습니다."
             );
+
+            // 정원 초과 등으로 좌석을 못 받아 주문/식사 흐름을 한 번도 타지
+            // 못한 손님은 정상 퇴장 로직이 절대 호출되지 않아 결과 씬 전환
+            // 조건이 영원히 충족되지 않습니다. 모든 명령이 끝난 뒤에는
+            // 아직 남아있는 손님을 전부 강제로 내보냅니다.
+            SendRemainingGuestsHome();
+
+            // 추가 입장이 완전히 끝나고 마지막 손님이 출구까지 이동하여
+            // 실제 오브젝트가 제거된 뒤에만 결과 씬으로 이동합니다.
+            yield return new WaitUntil(() =>
+                arrivalSequenceCompleted &&
+                activeGuests.TrueForAll(guest => guest == null) &&
+                FindObjectsByType<TestGuest>(
+                    FindObjectsInactive.Exclude,
+                    FindObjectsSortMode.None).Length == 0);
+            yield return null;
+
+            SaveSimulationResultReport();
+            Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene 이동");
+            SceneManager.LoadScene("ResultScene");
+        }
+
+        /// <summary>
+        /// 어떤 이유로든 정상 퇴장 로직을 타지 못하고 씬에 남아있는 손님을
+        /// 전부 찾아 출구로 내보냅니다.
+        /// </summary>
+        private void SendRemainingGuestsHome()
+        {
+            Vector3 exitPosition = guestSpawnPoint != null
+                ? guestSpawnPoint.position
+                : transform.position;
+
+            TestGuest[] remainingGuests = FindObjectsByType<TestGuest>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None);
+
+            foreach (TestGuest guest in remainingGuests)
+            {
+                if (guest == null || guest.State == GuestState.Leaving)
+                {
+                    continue;
+                }
+
+                TestGuest leavingGuest = guest;
+                activeGuests.Remove(leavingGuest);
+                leavingGuest.SetState(GuestState.Leaving);
+                leavingGuest.LeaveRestaurant(exitPosition, () =>
+                {
+                    if (leavingGuest != null)
+                    {
+                        Destroy(leavingGuest.gameObject);
+                    }
+                });
+            }
         }
     }
 }

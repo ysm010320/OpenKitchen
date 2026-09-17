@@ -2,6 +2,7 @@
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NodeSystem
 {
@@ -216,7 +217,8 @@ namespace NodeSystem
 
             foreach (Dropdown dropdown in menuSlotDropdowns)
             {
-                if (dropdown == null || dropdown.options.Count == 0)
+                if (dropdown == null || !dropdown.gameObject.activeSelf ||
+                    dropdown.options.Count == 0)
                 {
                     continue;
                 }
@@ -235,9 +237,28 @@ namespace NodeSystem
         {
             ConfigureMenuSlotInputs();
 
+            string[] normalized = options == null
+                ? new string[0]
+                : options.Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
+
+            if (normalized.Length > 0)
+            {
+                foreach (Dropdown dropdown in menuSlotDropdowns)
+                {
+                    dropdown.options.Clear();
+                    foreach (string option in normalized)
+                        dropdown.options.Add(new Dropdown.OptionData(option));
+                }
+            }
+
             for (int i = 0; i < menuSlotDropdowns.Count; i++)
             {
                 Dropdown dropdown = menuSlotDropdowns[i];
+                bool visible = normalized.Length == 0 ||
+                    i < Mathf.Min(5, normalized.Length);
+                dropdown.gameObject.SetActive(visible);
+                if (!visible) continue;
+
                 string wanted = options != null && i < options.Length
                     ? options[i]
                     : dropdown.options[i % dropdown.options.Count].text;
@@ -248,6 +269,48 @@ namespace NodeSystem
                 );
                 dropdown.value = selected >= 0 ? selected : 0;
                 dropdown.RefreshShownValue();
+            }
+
+            ResizeGuestOrderBlock(normalized.Length == 0
+                ? menuSlotDropdowns.Count
+                : Mathf.Min(5, normalized.Length));
+        }
+
+        private void ResizeGuestOrderBlock(int visibleMenuCount)
+        {
+            int count = Mathf.Clamp(visibleMenuCount, 1, 5);
+            const float slotWidth = 92f;
+            const float slotGap = 10f;
+            const float sidePadding = 16f;
+            float contentWidth = count * slotWidth + (count - 1) * slotGap;
+            float blockWidth = Mathf.Max(240f, contentWidth + sidePadding * 2f);
+
+            if (rectTransform != null)
+            {
+                rectTransform.sizeDelta = new Vector2(
+                    blockWidth,
+                    rectTransform.sizeDelta.y
+                );
+            }
+
+            float firstX = (blockWidth - contentWidth) * 0.5f;
+            for (int i = 0; i < menuSlotDropdowns.Count; i++)
+            {
+                Dropdown dropdown = menuSlotDropdowns[i];
+                if (dropdown == null) continue;
+
+                RectTransform dropdownRect =
+                    dropdown.GetComponent<RectTransform>();
+                if (dropdownRect == null) continue;
+
+                dropdownRect.anchorMin = new Vector2(0f, 0.08f);
+                dropdownRect.anchorMax = new Vector2(0f, 0.38f);
+                dropdownRect.pivot = new Vector2(0f, 0.5f);
+                dropdownRect.sizeDelta = new Vector2(slotWidth, 0f);
+                dropdownRect.anchoredPosition = new Vector2(
+                    firstX + i * (slotWidth + slotGap),
+                    0f
+                );
             }
         }
 
@@ -275,19 +338,39 @@ namespace NodeSystem
                     "버거:8", "소고기:14", "치킨:12", "생선:10", "문어:16"
                 };
 
+                string[] savedMenus =
+                    BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
+                string[] initialMenus = savedMenus != null && savedMenus.Length > 0
+                    ? savedMenus.Take(5).ToArray()
+                    : defaults;
+
                 for (int i = 0; i < defaults.Length; i++)
                 {
-                    menuSlotDropdowns.Add(CreateMenuSlotDropdown(i, defaults, i));
+                    menuSlotDropdowns.Add(CreateMenuSlotDropdown(
+                        i,
+                        initialMenus,
+                        i % initialMenus.Length
+                    ));
                 }
             }
 
-            foreach (Dropdown dropdown in menuSlotDropdowns)
+            string[] currentSavedMenus =
+                BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
+            int initialVisibleCount = currentSavedMenus != null &&
+                currentSavedMenus.Length > 0
+                ? Mathf.Min(5, currentSavedMenus.Length)
+                : menuSlotDropdowns.Count;
+
+            for (int i = 0; i < menuSlotDropdowns.Count; i++)
             {
+                Dropdown dropdown = menuSlotDropdowns[i];
                 if (dropdown != null)
                 {
-                    dropdown.gameObject.SetActive(true);
+                    dropdown.gameObject.SetActive(i < initialVisibleCount);
                 }
             }
+
+            ResizeGuestOrderBlock(initialVisibleCount);
         }
 
         private Dropdown CreateMenuSlotDropdown(

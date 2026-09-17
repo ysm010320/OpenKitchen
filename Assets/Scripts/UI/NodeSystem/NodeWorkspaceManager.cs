@@ -55,10 +55,31 @@ namespace NodeSystem
         private ConnectionLine tempLine;
         private RectTransform trashZoneRect;
 
+        [Header("블록 휴지통 이미지")]
+        [SerializeField] private Sprite trashClosedSprite;
+        [SerializeField] private Sprite trashOpenSprite;
+        private Image trashZoneImage;
+
         public bool IsPointerOverTrash(Vector2 screenPosition, Camera eventCamera)
         {
             return trashZoneRect != null && trashZoneRect.gameObject.activeInHierarchy &&
                 RectTransformUtility.RectangleContainsScreenPoint(trashZoneRect, screenPosition, eventCamera);
+        }
+
+        public void UpdateTrashVisual(Vector2 screenPosition, Camera eventCamera)
+        {
+            if (trashZoneImage == null) return;
+            trashZoneImage.sprite = IsPointerOverTrash(screenPosition, eventCamera)
+                ? trashOpenSprite
+                : trashClosedSprite;
+        }
+
+        public void ResetTrashVisual()
+        {
+            if (trashZoneImage != null)
+            {
+                trashZoneImage.sprite = trashClosedSprite;
+            }
         }
 
         /// <summary>
@@ -95,6 +116,12 @@ namespace NodeSystem
         /// <summary>마우스와 터치가 Button, TMP UI, 블록 핀에 전달되도록 복구합니다.</summary>
         private void RepairUIInputForMouseAndTouch()
         {
+            Canvas editorCanvas = GetComponentInParent<Canvas>(true);
+            if (editorCanvas != null && editorCanvas.transform.localScale.sqrMagnitude < 0.01f)
+            {
+                editorCanvas.transform.localScale = Vector3.one;
+            }
+
             EventSystem eventSystem = FindFirstObjectByType<EventSystem>();
             if (eventSystem == null)
             {
@@ -110,9 +137,10 @@ namespace NodeSystem
                 inputModule = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             }
 
-            inputModule.UnassignActions();
-            inputModule.actionsAsset = null;
-            inputModule.AssignDefaultActions();
+            if (inputModule.actionsAsset == null)
+            {
+                inputModule.AssignDefaultActions();
+            }
             inputModule.enabled = true;
 
             Image workspaceImage = GetComponent<Image>();

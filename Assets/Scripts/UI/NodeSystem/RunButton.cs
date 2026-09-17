@@ -26,6 +26,8 @@ namespace NodeSystem
         /// </summary>
         public void ExecuteSimulation()
         {
+            BlockEditorProjectStorage.SaveAll();
+
             Debug.Log(
                 "[RunButton] 그래프 컴파일 시작"
             );
@@ -60,6 +62,10 @@ namespace NodeSystem
             PlayerPrefs.SetString(
                 "SimulationData",
                 json
+            );
+            PlayerPrefs.SetString(
+                "SimulationDataSource",
+                "BlockEditor"
             );
 
             PlayerPrefs.Save();

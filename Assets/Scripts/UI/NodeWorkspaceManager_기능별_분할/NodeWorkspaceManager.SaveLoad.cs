@@ -20,6 +20,8 @@ namespace NodeSystem
         /// </summary>
         public void SaveGraph()
         {
+            BlockEditorProjectStorage.SaveAll();
+
             if (nodeLayer == null)
             {
                 Debug.LogError(
@@ -222,6 +224,11 @@ namespace NodeSystem
                 lineLayer == null
             )
             {
+                // 위저드 씬에는 노드/라인 레이어가 없을 수 있으므로 에러를 내지 않습니다.
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name ==
+                    "BlockEditorWizard")
+                    return;
+
                 Debug.LogError(
                     "Node Layer 또는 Line Layer가 " +
                     "연결되지 않았습니다."
@@ -245,20 +252,19 @@ namespace NodeSystem
                 return;
             }
 
-            foreach (
-                Transform child
-                in nodeLayer
-            )
+            // 에디터에서는 즉시 삭제해야 기존 노드가 남은 채 중복 생성되지 않음.
+            for (int i = nodeLayer.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                GameObject child = nodeLayer.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
             }
 
-            foreach (
-                Transform child
-                in lineLayer
-            )
+            for (int i = lineLayer.childCount - 1; i >= 0; i--)
             {
-                Destroy(child.gameObject);
+                GameObject child = lineLayer.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
             }
 
             NodeGraphSaveData saveData =

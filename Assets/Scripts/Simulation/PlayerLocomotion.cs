@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR;
 
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -25,6 +26,13 @@ namespace Simulation
         [Header("이동 속도")]
         public float moveSpeed = 3f;
 
+        [Header("회전 속도")]
+        public float turnSpeed = 75f;
+
+        [Header("컨트롤러 스틱 데드존")]
+        [Range(0f, 0.9f)]
+        public float stickDeadzone = 0.15f;
+
         [Header("이동 가능 여부")]
         public bool isInteractivePhase = false;
 
@@ -33,7 +41,24 @@ namespace Simulation
 
         [Header("카메라 높이 조절")]
         public bool applyCameraHeight = true;
-        public float cameraHeight = 0.59f;
+        public float cameraHeight = 0.413f;
+
+        private CharacterController characterController;
+        private float locomotionRootY;
+
+        private void Awake()
+        {
+            locomotionRootY = transform.position.y;
+            characterController = GetComponent<CharacterController>();
+            if (characterController == null)
+            {
+                characterController = gameObject.AddComponent<CharacterController>();
+            }
+            characterController.radius = 0.3f;
+            characterController.stepOffset = 0.18f;
+            characterController.skinWidth = 0.04f;
+            characterController.slopeLimit = 45f;
+        }
 
         /// <summary>
         /// 게임 시작 시 이동 기준 카메라를 설정하고
@@ -65,8 +90,15 @@ namespace Simulation
 
             ApplyCameraHeight();
 
+            // 조이스틱으로 실제 이동할 때만 갱신하면, 가만히 서서 고개를 숙이거나
+            // 몸을 기울여 테이블/주방 쪽으로 다가가는 실제 VR 머리 움직임에는
+            // 충돌 캡슐이 못 따라가서 그 부분만 충돌이 안 되는 것처럼 보입니다.
+            // 이동 여부와 상관없이 매 프레임 카메라 위치에 맞춰 갱신합니다.
+            RefreshCharacterController();
+
             float h = 0f;
             float v = 0f;
+            float turn = 0f;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
             // 기존 Input Manager의 키보드 입력 처리
@@ -74,6 +106,12 @@ namespace Simulation
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) h += 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) h -= 1f;
+
+            // VR의 왼쪽 스틱 회전에 대응하는 키보드 회전(Q/E)입니다.
+            // 이게 없으면 카메라 방향이 고정된 채로 A/D로만 미끄러지듯
+            // 이동하게 되어, VR처럼 자유롭게 방향을 바꿀 수 없습니다.
+            if (Input.GetKey(KeyCode.E)) turn += 1f;
+            if (Input.GetKey(KeyCode.Q)) turn -= 1f;
 #endif
 
 #if ENABLE_INPUT_SYSTEM
@@ -86,21 +124,55 @@ namespace Simulation
                 if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) v -= 1f;
                 if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) h += 1f;
                 if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) h -= 1f;
+
+                // VR의 왼쪽 스틱 회전에 대응하는 키보드 회전(Q/E)입니다.
+                if (keyboard.eKey.isPressed) turn += 1f;
+                if (keyboard.qKey.isPressed) turn -= 1f;
             }
 
-            // XR 왼손 컨트롤러의 기본 2D 스틱 입력 처리
-            var leftHand = UnityEngine.InputSystem.XR.XRController.leftHand;
+            // 오른쪽 스틱은 이동, 왼쪽 스틱 좌우는 회전에 사용합니다.
+            var rightHand = UnityEngine.InputSystem.XR.XRController.rightHand;
 
-            if (leftHand != null)
+            if (rightHand != null)
             {
                 Vector2 moveInput =
-                    leftHand.TryGetChildControl<Vector2Control>("primary2DAxis")?.ReadValue()
+                    rightHand.TryGetChildControl<Vector2Control>("primary2DAxis")?.ReadValue()
                     ?? Vector2.zero;
 
                 h += moveInput.x;
                 v += moveInput.y;
             }
 #endif
+
+            // OpenXR/Quest 장치는 Input System의 XRController 정적 참조가
+            // 생성되지 않는 경우가 있으므로 XR InputDevice도 직접 읽습니다.
+            UnityEngine.XR.InputDevice rightDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+            if (
+                Mathf.Abs(h) <= stickDeadzone &&
+                Mathf.Abs(v) <= stickDeadzone &&
+                rightDevice.TryGetFeatureValue(
+                    UnityEngine.XR.CommonUsages.primary2DAxis,
+                    out Vector2 rightAxis
+                )
+            )
+            {
+                h = rightAxis.x;
+                v = rightAxis.y;
+            }
+
+            UnityEngine.XR.InputDevice leftDevice =
+                InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            if (leftDevice.TryGetFeatureValue(
+                UnityEngine.XR.CommonUsages.primary2DAxis,
+                out Vector2 leftAxis
+            ))
+            {
+                turn = Mathf.Abs(leftAxis.x) > stickDeadzone ? leftAxis.x : 0f;
+            }
+
+            if (Mathf.Abs(h) <= stickDeadzone) h = 0f;
+            if (Mathf.Abs(v) <= stickDeadzone) v = 0f;
 
             // 입력이 일정 크기 이상일 때만 이동 처리
             if (Mathf.Abs(h) > 0.1f || Mathf.Abs(v) > 0.1f)
@@ -126,8 +198,56 @@ namespace Simulation
                     moveDir.Normalize();
                 }
 
-                transform.position += moveDir * moveSpeed * Time.deltaTime;
+                MovePlayer(moveDir * moveSpeed * Time.deltaTime);
             }
+
+            if (Mathf.Abs(turn) > 0f)
+            {
+                RotatePlayer(turn * turnSpeed * Time.deltaTime);
+            }
+        }
+
+        private void MovePlayer(Vector3 movement)
+        {
+            // VR 식당은 평면 이동 씬입니다. 바닥 MeshCollider가 누락되거나
+            // 한 프레임 늦게 생성돼도 XR Origin이 지하로 내려가지 않게 합니다.
+            movement.y = 0f;
+
+            if (characterController != null && characterController.enabled)
+            {
+                characterController.Move(movement);
+
+                Vector3 groundedPosition = transform.position;
+                groundedPosition.y = locomotionRootY;
+                transform.position = groundedPosition;
+                return;
+            }
+
+            transform.position += movement;
+
+            Vector3 flatPosition = transform.position;
+            flatPosition.y = locomotionRootY;
+            transform.position = flatPosition;
+        }
+
+        private void RotatePlayer(float degrees)
+        {
+            Vector3 pivot = xrCamera != null ? xrCamera.position : transform.position;
+            transform.RotateAround(pivot, Vector3.up, degrees);
+        }
+
+        private void RefreshCharacterController()
+        {
+            if (characterController == null || xrCamera == null) return;
+
+            Vector3 localCamera = transform.InverseTransformPoint(xrCamera.position);
+            float height = Mathf.Max(1f, localCamera.y);
+            characterController.height = height;
+            characterController.center = new Vector3(
+                localCamera.x,
+                height * 0.5f,
+                localCamera.z
+            );
         }
 
         /// <summary>
@@ -139,8 +259,20 @@ namespace Simulation
         /// </summary>
         private void ApplyCameraHeight()
         {
-            if (!applyCameraHeight) return;
+            if (!applyCameraHeight || XRSettings.isDeviceActive) return;
             if (xrCamera == null) return;
+
+#if ENABLE_INPUT_SYSTEM
+            // Quest Link/OpenXR 세션 상태가 전환되는 순간에도 추적 카메라의
+            // Transform을 수동으로 덮어쓰지 않습니다. 위치와 회전은
+            // TrackedPoseDriver가 Before Render 단계까지 갱신합니다.
+            var trackedPoseDriver =
+                xrCamera.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+            if (trackedPoseDriver != null && trackedPoseDriver.enabled)
+            {
+                return;
+            }
+#endif
 
             Vector3 pos = xrCamera.localPosition;
             pos.y = cameraHeight;

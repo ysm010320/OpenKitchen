@@ -1,65 +1,138 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.UI;
+using Unity.XR.CoreUtils;
 
 namespace Simulation
 {
     public partial class SimulationRunner
     {
-        private int readyFoodSlotIndex;
+        private const int KitchenReadyPlateCount = 5;
+        private const float KitchenReadyFoodLift = 0.009f;
+        private static readonly string[] GuestFarewellLines =
+        {
+            "잘 먹었습니다!",
+            "오 맛있었어요!",
+            "담에 또 올께요!"
+        };
+        private const float GuestFarewellLineDuration = 1.6f;
+        private static readonly string[] DelayDialogueLines =
+        {
+            "오래걸리네..",
+            "늦게 나오나봐.."
+        };
+        private const float DelayDialogueDuration = 2f;
+        private const float DelayGraceSeconds = 10f;
+        // 일반(돌발상황 미선정) 손님의 퇴장 기준 = 위자드에서 설정한 돌발상황 제한시간 + 이 값.
+        private const float GeneralExitExtraSeconds = 30f;
+        private const float DefaultComplaintTimeLimit = 30f;
+        private static readonly Color PanelNormalFillColor = new Color(1f, 0.55f, 0.12f, 1f);
+        private static readonly Color PanelNormalBackgroundColor = new Color(0.06f, 0.08f, 0.12f, 0.94f);
+        private static readonly Color PanelDelayedFillColor = new Color(0.85f, 0.16f, 0.16f, 1f);
+        private static readonly Color PanelDelayedBackgroundColor = new Color(0.3f, 0.05f, 0.05f, 0.94f);
+        private static readonly Vector3[] KitchenReadyPlateLocalPositions =
+        {
+            new Vector3(3.201f, -0.106f, 1.711f),
+            new Vector3(3.201f, -0.106f, 2.178f),
+            new Vector3(3.201f, -0.106f, 2.690f),
+            new Vector3(3.201f, -0.106f, 3.139f),
+            new Vector3(3.201f, -0.106f, 3.616f)
+        };
+        private readonly List<Transform> kitchenReadyPlateSlots =
+            new List<Transform>();
+        private readonly Queue<(TableOrderData order, FoodOrderUnit unit)>
+            waitingReadyFoodUnits =
+                new Queue<(TableOrderData order, FoodOrderUnit unit)>();
         private readonly Dictionary<int, GameObject> tableOrderPanelObjects =
             new Dictionary<int, GameObject>();
         private readonly Dictionary<int, Text> tableOrderPanelTexts =
             new Dictionary<int, Text>();
         private readonly Dictionary<int, Image> tableOrderPanelFills =
             new Dictionary<int, Image>();
+        private readonly Dictionary<int, Image> tableOrderPanelBackgrounds =
+            new Dictionary<int, Image>();
         private GameObject simulationDashboardObject;
         private Text simulationDashboardTitle;
         private Text simulationDashboardBody;
         private Image simulationDashboardBackground;
 
-        private IEnumerator CookSingleTableOrder(TableOrderData order)
+        private GameObject revenueDashboardObject;
+        private Text revenueDashboardTitle;
+        private Text revenueDashboardBody;
+        private float liveRevenueTotal;
+        private int liveOrderedDishCount;
+
+        /// <summary>주문에 포함된 요리마다 각각의 조리 코루틴을 시작합니다.</summary>
+        private void StartCookingOrder(TableOrderData order)
         {
-            if (order == null || order.isCooking || order.isReady)
-            {
-                yield break;
-            }
-
-            order.cookElapsed = 0f;
-            order.isCooking = true;
-            order.isReady = false;
-
-            Debug.Log(
-                $"[Cooking] Table_{order.tableId} {order.menuName} " +
-                $"조리 시작 ({order.cookDuration:0.#}초)"
-            );
-
-            while (order.cookElapsed < order.cookDuration)
-            {
-                order.cookElapsed += Time.deltaTime;
-                yield return null;
-            }
-
-            order.cookElapsed = order.cookDuration;
-            order.isCooking = false;
-            order.isReady = true;
-            CreateReadyFoodForOrder(order);
-
-            Debug.Log(
-                $"[Cooking] Table_{order.tableId} {order.menuName} 완료"
-            );
-        }
-
-        private void CreateReadyFoodForOrder(TableOrderData order)
-        {
-            if (order == null || order.foodObject != null)
+            if (order == null)
             {
                 return;
             }
 
+            order.cookingStartedAt = Time.time;
+
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit == null) continue;
+                StartCoroutine(CookSingleUnit(order, unit));
+            }
+        }
+
+        private IEnumerator CookSingleUnit(TableOrderData order, FoodOrderUnit unit)
+        {
+            if (unit == null || unit.isCooking || unit.isReady)
+            {
+                yield break;
+            }
+
+            unit.cookElapsed = 0f;
+            unit.isCooking = true;
+            unit.isReady = false;
+
+            Debug.Log(
+                $"[Cooking] Table_{order.tableId} {unit.menuName} " +
+                $"조리 시작 ({unit.cookDuration:0.#}초)"
+            );
+
+            while (unit.cookElapsed < unit.cookDuration)
+            {
+                unit.cookElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            unit.cookElapsed = unit.cookDuration;
+            unit.isCooking = false;
+            unit.isReady = true;
+            CreateReadyFoodForUnit(order, unit);
+
+            Debug.Log(
+                $"[Cooking] Table_{order.tableId} {unit.menuName} 완료"
+            );
+        }
+
+        private void CreateReadyFoodForUnit(TableOrderData order, FoodOrderUnit unit)
+        {
+            if (order == null || unit == null || unit.foodObject != null)
+            {
+                return;
+            }
+
+            int kitchenSlot = GetFreeKitchenReadyPlateSlot();
+            if (kitchenSlot < 0)
+            {
+                if (!waitingReadyFoodUnits.Contains((order, unit)))
+                    waitingReadyFoodUnits.Enqueue((order, unit));
+                Debug.Log($"[Cooking] Table_{order.tableId} 완성 음식 접시 대기 중");
+                return;
+            }
+
             GameObject food;
-            string menu = order.menuName ?? "메뉴";
+            string menu = unit.menuName ?? "메뉴";
 
             GameObject mappedPrefab = GetFoodPrefab(menu);
 
@@ -72,29 +145,17 @@ namespace Simulation
                 food = CreateMenuVisual(menu);
             }
 
-            food.name = $"ReadyFood_Table_{order.tableId}_{menu}";
-
-            Transform basis = foodSpawnPoint != null
-                ? foodSpawnPoint
-                : transform;
-
-            int column = readyFoodSlotIndex % 4;
-            int row = readyFoodSlotIndex / 4;
-            Vector3 basePosition = foodSpawnPoint != null
-                ? foodSpawnPoint.position
-                : transform.position + Vector3.up;
-
-            food.transform.position =
-                basePosition +
-                basis.right * ((column - 1.5f) * 0.8f) +
-                basis.forward * (row * 0.8f);
-            readyFoodSlotIndex++;
+            food.name = $"ReadyFood_Table_{order.tableId}_Seat_{unit.guestSeatIndex}_{menu}";
 
             Bounds foodBounds = GetRendererBounds(food);
-            float counterTop = GetKitchenCounterTop();
-            food.transform.position += Vector3.up *
-                (counterTop + foodSpawnHeightOffset - foodBounds.min.y);
-
+            Transform readyPlate = kitchenReadyPlateSlots[kitchenSlot];
+            Vector3 readyFoodPosition = readyPlate.position +
+                                        Vector3.up *
+                                        (KitchenReadyFoodLift + foodSpawnHeightOffset);
+            food.transform.position += new Vector3(
+                readyFoodPosition.x - foodBounds.center.x,
+                readyFoodPosition.y - foodBounds.min.y,
+                readyFoodPosition.z - foodBounds.center.z);
             foodBounds = GetRendererBounds(food);
             SphereCollider touchCollider =
                 food.GetComponent<SphereCollider>();
@@ -125,6 +186,7 @@ namespace Simulation
 
             item.runner = this;
             item.tableId = order.tableId;
+            item.unit = unit;
 
             Collider[] foodColliders =
                 food.GetComponentsInChildren<Collider>(true);
@@ -142,39 +204,184 @@ namespace Simulation
 
                 colliderItem.runner = this;
                 colliderItem.tableId = order.tableId;
+                colliderItem.unit = unit;
             }
 
-            CreateFoodPickupButton(food.transform, menu, order.tableId);
-            order.foodObject = food;
+            CreateFoodPickupButton(food.transform, menu, order.tableId, unit);
+
+            XRSimpleInteractable interactable = food.GetComponent<XRSimpleInteractable>();
+            if (interactable == null)
+            {
+                interactable = food.AddComponent<XRSimpleInteractable>();
+            }
+            int pickupTableId = order.tableId;
+            interactable.selectEntered.AddListener(args =>
+                PickupTableOrder(
+                    pickupTableId,
+                    unit,
+                    FindHandRoot(args.interactorObject.transform)));
+
+            unit.foodObject = food;
+            unit.readyKitchenSlotIndex = kitchenSlot;
+        }
+
+        private int GetFreeKitchenReadyPlateSlot()
+        {
+            EnsureKitchenReadyPlateSlots();
+            for (int slot = 0; slot < kitchenReadyPlateSlots.Count; slot++)
+            {
+                bool occupied = false;
+                foreach (TableOrderData order in tableOrders.Values)
+                {
+                    if (order == null) continue;
+                    foreach (FoodOrderUnit unit in order.units)
+                    {
+                        if (unit != null && unit.foodObject != null &&
+                            unit.readyKitchenSlotIndex == slot)
+                        {
+                            occupied = true;
+                            break;
+                        }
+                    }
+                    if (occupied) break;
+                }
+                if (!occupied) return slot;
+            }
+            return -1;
+        }
+
+        private void EnsureKitchenReadyPlateSlots()
+        {
+            kitchenReadyPlateSlots.RemoveAll(slot => slot == null);
+            if (kitchenReadyPlateSlots.Count == KitchenReadyPlateCount) return;
+
+            kitchenReadyPlateSlots.Clear();
+            HashSet<Transform> uniquePlates = new HashSet<Transform>();
+            foreach (Renderer renderer in FindObjectsByType<Renderer>(
+                         FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                Transform current = renderer.transform;
+                while (current != null)
+                {
+                    if (current.name.StartsWith("SM_Plate_03_URP",
+                            System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        uniquePlates.Add(current);
+                        break;
+                    }
+                    current = current.parent;
+                }
+            }
+
+            // 같은 부모 아래에 사용자가 배치한 SM_Plate_03_URP 다섯 개만 사용합니다.
+            // Local Position은 부모 기준이므로 서로 다른 가구/선반의 접시를 섞으면 안 됩니다.
+            Dictionary<int, List<Transform>> plateGroups =
+                new Dictionary<int, List<Transform>>();
+            foreach (Transform plate in uniquePlates)
+            {
+                int parentId = plate.parent != null ? plate.parent.GetInstanceID() : 0;
+                if (!plateGroups.TryGetValue(parentId, out List<Transform> group))
+                {
+                    group = new List<Transform>();
+                    plateGroups.Add(parentId, group);
+                }
+                group.Add(plate);
+            }
+
+            foreach (List<Transform> group in plateGroups.Values)
+            {
+                List<Transform> matchedSlots = new List<Transform>();
+                List<Transform> unmatchedPlates = new List<Transform>(group);
+                foreach (Vector3 targetLocalPosition in KitchenReadyPlateLocalPositions)
+                {
+                    Transform matched = null;
+                    float closestDistance = 0.03f;
+                    foreach (Transform candidate in unmatchedPlates)
+                    {
+                        float distance = Vector3.Distance(
+                            candidate.localPosition, targetLocalPosition);
+                        if (distance <= closestDistance)
+                        {
+                            closestDistance = distance;
+                            matched = candidate;
+                        }
+                    }
+
+                    if (matched == null) break;
+                    matchedSlots.Add(matched);
+                    unmatchedPlates.Remove(matched);
+                }
+
+                if (matchedSlots.Count == KitchenReadyPlateCount)
+                {
+                    kitchenReadyPlateSlots.AddRange(matchedSlots);
+                    Debug.Log(
+                        "[Cooking] 지정한 주방 SM_Plate_03_URP 접시 5개를 " +
+                        "완성 음식 슬롯으로 연결했습니다.");
+                    return;
+                }
+            }
+
+            // 엉뚱한 선반 접시에 생성하는 것보다 대기열에 유지하는 편이 안전합니다.
+            Debug.LogError(
+                "[Cooking] 지정 좌표의 SM_Plate_03_URP 접시 5개를 같은 부모에서 " +
+                "찾지 못했습니다. 완성 음식은 잘못된 위치에 생성하지 않고 대기합니다.");
+        }
+
+        private void FillNextWaitingReadyFood()
+        {
+            while (waitingReadyFoodUnits.Count > 0)
+            {
+                if (GetFreeKitchenReadyPlateSlot() < 0) return;
+                (TableOrderData order, FoodOrderUnit unit) next = waitingReadyFoodUnits.Dequeue();
+                if (next.order == null || next.unit == null || next.unit.isServed ||
+                    next.order.incidentFailed || next.unit.foodObject != null ||
+                    !tableOrders.ContainsKey(next.order.tableId))
+                    continue;
+                CreateReadyFoodForUnit(next.order, next.unit);
+                return;
+            }
         }
 
         private void UpdateReadyFoodPickupInput()
         {
-            if (heldTableOrderId >= 0 || Camera.main == null)
+            if (
+                (rightHandFood.isHolding && leftHandFood.isHolding) ||
+                Camera.main == null
+            )
             {
                 return;
             }
 
-            bool clicked = false;
+            Ray ray;
+
+            // VR 컨트롤러 검지 트리거가 눌렸으면 컨트롤러가 가리키는
+            // 방향으로, 아니면 마우스 클릭 시 화면 중앙 방향으로
+            // 레이캐스트합니다. 기존에는 마우스 클릭만 확인해서
+            // VR에서는 음식을 절대 집을 수 없었습니다.
+            if (!XRControllerInputBootstrap.TryGetTriggerRayThisFrame(out ray))
+            {
+                bool clicked = false;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            clicked |= Input.GetMouseButtonDown(0);
+                clicked |= Input.GetMouseButtonDown(0);
 #endif
 
 #if ENABLE_INPUT_SYSTEM
-            clicked |=
-                UnityEngine.InputSystem.Mouse.current != null &&
-                UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
+                clicked |=
+                    UnityEngine.InputSystem.Mouse.current != null &&
+                    UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame;
 #endif
 
-            if (!clicked)
-            {
-                return;
-            }
+                if (!clicked)
+                {
+                    return;
+                }
 
-            Ray ray = Camera.main.ScreenPointToRay(
-                new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
-            );
+                ray = Camera.main.ScreenPointToRay(
+                    new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
+                );
+            }
 
             RaycastHit[] hits = Physics.RaycastAll(
                 ray,
@@ -198,7 +405,7 @@ namespace Simulation
                     continue;
                 }
 
-                PickupTableOrder(item.tableId);
+                PickupTableOrder(item.tableId, item.unit);
                 break;
             }
         }
@@ -255,7 +462,7 @@ namespace Simulation
             foreach (Renderer renderer in table.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer.GetComponentInParent<Canvas>() != null ||
-                    (heldFoodObj != null && renderer.transform.IsChildOf(heldFoodObj.transform)))
+                    IsHeldFoodRenderer(renderer))
                 {
                     continue;
                 }
@@ -267,31 +474,50 @@ namespace Simulation
             return top;
         }
 
+        private bool IsHeldFoodRenderer(Renderer renderer)
+        {
+            return (rightHandFood.foodObj != null &&
+                    renderer.transform.IsChildOf(rightHandFood.foodObj.transform)) ||
+                   (leftHandFood.foodObj != null &&
+                    renderer.transform.IsChildOf(leftHandFood.foodObj.transform));
+        }
+
         private GameObject GetFoodPrefab(string menu)
         {
-            if (menu.Contains("버거"))
+            if (string.IsNullOrWhiteSpace(menu)) return null;
+            string normalizedMenu = menu.Trim().ToLowerInvariant();
+
+            // Wizard 메뉴 표의 6개 항목을 우선 정확하게 매핑한다.
+            if (menu.Contains("기본 치킨") || normalizedMenu.Contains("chickenprefab"))
+            {
+                return basicChickenFoodPrefab;
+            }
+
+            if (menu.Contains("버거") || normalizedMenu.Contains("burger"))
             {
                 return burgerFoodPrefab;
             }
 
-            if (menu.Contains("소고기") || menu.Contains("비프"))
+            if (menu.Contains("소고기") || menu.Contains("비프") ||
+                normalizedMenu.Contains("beef"))
             {
                 return beefDishFoodPrefab;
             }
 
-            if (menu.Contains("치킨"))
+            if (menu.Contains("치킨") || normalizedMenu.Contains("chicken"))
             {
                 return chickenDishFoodPrefab != null
                     ? chickenDishFoodPrefab
-                    : chickenPrefab;
+                    : basicChickenFoodPrefab;
             }
 
-            if (menu.Contains("생선") || menu.Contains("대구"))
+            if (menu.Contains("생선") || menu.Contains("대구") ||
+                normalizedMenu.Contains("fish") || normalizedMenu.Contains("cod"))
             {
                 return fishDishFoodPrefab;
             }
 
-            if (menu.Contains("문어"))
+            if (menu.Contains("문어") || normalizedMenu.Contains("octopus"))
             {
                 return octopusDishFoodPrefab;
             }
@@ -340,7 +566,8 @@ namespace Simulation
         private void CreateFoodPickupButton(
             Transform parent,
             string menu,
-            int tableId
+            int tableId,
+            FoodOrderUnit unit
         )
         {
             GameObject canvasObject = new GameObject("FoodPickupButton");
@@ -352,6 +579,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 160;
             canvasObject.AddComponent<GraphicRaycaster>();
+            canvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
             RectTransform rect = canvasObject.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(260f, 110f);
 
@@ -360,7 +588,7 @@ namespace Simulation
 
             Button button = canvasObject.AddComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(() => PickupTableOrder(tableId));
+            button.onClick.AddListener(() => PickupTableOrder(tableId, unit));
 
             BoxCollider collider = canvasObject.AddComponent<BoxCollider>();
             collider.isTrigger = true;
@@ -369,6 +597,7 @@ namespace Simulation
             ReadyFoodItem pickup = canvasObject.AddComponent<ReadyFoodItem>();
             pickup.runner = this;
             pickup.tableId = tableId;
+            pickup.unit = unit;
             canvasObject.AddComponent<FoodPickupButtonBillboard>();
 
             GameObject textObject = new GameObject("Text");
@@ -420,9 +649,53 @@ namespace Simulation
                     state = "완료";
                 }
 
+                // 메뉴 조리시간보다 10초 지나면 그라데이션으로 점점 빨갛게,
+                // 거기서 (위자드에 설정된 돌발상황 제한시간 + 30초)를 더 넘기면 일반 손님도 퇴장합니다.
+                // 돌발상황이 뜬 테이블은 그라데이션 없이 바로 새빨갛게 표시합니다.
+                float elapsedCookTime = order.cookingStartedAt >= 0f
+                    ? Time.time - order.cookingStartedAt
+                    : 0f;
+                float delayStart = order.cookDuration + DelayGraceSeconds;
+                float generalLeaveWindow = GetConfiguredComplaintTimeLimit() + GeneralExitExtraSeconds;
+                float delayEnd = delayStart + generalLeaveWindow;
+                bool isDelayed = !order.isServed && elapsedCookTime > delayStart;
+                float delayRatio = order.incidentTriggered
+                    ? 1f
+                    : (order.isServed
+                        ? 0f
+                        : Mathf.Clamp01((elapsedCookTime - delayStart) / generalLeaveWindow));
+
                 tableOrderPanelFills[order.tableId].fillAmount = progress;
+                tableOrderPanelFills[order.tableId].color =
+                    Color.Lerp(PanelNormalFillColor, PanelDelayedFillColor, delayRatio);
+                tableOrderPanelBackgrounds[order.tableId].color =
+                    Color.Lerp(PanelNormalBackgroundColor, PanelDelayedBackgroundColor, delayRatio);
                 tableOrderPanelTexts[order.tableId].text =
-                    $"Table_{order.tableId}\n{order.menuName}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
+                    $"Table_{order.tableId}\n{order.BuildSummary(true)}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
+
+                if (isDelayed && !order.delayDialogueShown)
+                {
+                    order.delayDialogueShown = true;
+                    TestGuest delayedGuest = activeGuests.Find(guest =>
+                        guest != null && guest.currentTableId == order.tableId);
+                    if (delayedGuest != null)
+                    {
+                        string delayLine =
+                            DelayDialogueLines[UnityEngine.Random.Range(0, DelayDialogueLines.Length)];
+                        StartCoroutine(ShowDelayDialogue(delayedGuest, delayLine));
+                    }
+                }
+
+                // 돌발상황으로 선택되지 않은 일반 테이블은 자체 30초 유예가 끝나면 퇴장시킵니다.
+                // 돌발상황이 이미 뜬 테이블은 그쪽 자체 제한시간 로직에 맡깁니다.
+                bool generalTimeoutExceeded = !order.isServed && !order.isFinished &&
+                    !order.incidentTriggered && !order.incidentFailed &&
+                    elapsedCookTime >= delayEnd;
+                if (generalTimeoutExceeded)
+                {
+                    order.incidentFailed = true;
+                    StartCoroutine(HandleGeneralDelayExit(order));
+                }
 
                 GameObject panel = tableOrderPanelObjects[order.tableId];
                 if (Camera.main != null)
@@ -437,11 +710,104 @@ namespace Simulation
             }
         }
 
+        private IEnumerator ShowDelayDialogue(TestGuest guest, string line)
+        {
+            if (guest == null) yield break;
+
+            CreateGuestSubtitleUI(guest.transform);
+            ShowGuestSubtitle($"손님: {line}");
+            yield return new WaitForSeconds(DelayDialogueDuration);
+            HideGuestSubtitle();
+        }
+
+        /// <summary>
+        /// 돌발상황이든 일반 지연이든, 손님이 음식을 못 먹고 나갈 때 화면 중앙에
+        /// "Table_N 서빙 실패" 자막을 잠깐 띄웁니다. 퇴장 애니메이션과 별개로 진행됩니다.
+        /// </summary>
+        private void ShowServingFailureCaption(int tableId)
+        {
+            servingFailureCount++;
+            StartCoroutine(ShowServingFailureCaptionRoutine(tableId));
+        }
+
+        private IEnumerator ShowServingFailureCaptionRoutine(int tableId)
+        {
+            ShowSubtitle($"Table_{tableId} 서빙 실패");
+            yield return new WaitForSeconds(ServingFailureCaptionDuration);
+            HideSubtitle();
+        }
+
+        /// <summary>
+        /// 위자드 "돌발상황 설정"에서 사용자가 정한 제한시간을 그대로 가져옵니다.
+        /// 아직 규칙이 등록되지 않았으면 기본값을 씁니다.
+        /// </summary>
+        private float GetConfiguredComplaintTimeLimit()
+        {
+            if (complaintRules.Count > 0 && complaintRules[0].Command != null)
+            {
+                return Mathf.Max(1f, complaintRules[0].Command.complaintTimeLimit);
+            }
+            return DefaultComplaintTimeLimit;
+        }
+
+        /// <summary>
+        /// 돌발상황으로 선택되지 않은 일반 테이블도 너무 오래 기다리면
+        /// 음식을 못 먹고 화가 나서 퇴장합니다. 돌발상황 실패 퇴장과 동일한 흐름입니다.
+        /// </summary>
+        private IEnumerator HandleGeneralDelayExit(TableOrderData order)
+        {
+            if (order == null) yield break;
+
+            int tableId = order.tableId;
+            List<TestGuest> tableGuests = activeGuests.FindAll(guest =>
+                guest != null && guest.currentTableId == tableId);
+            if (tableGuests.Count == 0) yield break;
+
+            missionFailureMessages.Add($"Table_{tableId} | 음식이 너무 늦게 나와요!");
+            UpdateSimulationDashboard();
+
+            CreateGuestSubtitleUI(tableGuests[0].transform);
+            ShowGuestSubtitle("손님: 너무 오래 걸리네요.. 그냥 갈게요");
+            yield return new WaitForSeconds(GuestFarewellLineDuration);
+            HideGuestSubtitle();
+
+            // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
+            ClearTableOrderVisuals(tableId);
+            ShowServingFailureCaption(tableId);
+
+            int leavingGuests = 0;
+            Vector3 exitPosition = guestSpawnPoint != null
+                ? guestSpawnPoint.position
+                : transform.position;
+
+            foreach (TestGuest guest in tableGuests)
+            {
+                if (guest == null) continue;
+                guest.SetState(GuestState.Leaving);
+                activeGuests.Remove(guest);
+                leavingGuests++;
+                TestGuest leavingGuest = guest;
+                leavingGuest.LeaveRestaurant(exitPosition, () =>
+                {
+                    if (leavingGuest != null) Destroy(leavingGuest.gameObject);
+                    leavingGuests--;
+                });
+            }
+
+            while (leavingGuests > 0) yield return null;
+
+            if (restaurantTables.TryGetValue(tableId, out RestaurantTable table))
+                table.Release();
+            tableOccupancies[tableId] = 0;
+            // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
+            DestroyOrderFoodObjects(order);
+        }
+
         private void UpdateSimulationDashboard()
         {
             EnsureSimulationDashboard();
 
-            bool missionFailed = failedComplaintCount > 0;
+            bool missionFailed = servingFailureCount > 0;
             simulationDashboardTitle.text = missionFailed
                 ? "미션 실패"
                 : "레스토랑 운영 현황";
@@ -453,7 +819,8 @@ namespace Simulation
                 : new Color(0.035f, 0.05f, 0.08f, 0.92f);
 
             System.Text.StringBuilder body = new System.Text.StringBuilder();
-            body.AppendLine($"돌발상황  성공 {resolvedComplaintCount}  |  실패 {failedComplaintCount}");
+            body.AppendLine(
+                $"돌발상황  성공 {resolvedComplaintCount}  |  실패 {failedComplaintCount}  |  서빙실패 {servingFailureCount}");
             body.AppendLine("────────────────────");
 
             if (tableOrders.Count == 0)
@@ -476,7 +843,7 @@ namespace Simulation
                     string state = order.isCooking ? $"조리 {percent}%" : "주문 접수";
                     if (order.isReady) state = order.isServed ? "식사 중" : "서빙 대기";
                     if (order.isFinished) state = "완료";
-                    body.AppendLine($"Table_{tableId}  {order.menuName}  |  {state}");
+                    body.AppendLine($"Table_{tableId}  {order.BuildSummary(true)}  |  {state}");
                 }
             }
 
@@ -497,14 +864,22 @@ namespace Simulation
         {
             if (simulationDashboardObject != null)
             {
+                AttachDashboardToVrCamera();
                 return;
             }
 
             simulationDashboardObject = new GameObject("SimulationDashboard");
             Canvas canvas = simulationDashboardObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 500;
             simulationDashboardObject.AddComponent<CanvasScaler>();
+            simulationDashboardObject.AddComponent<
+                UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect =
+                simulationDashboardObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(430f, 330f);
+            AttachDashboardToVrCamera();
 
             GameObject panel = new GameObject("Panel");
             panel.transform.SetParent(simulationDashboardObject.transform, false);
@@ -546,6 +921,142 @@ namespace Simulation
             simulationDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             simulationDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
             simulationDashboardBody.raycastTarget = false;
+        }
+
+        /// <summary>운영 현황을 HMD 시야 왼쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
+        private void AttachDashboardToVrCamera()
+        {
+            if (simulationDashboardObject == null) return;
+
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude);
+            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
+                ? xrOrigin.Camera
+                : Camera.main;
+            if (vrCamera == null) return;
+
+            RectTransform dashboardRect =
+                simulationDashboardObject.GetComponent<RectTransform>();
+            if (dashboardRect.parent != vrCamera.transform)
+            {
+                dashboardRect.SetParent(vrCamera.transform, false);
+            }
+
+            dashboardRect.localPosition = new Vector3(-0.48f, -0.08f, 1.25f);
+            dashboardRect.localRotation = Quaternion.identity;
+            dashboardRect.localScale = Vector3.one * 0.00135f;
+        }
+
+        /// <summary>주문이 접수될 때마다 등록된 메뉴 가격으로 실시간 매출을 누적합니다.</summary>
+        private void AddOrderRevenue(TableOrderData order)
+        {
+            if (order == null) return;
+
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit == null || string.IsNullOrWhiteSpace(unit.menuName)) continue;
+                liveRevenueTotal += GetSavedMenuPrice(unit.menuName);
+                liveOrderedDishCount++;
+            }
+        }
+
+        private void UpdateRevenueDashboard()
+        {
+            EnsureRevenueDashboard();
+
+            revenueDashboardBody.text =
+                $"총 매출  {liveRevenueTotal:N0}원\n" +
+                $"주문 요리  {liveOrderedDishCount:N0}개";
+        }
+
+        private void EnsureRevenueDashboard()
+        {
+            if (revenueDashboardObject != null)
+            {
+                AttachRevenueDashboardToVrCamera();
+                return;
+            }
+
+            revenueDashboardObject = new GameObject("RevenueDashboard");
+            Canvas canvas = revenueDashboardObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 500;
+            revenueDashboardObject.AddComponent<CanvasScaler>();
+            revenueDashboardObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect =
+                revenueDashboardObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(430f, 330f);
+            AttachRevenueDashboardToVrCamera();
+
+            GameObject panel = new GameObject("Panel");
+            panel.transform.SetParent(revenueDashboardObject.transform, false);
+            RectTransform panelRect = panel.AddComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0f, 1f);
+            panelRect.anchorMax = new Vector2(0f, 1f);
+            panelRect.pivot = new Vector2(0f, 1f);
+            panelRect.anchoredPosition = new Vector2(20f, -20f);
+            panelRect.sizeDelta = new Vector2(430f, 330f);
+            Image background = panel.AddComponent<Image>();
+            // 운영 현황 패널과 같은 어두운 배경에 금색 계열로만 색을 다르게 했습니다.
+            background.color = new Color(0.08f, 0.06f, 0.02f, 0.92f);
+            background.raycastTarget = false;
+
+            GameObject titleObject = new GameObject("Title");
+            titleObject.transform.SetParent(panel.transform, false);
+            RectTransform titleRect = titleObject.AddComponent<RectTransform>();
+            titleRect.anchorMin = new Vector2(0.04f, 0.82f);
+            titleRect.anchorMax = new Vector2(0.96f, 0.97f);
+            titleRect.offsetMin = Vector2.zero;
+            titleRect.offsetMax = Vector2.zero;
+            revenueDashboardTitle = titleObject.AddComponent<Text>();
+            revenueDashboardTitle.font = GetKoreanUIFont();
+            revenueDashboardTitle.text = "매출 현황";
+            revenueDashboardTitle.fontSize = 30;
+            revenueDashboardTitle.fontStyle = FontStyle.Bold;
+            revenueDashboardTitle.alignment = TextAnchor.MiddleLeft;
+            revenueDashboardTitle.color = new Color(1f, 0.82f, 0.25f);
+            revenueDashboardTitle.raycastTarget = false;
+
+            GameObject bodyObject = new GameObject("Body");
+            bodyObject.transform.SetParent(panel.transform, false);
+            RectTransform bodyRect = bodyObject.AddComponent<RectTransform>();
+            bodyRect.anchorMin = new Vector2(0.04f, 0.05f);
+            bodyRect.anchorMax = new Vector2(0.96f, 0.81f);
+            bodyRect.offsetMin = Vector2.zero;
+            bodyRect.offsetMax = Vector2.zero;
+            revenueDashboardBody = bodyObject.AddComponent<Text>();
+            revenueDashboardBody.font = GetKoreanUIFont();
+            revenueDashboardBody.fontSize = 24;
+            revenueDashboardBody.color = Color.white;
+            revenueDashboardBody.alignment = TextAnchor.UpperLeft;
+            revenueDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            revenueDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
+            revenueDashboardBody.raycastTarget = false;
+        }
+
+        /// <summary>매출 현황을 HMD 시야 오른쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
+        private void AttachRevenueDashboardToVrCamera()
+        {
+            if (revenueDashboardObject == null) return;
+
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude);
+            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
+                ? xrOrigin.Camera
+                : Camera.main;
+            if (vrCamera == null) return;
+
+            RectTransform dashboardRect =
+                revenueDashboardObject.GetComponent<RectTransform>();
+            if (dashboardRect.parent != vrCamera.transform)
+            {
+                dashboardRect.SetParent(vrCamera.transform, false);
+            }
+
+            dashboardRect.localPosition = new Vector3(0.48f, -0.08f, 1.25f);
+            dashboardRect.localRotation = Quaternion.identity;
+            dashboardRect.localScale = Vector3.one * 0.00135f;
         }
 
         private void EnsureTableOrderPanel(int tableId)
@@ -600,23 +1111,30 @@ namespace Simulation
             tableOrderPanelObjects[tableId] = panel;
             tableOrderPanelTexts[tableId] = text;
             tableOrderPanelFills[tableId] = fill;
+            tableOrderPanelBackgrounds[tableId] = background;
         }
 
         private void UpdateHeldFoodTableContact()
         {
-            if (heldTableOrderId < 0 || heldFoodObj == null ||
-                !tableOrders.ContainsKey(heldTableOrderId))
+            CheckHandTableContact(rightHandFood);
+            CheckHandTableContact(leftHandFood);
+        }
+
+        private void CheckHandTableContact(HeldFoodSlot slot)
+        {
+            if (slot == null || slot.orderTableId < 0 || slot.foodObj == null ||
+                !tableOrders.ContainsKey(slot.orderTableId))
             {
                 return;
             }
 
-            TableOrderData order = tableOrders[heldTableOrderId];
+            TableOrderData order = tableOrders[slot.orderTableId];
             if (!tables.ContainsKey(order.tableId))
             {
                 return;
             }
 
-            Bounds foodBounds = GetRendererBounds(heldFoodObj);
+            Bounds foodBounds = GetRendererBounds(slot.foodObj);
             Collider[] overlaps = Physics.OverlapBox(
                 foodBounds.center,
                 foodBounds.extents + Vector3.one * 0.08f,
@@ -628,7 +1146,7 @@ namespace Simulation
             GameObject targetTable = tables[order.tableId];
             foreach (Collider overlap in overlaps)
             {
-                if (overlap == null || overlap.transform.IsChildOf(heldFoodObj.transform))
+                if (overlap == null || overlap.transform.IsChildOf(slot.foodObj.transform))
                 {
                     continue;
                 }
@@ -636,32 +1154,47 @@ namespace Simulation
                 if (overlap.transform == targetTable.transform ||
                     overlap.transform.IsChildOf(targetTable.transform))
                 {
-                    ServeTableOrder(order.tableId);
+                    ServeHeldFood(slot, order.tableId);
                     return;
                 }
             }
         }
 
-        public void PickupTableOrder(int tableId)
+        /// <summary>
+        /// 완성된 요리 하나를 집습니다. 어느 손으로 집었는지는 handOrigin으로 판단하고,
+        /// 지정할 수 없으면 비어 있는 손 중 하나(오른손 우선)를 사용합니다.
+        /// 양손이 모두 차 있으면 아무 일도 일어나지 않습니다.
+        /// </summary>
+        public void PickupTableOrder(int tableId, FoodOrderUnit unit, Transform handOrigin = null)
         {
-            if (heldTableOrderId >= 0 || !tableOrders.ContainsKey(tableId))
+            if (unit == null || !unit.isReady || unit.isServed || unit.foodObject == null)
             {
                 return;
             }
 
-            TableOrderData order = tableOrders[tableId];
-            if (!order.isReady || order.isServed || order.foodObject == null)
+            if (!tableOrders.ContainsKey(tableId))
             {
                 return;
             }
 
-            heldTableOrderId = tableId;
-            heldFoodObj = order.foodObject;
-            isHoldingFood = true;
-            isFoodServed = false;
+            HeldFoodSlot slot = ResolveFreeHandSlot(handOrigin);
+            if (slot == null)
+            {
+                // 양손이 이미 요리를 들고 있어 더 집을 수 없습니다.
+                return;
+            }
+
+            GameObject food = unit.foodObject;
+            unit.readyKitchenSlotIndex = -1;
+
+            slot.orderTableId = tableId;
+            slot.unit = unit;
+            slot.foodObj = food;
+            slot.isHolding = true;
+            slot.isServed = false;
 
             Rigidbody[] foodBodies =
-                heldFoodObj.GetComponentsInChildren<Rigidbody>(true);
+                food.GetComponentsInChildren<Rigidbody>(true);
 
             foreach (Rigidbody foodBody in foodBodies)
             {
@@ -671,56 +1204,168 @@ namespace Simulation
                 foodBody.angularVelocity = Vector3.zero;
             }
 
-            if (Camera.main != null)
+            Transform holdAnchor = FindFoodHoldAnchor(slot == leftHandFood);
+            if (holdAnchor != null)
             {
-                heldFoodObj.transform.SetParent(Camera.main.transform, false);
-                heldFoodObj.transform.localPosition = new Vector3(0.45f, -0.3f, 0.8f);
+                food.transform.SetParent(holdAnchor, false);
+                food.transform.localPosition = Vector3.zero;
+                food.transform.localRotation = Quaternion.identity;
             }
 
-            ShowSubtitle($"{order.menuName}: Table_{tableId} 주문입니다.");
+            // 집어서 접시가 비는 순간 다음 완성 주문을 해당 접시에 채웁니다.
+            FillNextWaitingReadyFood();
+
+            ShowSubtitle($"{unit.menuName}: Table_{tableId} 주문입니다.");
         }
 
-        private void ServeTableOrder(int tableId)
+        /// <summary>
+        /// handOrigin이 어느 손인지 알 수 있으면 그 손을, 알 수 없거나 이미 차 있으면
+        /// 비어 있는 다른 손을 반환합니다. 양손이 모두 차 있으면 null을 반환합니다.
+        /// </summary>
+        private HeldFoodSlot ResolveFreeHandSlot(Transform handOrigin)
         {
-            if (
-                heldTableOrderId < 0 ||
-                !tableOrders.ContainsKey(heldTableOrderId)
-            )
+            bool? preferLeft = null;
+            if (handOrigin != null)
+            {
+                string handName = handOrigin.name;
+                if (handName.IndexOf("Left", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    preferLeft = true;
+                }
+                else if (handName.IndexOf("Right", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    preferLeft = false;
+                }
+            }
+
+            if (preferLeft == true && !leftHandFood.isHolding) return leftHandFood;
+            if (preferLeft == false && !rightHandFood.isHolding) return rightHandFood;
+
+            if (!rightHandFood.isHolding) return rightHandFood;
+            if (!leftHandFood.isHolding) return leftHandFood;
+            return null;
+        }
+
+        /// <summary>XR 인터랙터의 상위 트랜스폼 중 "Left"/"Right"가 이름에 포함된 컨트롤러 루트를 찾습니다.</summary>
+        private static Transform FindHandRoot(Transform start)
+        {
+            Transform current = start;
+            while (current != null)
+            {
+                if (current.name.IndexOf("Left", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    current.name.IndexOf("Right", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return current;
+                }
+                current = current.parent;
+            }
+            return start;
+        }
+
+        private Transform FindFoodHoldAnchor(bool isLeftHand)
+        {
+            string controllerName = isLeftHand ? "Left Controller" : "Right Controller";
+            string anchorName = isLeftHand ? "Food Hold Anchor Left" : "Food Hold Anchor";
+
+            GameObject controllerObject = GameObject.Find(controllerName);
+            Transform hand = controllerObject != null
+                ? controllerObject.transform
+                : Camera.main != null
+                    ? Camera.main.transform
+                    : transform;
+
+            Transform existing = hand.Find(anchorName);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            GameObject anchorObject = new GameObject(anchorName);
+            Transform anchor = anchorObject.transform;
+            anchor.SetParent(hand, false);
+            anchor.localPosition = new Vector3(0f, 0.02f, 0.12f);
+            anchor.localRotation = Quaternion.Euler(15f, 0f, 0f);
+            return anchor;
+        }
+
+        /// <summary>한쪽 손이 들고 있는 요리 하나를 지정한 테이블의 손님 자리에 내려놓습니다.</summary>
+        private void ServeHeldFood(HeldFoodSlot slot, int tableId)
+        {
+            if (slot == null || !slot.isHolding || slot.orderTableId < 0 ||
+                !tableOrders.ContainsKey(slot.orderTableId))
             {
                 return;
             }
 
-            TableOrderData order = tableOrders[heldTableOrderId];
+            TableOrderData order = tableOrders[slot.orderTableId];
+            FoodOrderUnit unit = slot.unit;
+
+            if (order == null || unit == null || unit.isServed || order.incidentFailed)
+            {
+                return;
+            }
 
             if (tableId != order.tableId)
             {
                 ShowSubtitle(
-                    $"잘못된 테이블입니다. {order.menuName}은 Table_{order.tableId} 주문입니다."
+                    $"잘못된 테이블입니다. {unit.menuName}은 Table_{order.tableId} 주문입니다."
                 );
                 return;
             }
 
-            GameObject targetTable = tables[tableId];
-            float tableTop = GetTableSurfaceTop(targetTable);
-            heldFoodObj.transform.SetParent(targetTable.transform, true);
+            if (!restaurantTables.TryGetValue(tableId,
+                    out RestaurantTable targetTable))
+            {
+                ShowSubtitle($"Table_{tableId} 배치 정보를 찾지 못했습니다.");
+                return;
+            }
 
-            Bounds servedFoodBounds = GetRendererBounds(heldFoodObj);
-            heldFoodObj.transform.position += Vector3.up *
-                (tableTop + 0.04f - servedFoodBounds.min.y);
-            heldFoodObj.transform.position = new Vector3(
-                targetTable.transform.position.x,
-                heldFoodObj.transform.position.y,
-                targetTable.transform.position.z
-            );
+            Transform point = targetTable.GetFoodPoint(unit.guestSeatIndex);
+            if (point == null)
+            {
+                ShowSubtitle(
+                    $"Table_{tableId} Seat_{unit.guestSeatIndex}의 FoodPoint가 없습니다.");
+                return;
+            }
 
-            order.isServed = true;
-            // 제한시간이 끝나기 전에 해당 테이블에 음식이 실제로 놓였을 때 돌발상황 성공을 판정했음.
+            GameObject servedPrefab = GetFoodPrefab(unit.menuName);
+            GameObject servedFood = servedPrefab != null
+                ? Instantiate(servedPrefab, point.position, point.rotation)
+                : CreateMenuVisual(unit.menuName);
+
+            if (servedPrefab == null)
+            {
+                servedFood.transform.SetPositionAndRotation(
+                    point.position, point.rotation);
+            }
+
+            servedFood.name =
+                $"ServedFood_Table_{tableId}_Seat_{unit.guestSeatIndex}_{unit.menuName}";
+            unit.servedFoodObject = servedFood;
+
+            GameObject transportFood = slot.foodObj;
+            unit.foodObject = null;
+            slot.foodObj = null;
+            slot.isHolding = false;
+            slot.isServed = true;
+            slot.orderTableId = -1;
+            slot.unit = null;
+            if (transportFood != null)
+            {
+                transportFood.transform.SetParent(null, true);
+                Destroy(transportFood);
+            }
+
+            unit.isServed = true;
+            // 제한시간이 끝나기 전에 해당 테이블에 요리가 실제로 놓였을 때 돌발상황 성공을 판정했음.
             NotifyFoodServedForComplaint(order.tableId);
-            heldTableOrderId = -1;
-            heldFoodObj = null;
-            isHoldingFood = false;
-            isFoodServed = true;
-            StartCoroutine(EatTableOrder(order));
+
+            // 주문의 요리가 모두 서빙되었을 때만 식사를 시작합니다.
+            // 손님이 여러 명이면 양손으로 나눠 여러 번 왕복해야 모두 서빙됩니다.
+            if (order.isServed)
+            {
+                StartCoroutine(EatTableOrder(order));
+            }
         }
 
         private IEnumerator EatTableOrder(TableOrderData order)
@@ -735,16 +1380,40 @@ namespace Simulation
             foreach (TestGuest guest in tableGuests)
             {
                 guest.SetState(GuestState.Eating);
+                guest.PlayEatingAnimation();
             }
 
             if (tableGuests.Count > 0)
             {
                 CreateGuestSubtitleUI(tableGuests[0].transform);
-                ShowGuestSubtitle($"손님: {order.menuName} 잘 먹겠습니다!");
+                ShowGuestSubtitle($"손님: {order.BuildSummary()} 잘 먹겠습니다!");
             }
 
-            yield return new WaitForSeconds(tableEatingDuration);
+            yield return new WaitForSeconds(ResolveEatingDuration(order));
             HideGuestSubtitle();
+
+            if (order.incidentSucceeded && tableGuests.Count > 0)
+            {
+                CreateGuestSubtitleUI(tableGuests[0].transform);
+                ShowGuestSubtitle("손님: 음식 지연을 빠르게 해결해주셔서 감사합니다!");
+                yield return StartCoroutine(WaitDialogueAdvance(true));
+                HideGuestSubtitle();
+            }
+
+            // 테이블당 한 번, 3가지 작별 인사 중 하나를 무작위로 보여줍니다.
+            if (tableGuests.Count > 0)
+            {
+                CreateGuestSubtitleUI(tableGuests[0].transform);
+                string farewell =
+                    GuestFarewellLines[UnityEngine.Random.Range(0, GuestFarewellLines.Length)];
+                ShowGuestSubtitle($"손님: {farewell}");
+                yield return new WaitForSeconds(GuestFarewellLineDuration);
+                HideGuestSubtitle();
+            }
+
+            // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
+            // 퇴장 애니메이션이 끝날 때까지 기다리지 않습니다.
+            ClearTableOrderVisuals(order.tableId);
 
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null
@@ -786,20 +1455,22 @@ namespace Simulation
             tableOccupancies[order.tableId] = 0;
             order.isEating = false;
             order.isFinished = true;
-            ClearTableOrderAfterGuestsLeave(order.tableId);
+            // 손님이 완전히 자리를 뜬 뒤에 남은 접시를 치웁니다.
+            DestroyOrderFoodObjects(order);
         }
 
         /// <summary>
-        /// 손님이 퇴장한 테이블의 음식, 주문 말풍선, 진행 패널과 주문 데이터를 모두 정리했음.
+        /// 손님이 일어나 나가기 시작하는 시점에 테이블의 음식, 대화창, 주문 진행 패널과
+        /// 주문 데이터를 모두 즉시 정리합니다. 퇴장 애니메이션이 끝나기를 기다리지 않습니다.
         /// 주문 데이터가 남아서 다음 프레임에 패널이 다시 생기는 문제도 막았음.
         /// </summary>
-        private void ClearTableOrderAfterGuestsLeave(int tableId)
+        private void ClearTableOrderVisuals(int tableId)
         {
             TableOrderData order;
-            if (tableOrders.TryGetValue(tableId, out order) && order != null && order.foodObject != null)
+            tableOrders.TryGetValue(tableId, out order);
+            if (order != null)
             {
-                Destroy(order.foodObject);
-                order.foodObject = null;
+                RecordOrderResult(order, !order.incidentFailed);
             }
 
             GameObject panel;
@@ -811,16 +1482,70 @@ namespace Simulation
             tableOrderPanelObjects.Remove(tableId);
             tableOrderPanelTexts.Remove(tableId);
             tableOrderPanelFills.Remove(tableId);
+            tableOrderPanelBackgrounds.Remove(tableId);
             tableOrders.Remove(tableId);
 
-            if (heldTableOrderId == tableId)
+            if (rightHandFood.orderTableId == tableId)
             {
-                heldTableOrderId = -1;
-                heldFoodObj = null;
-                isHoldingFood = false;
+                rightHandFood.orderTableId = -1;
+                rightHandFood.unit = null;
+                rightHandFood.foodObj = null;
+                rightHandFood.isHolding = false;
             }
 
+            if (leftHandFood.orderTableId == tableId)
+            {
+                leftHandFood.orderTableId = -1;
+                leftHandFood.unit = null;
+                leftHandFood.foodObj = null;
+                leftHandFood.isHolding = false;
+            }
+
+            // 대화창도 함께 지워서 손님이 일어난 뒤에 말풍선이 남아있지 않게 합니다.
+            HideGuestSubtitle();
             UpdateSimulationDashboard();
+        }
+
+        private float ResolveEatingDuration(TableOrderData order)
+        {
+            float maxEat = 0f;
+            if (order?.units != null)
+            {
+                for (int i = 0; i < order.units.Count; i++)
+                {
+                    FoodOrderUnit unit = order.units[i];
+                    if (unit != null && unit.eatDuration > 0f)
+                        maxEat = Mathf.Max(maxEat, unit.eatDuration);
+                }
+            }
+
+            if (maxEat > 0f)
+                return Mathf.Max(1f, maxEat);
+            return Mathf.Max(1f, tableEatingDuration);
+        }
+
+        /// <summary>
+        /// 주문에 남아있는 요리 오브젝트(들고 있거나 테이블에 놓인 음식)를 정리합니다.
+        /// 손님이 실제로 자리를 떠난 뒤(퇴장 애니메이션 종료 시점)에 호출합니다.
+        /// </summary>
+        private void DestroyOrderFoodObjects(TableOrderData order)
+        {
+            if (order == null) return;
+
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit == null) continue;
+                if (unit.foodObject != null)
+                {
+                    Destroy(unit.foodObject);
+                    unit.foodObject = null;
+                }
+                if (unit.servedFoodObject != null)
+                {
+                    Destroy(unit.servedFoodObject);
+                    unit.servedFoodObject = null;
+                }
+            }
         }
     }
 }

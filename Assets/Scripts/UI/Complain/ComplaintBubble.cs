@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 using System.Collections;
 
 namespace Simulation
@@ -23,8 +24,6 @@ namespace Simulation
 
         private ComplaintInstance complaint;
         private Camera mainCamera;
-        private Color normalBackgroundColor = new Color(1f, 0.82f, 0.25f, 0.98f);
-        private Coroutine failureColorRoutine;
         private Coroutine successColorRoutine;
         private bool successVisualActive;
 
@@ -39,6 +38,7 @@ namespace Simulation
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 200;
             root.AddComponent<GraphicRaycaster>();
+            root.AddComponent<TrackedDeviceGraphicRaycaster>();
             RectTransform rootRect = root.GetComponent<RectTransform>();
             rootRect.sizeDelta = new Vector2(330f, 170f);
 
@@ -99,12 +99,6 @@ namespace Simulation
             mainCamera = Camera.main;
 
             transform.localPosition = localOffset;
-
-            Image background = GetComponent<Image>();
-            if (background != null)
-            {
-                normalBackgroundColor = background.color;
-            }
 
             if (messageText != null)
             {
@@ -169,32 +163,6 @@ namespace Simulation
             RefreshVisuals();
         }
 
-        public void ShowMissionFailed()
-        {
-            Image background = GetComponent<Image>();
-            if (background != null)
-            {
-                background.color = new Color(1f, 0.3f, 0.3f, 0.98f);
-            }
-
-            if (failureColorRoutine != null)
-            {
-                StopCoroutine(failureColorRoutine);
-            }
-            failureColorRoutine = StartCoroutine(RestoreNormalColorAfterFailure());
-
-            if (messageText != null && complaint != null)
-            {
-                messageText.text = $"{complaint.Message}\n미션 실패";
-            }
-
-            if (stateText != null)
-            {
-                stateText.text = "제한시간 초과";
-            }
-        }
-
-        /// <summary>실패를 잠깐 빨간색으로 알린 뒤 원래 말풍선 색으로 복구했음.</summary>
         /// <summary>돌발상황 대응 성공을 초록색으로 2초 동안 보여준 뒤 말풍선을 없앴음.</summary>
         public void ShowMissionSuccess()
         {
@@ -203,12 +171,6 @@ namespace Simulation
             if (background != null)
             {
                 background.color = new Color(0.25f, 0.85f, 0.38f, 0.98f);
-            }
-
-            if (failureColorRoutine != null)
-            {
-                StopCoroutine(failureColorRoutine);
-                failureColorRoutine = null;
             }
 
             if (successColorRoutine != null)
@@ -233,19 +195,6 @@ namespace Simulation
         {
             yield return new WaitForSeconds(2f);
             Destroy(gameObject);
-        }
-
-        private IEnumerator RestoreNormalColorAfterFailure()
-        {
-            yield return new WaitForSeconds(2f);
-
-            Image background = GetComponent<Image>();
-            if (background != null)
-            {
-                background.color = normalBackgroundColor;
-            }
-
-            failureColorRoutine = null;
         }
 
         /// <summary>
@@ -304,6 +253,11 @@ namespace Simulation
         public ComplaintBubble bubble;
 
         private void OnMouseDown()
+        {
+            bubble?.AcceptComplaint();
+        }
+
+        public void ActivateFromControllerRay()
         {
             bubble?.AcceptComplaint();
         }

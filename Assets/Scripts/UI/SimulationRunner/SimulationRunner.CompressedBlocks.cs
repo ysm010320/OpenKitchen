@@ -66,6 +66,26 @@ namespace Simulation
                     ? candidates[Random.Range(0, candidates.Count)]
                     : Mathf.Clamp(remaining, 1, 6);
 
+                // 빈 좌석이 생기기 전에 손님부터 생성하면 입구에 계속 쌓이거나
+                // 좌석 수보다 큰 팀이 영원히 대기합니다. 입장 전에 맞는 테이블을 확보합니다.
+                int maximumCapacity = 0;
+                foreach (RestaurantTable candidateTable in restaurantTables.Values)
+                {
+                    if (candidateTable != null)
+                        maximumCapacity = Mathf.Max(
+                            maximumCapacity,
+                            Mathf.Min(candidateTable.capacity, candidateTable.seats.Count));
+                }
+                if (maximumCapacity > 0)
+                    teamSize = Mathf.Min(teamSize, maximumCapacity);
+
+                RestaurantTable table = FindBestAvailableTable(teamSize);
+                while (table == null)
+                {
+                    yield return new WaitForSeconds(0.5f);
+                    table = FindBestAvailableTable(teamSize);
+                }
+
                 List<TestGuest> team = new List<TestGuest>(teamSize);
 
                 for (int i = 0; i < teamSize; i++)
@@ -86,13 +106,6 @@ namespace Simulation
 
                 guestTeams.Add(team);
                 Debug.Log($"[GuestArrival] {team.Count}명 팀이 입장했습니다.");
-
-                RestaurantTable table = FindBestAvailableTable(team.Count);
-                while (table == null)
-                {
-                    yield return new WaitForSeconds(0.5f);
-                    table = FindBestAvailableTable(team.Count);
-                }
 
                 yield return StartCoroutine(MoveTeamToTable(team, table));
                 table.ShowOrderButton(GetKoreanUIFont());
@@ -211,26 +224,60 @@ namespace Simulation
                         ? cmd.menuOptions
                         : new string[] { "치킨" };
 
-                int selectedMenuIndex = Random.Range(0, menus.Length);
-                string selectedMenu = menus[selectedMenuIndex];
-
-                float selectedCookTime = 10f;
-                if (
-                    cmd.menuCookTimes != null &&
-                    selectedMenuIndex < cmd.menuCookTimes.Length
-                )
+                // 테이블에 앉은 손님 한 명당 요리 하나를 무작위 메뉴로 배정합니다.
+                // 등록된 메뉴가 여러 개면 같은 테이블 안에서도 서로 다른 요리가 섞여 나올 수 있습니다.
+                int guestCount = Mathf.Max(1, currentTeamGuests.Count);
+                List<FoodOrderUnit> units = new List<FoodOrderUnit>(guestCount);
+                for (int i = 0; i < guestCount; i++)
                 {
-                    selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
+                    int selectedMenuIndex = Random.Range(0, menus.Length);
+                    string selectedMenu = SimulationFoodMenus.Normalize(
+                        menus[selectedMenuIndex]);
+
+                    float selectedCookTime = 10f;
+                    if (
+                        cmd.menuCookTimes != null &&
+                        selectedMenuIndex < cmd.menuCookTimes.Length
+                    )
+                    {
+                        selectedCookTime = cmd.menuCookTimes[selectedMenuIndex];
+                    }
+
+                    float selectedEatTime = 0f;
+                    if (
+                        cmd.menuEatTimes != null &&
+                        selectedMenuIndex < cmd.menuEatTimes.Length &&
+                        cmd.menuEatTimes[selectedMenuIndex] > 0f
+                    )
+                    {
+                        selectedEatTime = cmd.menuEatTimes[selectedMenuIndex];
+                    }
+
+                    TestGuest orderingGuest = i < currentTeamGuests.Count
+                        ? currentTeamGuests[i]
+                        : null;
+
+                    units.Add(new FoodOrderUnit
+                    {
+                        menuName = selectedMenu,
+                        cookDuration = Mathf.Max(1f, selectedCookTime),
+                        eatDuration = selectedEatTime > 0f
+                            ? Mathf.Max(1f, selectedEatTime)
+                            : 0f,
+                        guestSeatIndex = orderingGuest != null
+                            ? orderingGuest.seatIndex
+                            : i
+                    });
                 }
 
                 TableOrderData newOrder = new TableOrderData
                 {
                     tableId = requestedTable.tableId,
-                    menuName = selectedMenu,
-                    cookDuration = Mathf.Max(1f, selectedCookTime)
+                    units = units
                 };
 
                 tableOrders[requestedTable.tableId] = newOrder;
+                AddOrderRevenue(newOrder);
                 foreach (TestGuest guest in currentTeamGuests)
                 {
                     if (guest != null)
@@ -238,14 +285,15 @@ namespace Simulation
                         guest.BeginWaitingForFood();
                     }
                 }
-                StartCoroutine(CookSingleTableOrder(newOrder));
+                StartCookingOrder(newOrder);
 
-                ShowGuestSubtitle($"손님: {selectedMenu} 주문할게요.");
+                string orderSummary = newOrder.BuildSummary();
+                ShowGuestSubtitle($"손님: {orderSummary} 주세요.");
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideGuestSubtitle();
 
                 ShowSubtitle(
-                    $"직원: 네, {selectedMenu} 준비해 드리겠습니다."
+                    $"직원: 네, {orderSummary} 준비해 드리겠습니다."
                 );
                 yield return StartCoroutine(WaitDialogueAdvance(true));
                 HideSubtitle();
@@ -276,7 +324,7 @@ namespace Simulation
                     );
 
                     status.AppendLine(
-                        $"Table_{order.tableId} | {order.menuName} | " +
+                        $"Table_{order.tableId} | {order.BuildSummary(true)} | " +
                         (order.isReady ? "완료" : $"{percent}%")
                     );
                 }
@@ -296,14 +344,24 @@ namespace Simulation
                 "완성된 음식을 조리대에서 선택해 주문한 테이블로 서빙하세요."
             );
 
+            // 손님이 식사를 마치고 나가기 시작하면 해당 테이블 주문은
+            // tableOrders에서 즉시 제거됩니다(퇴장 애니메이션을 기다리지
+            // 않음). 그래서 "주문이 하나라도 있어야 완료"로 판단하면
+            // 마지막 주문이 제거된 순간 tableOrders.Count가 0이 되어
+            // 영원히 끝나지 않는 조건이 됩니다. 대신 "끝나지 않은 주문이
+            // 남아있는가"만 확인합니다.
             bool allFinished = false;
             while (!allFinished)
             {
-                allFinished = tableOrders.Count > 0;
+                allFinished = true;
 
                 foreach (TableOrderData order in tableOrders.Values)
                 {
-                    allFinished &= order.isFinished;
+                    if (!order.isFinished)
+                    {
+                        allFinished = false;
+                        break;
+                    }
                 }
 
                 yield return null;

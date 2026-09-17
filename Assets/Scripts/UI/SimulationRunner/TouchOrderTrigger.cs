@@ -9,6 +9,11 @@ namespace Simulation
     {
         public RestaurantTable table;
 
+        public void ActivateFromControllerRay()
+        {
+            table?.TryRequestOrder();
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (

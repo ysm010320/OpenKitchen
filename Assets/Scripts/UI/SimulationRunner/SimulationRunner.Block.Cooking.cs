@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Unity.XR.CoreUtils;
 using Simulation.Compiler;
 
 namespace Simulation
@@ -130,18 +131,18 @@ namespace Simulation
 
             cookingCanvasObj.SetActive(false);
 
-            if (heldFoodObj != null)
+            if (rightHandFood.foodObj != null)
             {
-                Destroy(heldFoodObj);
-                heldFoodObj = null;
+                Destroy(rightHandFood.foodObj);
+                rightHandFood.foodObj = null;
             }
 
-            if (chickenPrefab != null)
+            if (basicChickenFoodPrefab != null)
             {
-                heldFoodObj =
-                    Instantiate(chickenPrefab);
+                rightHandFood.foodObj =
+                    Instantiate(basicChickenFoodPrefab);
 
-                heldFoodObj.name = "Chicken";
+                rightHandFood.foodObj.name = "Chicken";
             }
             else
             {
@@ -154,12 +155,12 @@ namespace Simulation
 
             if (Camera.main != null)
             {
-                heldFoodObj.transform.SetParent(
+                rightHandFood.foodObj.transform.SetParent(
                     Camera.main.transform,
                     false
                 );
 
-                heldFoodObj.transform.localPosition =
+                rightHandFood.foodObj.transform.localPosition =
                     new Vector3(
                         0.5f,
                         -0.3f,
@@ -168,12 +169,14 @@ namespace Simulation
             }
             else if (foodSpawnPoint != null)
             {
-                heldFoodObj.transform.position =
+                rightHandFood.foodObj.transform.position =
                     foodSpawnPoint.position;
             }
 
-            isHoldingFood = true;
-            isFoodServed = false;
+            rightHandFood.orderTableId = -1;
+            rightHandFood.unit = null;
+            rightHandFood.isHolding = true;
+            rightHandFood.isServed = false;
 
             ShowSubtitle(
                 "주방장: 음식이 준비되었습니다!\n" +
@@ -181,7 +184,7 @@ namespace Simulation
                 "다가가 터치하세요.</size>"
             );
 
-            while (!isFoodServed)
+            while (!rightHandFood.isServed)
             {
                 yield return null;
             }
@@ -208,17 +211,30 @@ namespace Simulation
             bool isInteractive
         )
         {
-            if (Camera.main == null)
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude
+            );
+            Transform playerRoot = xrOrigin != null
+                ? xrOrigin.transform
+                : Camera.main != null
+                    ? Camera.main.transform.root
+                    : null;
+
+            if (playerRoot == null)
             {
                 return;
             }
 
             PlayerLocomotion loco =
-                Camera.main.transform.root
-                    .GetComponent<PlayerLocomotion>();
+                playerRoot.GetComponent<PlayerLocomotion>();
 
             if (loco != null)
             {
+                if (xrOrigin != null && xrOrigin.Camera != null)
+                {
+                    loco.xrCamera = xrOrigin.Camera.transform;
+                }
+
                 loco.isInteractivePhase =
                     isInteractive;
             }

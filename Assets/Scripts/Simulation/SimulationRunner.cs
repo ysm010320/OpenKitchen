@@ -29,9 +29,24 @@ namespace Simulation
         public GameObject guestPrefab;
         public GameObject maleGuestPrefab;
         public GameObject femaleGuestPrefab;
+
+        [Header("손님 배치 / 착석 튜닝")]
+        [Tooltip("Play 중 인스펙터에서 값을 바꾸면 이후 생성·이동·착석 손님에 반영됩니다.")]
+        public GuestPlacementSettings guestPlacement = new GuestPlacementSettings();
+
+        [Header("Pop System Pro 성별 캐릭터 목록")]
+        [Tooltip("Man_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
+        public GameObject[] maleGuestPrefabs;
+        [Tooltip("Girl_ 프리팹 전체 목록에서 손님마다 무작위로 선택했음.")]
+        public GameObject[] femaleGuestPrefabs;
+
+        [Header("손님 착석 애니메이션")]
+        [Tooltip("MoCapCentral의 서 있는 자세에서 테이블 의자로 앉는 Animator Controller")]
+        public RuntimeAnimatorController seatedGuestController;
+        public RuntimeAnimatorController eatingGuestController;
+
         public GameObject kitchenCounterPrefab;
         public GameObject tablePrefab;
-        public GameObject chickenPrefab;
 
         [Header("메뉴 음식 프리팹")]
         public GameObject burgerFoodPrefab;
@@ -39,6 +54,7 @@ namespace Simulation
         public GameObject chickenDishFoodPrefab;
         public GameObject fishDishFoodPrefab;
         public GameObject octopusDishFoodPrefab;
+        public GameObject basicChickenFoodPrefab;
 
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
@@ -49,8 +65,19 @@ namespace Simulation
         public Vector3 cookingUILocalPosition = new Vector3(0f, -0.15f, 0f);
 
         [Header("음식 생성 높이")]
-        [Tooltip("조리대 표면을 기준으로 한 음식 바닥 높이입니다.")]
-        public float foodSpawnHeightOffset = -0.18f;
+        [InspectorName("음식 높이 오프셋 (m)")]
+        [Tooltip("조리대 표면 기준 음식 바닥의 높이입니다. 양수는 위로, 음수는 아래로 이동합니다.")]
+        public float foodSpawnHeightOffset = 0f;
+
+        [Header("주방 음식 생성 범위 (월드 좌표)")]
+        [InspectorName("X 최소")]
+        public float kitchenFoodSpawnMinX = 0.327f;
+        [InspectorName("X 최대")]
+        public float kitchenFoodSpawnMaxX = 0.464f;
+        [InspectorName("고정 Y")]
+        public float kitchenFoodSpawnY = 0.812f;
+        [InspectorName("고정 Z")]
+        public float kitchenFoodSpawnZ = -1.236f;
 
         [Header("시뮬레이션 UI 글꼴")]
         [Tooltip("메인 메뉴와 동일한 HiKR ExtraBold TMP 폰트")]
@@ -73,14 +100,91 @@ namespace Simulation
         private List<List<TestGuest>> guestTeams =
             new List<List<TestGuest>>();
 
+        /// <summary>성별 목록 안에서 캐릭터 프리팹 하나를 무작위로 선택했음.</summary>
+        private GameObject GetRandomGuestPrefab(bool isFemale)
+        {
+            GameObject[] candidates = isFemale
+                ? femaleGuestPrefabs
+                : maleGuestPrefabs;
+
+            if (candidates != null && candidates.Length > 0)
+            {
+                int startIndex = Random.Range(0, candidates.Length);
+                for (int offset = 0; offset < candidates.Length; offset++)
+                {
+                    GameObject candidate = candidates[(startIndex + offset) % candidates.Length];
+                    if (candidate != null)
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return isFemale ? femaleGuestPrefab : maleGuestPrefab;
+        }
+
+        /// <summary>손님 위치 아래 식당 타일/바닥 메시를 기준으로 실제 바닥 높이를 계산했음.</summary>
+        private float GetRestaurantFloorHeight(Vector3 position)
+        {
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+            return RestaurantFloorUtility.ResolveFloorHeight(
+                position,
+                settings,
+                settings.floorSamplePadding
+            );
+        }
+
+        /// <summary>생성된 손님에 현재 인스펙터 튜닝 값을 연결했음.</summary>
+        public void ConfigureGuest(TestGuest guest)
+        {
+            if (guest == null) return;
+
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+
+            guest.ConfigurePlacement(settings);
+            guest.ApplyRestaurantScale(settings.scaleMultiplier);
+            guest.ConfigureSeatedAnimation(seatedGuestController);
+            guest.ConfigureEatingAnimation(eatingGuestController);
+        }
+
+        /// <summary>테이블 좌석 포인트에 현재 인스펙터 튜닝 값을 반영했음.</summary>
+        public void ApplyGuestPlacementToTables()
+        {
+            GuestPlacementSettings settings =
+                guestPlacement ?? GuestPlacementSettings.Default;
+
+            foreach (RestaurantTable table in restaurantTables.Values)
+            {
+                if (table != null)
+                {
+                    table.ApplyPlacementSettings(settings);
+                }
+            }
+        }
+
+
         private Dictionary<int, TableOrderData> tableOrders =
             new Dictionary<int, TableOrderData>();
 
         private int expectedTableOrderCount;
         private int initialConfiguredGuestCount;
         private bool arrivalSequenceCompleted = true;
-        private int heldTableOrderId = -1;
         private float tableEatingDuration = 5f;
+
+        /// <summary>한쪽 손이 현재 나르고 있는 음식 상태입니다. 양손이 각각 하나씩 들 수 있습니다.</summary>
+        private sealed class HeldFoodSlot
+        {
+            public int orderTableId = -1;
+            public FoodOrderUnit unit;
+            public GameObject foodObj;
+            public bool isHolding;
+            public bool isServed;
+        }
+
+        private readonly HeldFoodSlot rightHandFood = new HeldFoodSlot();
+        private readonly HeldFoodSlot leftHandFood = new HeldFoodSlot();
 
         private Text subtitleText;
         private Text guestSubtitleText;
@@ -94,10 +198,6 @@ namespace Simulation
 
         private GameObject kitchenCounter;
         private Transform foodSpawnPoint;
-        private GameObject heldFoodObj;
-
-        private bool isHoldingFood = false;
-        private bool isFoodServed = false;
 
         private GameObject cookingCanvasObj;
         private Image loadingFill;
@@ -120,6 +220,7 @@ namespace Simulation
             UpdateFoodServingInput();
             UpdateTableOrderPanels();
             UpdateSimulationDashboard();
+            UpdateRevenueDashboard();
             UpdateComplaintSystem();
         }
 
@@ -145,6 +246,7 @@ namespace Simulation
                     canvasName.Contains("Complaint") ||
                     canvasName.Contains("FoodPickup") ||
                     canvasName.Contains("SimulationDashboard") ||
+                    canvasName.Contains("RevenueDashboard") ||
                     canvasName.Contains("TableStatus") ||
                     canvas.GetComponentInParent<ComplaintBubble>(true) != null;
 
@@ -153,5 +255,27 @@ namespace Simulation
                 TMPUIRuntimeConverter.InstallOn(canvas);
             }
         }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            if (!Application.isPlaying || restaurantTables == null)
+            {
+                return;
+            }
+
+            ApplyGuestPlacementToTables();
+
+            foreach (TestGuest guest in activeGuests)
+            {
+                if (guest != null)
+                {
+                    guest.ConfigurePlacement(
+                        guestPlacement ?? GuestPlacementSettings.Default
+                    );
+                }
+            }
+        }
+#endif
     }
 }
