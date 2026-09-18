@@ -139,6 +139,7 @@ namespace NodeSystem
                     new Vector2(58f, 38f)
                 );
                 button.onClick.AddListener(() => ToggleGroupSize(capturedSize));
+                button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
                 groupButtons[size] = button;
             }
 

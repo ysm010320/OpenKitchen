@@ -277,6 +277,7 @@ namespace Simulation
                 };
 
                 tableOrders[requestedTable.tableId] = newOrder;
+                AudioManager.Instance.PlayGuestOrder();
                 AddOrderRevenue(newOrder);
                 foreach (TestGuest guest in currentTeamGuests)
                 {
@@ -324,7 +325,7 @@ namespace Simulation
                     );
 
                     status.AppendLine(
-                        $"Table_{order.tableId} | {order.BuildSummary(true)} | " +
+                        $"{order.tableId}번 테이블 | {order.BuildSummary(true)} | " +
                         (order.isReady ? "완료" : $"{percent}%")
                     );
                 }

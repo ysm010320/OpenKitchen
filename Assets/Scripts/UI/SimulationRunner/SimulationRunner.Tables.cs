@@ -57,7 +57,7 @@ namespace Simulation
             {
                 ShowSubtitle(
                     $"잘못된 테이블입니다. {mismatchSlot.unit?.menuName}은 " +
-                    $"Table_{mismatchSlot.orderTableId} 주문입니다."
+                    $"{mismatchSlot.orderTableId}번 테이블 주문입니다."
                 );
                 return;
             }

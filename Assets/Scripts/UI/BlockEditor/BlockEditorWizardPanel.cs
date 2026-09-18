@@ -2130,6 +2130,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SpriteState spriteState = button.spriteState;
         spriteState.pressedSprite = pressed;
         button.spriteState = spriteState;
+        button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
         CreateText("Text", rect, label, 20f, Color.white,
             TextAlignmentOptions.Center, FontStyles.Normal);
@@ -2162,6 +2163,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         button.targetGraphic = rect.GetComponent<Image>();
         ApplyBlockButtonStyle(rect.gameObject, color);
         if (action != null) button.onClick.AddListener(action);
+        button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
         CreateText("Text", rect, label, fontSize, Color.white,
             TextAlignmentOptions.Center, FontStyles.Normal);
         return button;

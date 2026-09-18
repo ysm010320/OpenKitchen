@@ -112,6 +112,7 @@ namespace Simulation
                 }
 
                 ConfigureGuest(guest);
+                guest.isFemale = isFemale;
 
                 guest.SnapFeetToFloor(
                     GetRestaurantFloorHeight(guestObj.transform.position)

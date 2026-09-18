@@ -17,13 +17,12 @@ namespace Simulation
         [SerializeField] private Text stateText;
         [SerializeField] private Button touchButton;
 
-        [Header("손님 기준 위치")]
+        [Header("테이블 현황 패널 기준 위치")]
         [SerializeField]
         private Vector3 localOffset =
-            new Vector3(0f, 2.1f, 0f);
+            new Vector3(1.05f, 2.75f, 0f);
 
         private ComplaintInstance complaint;
-        private Camera mainCamera;
         private Coroutine successColorRoutine;
         private bool successVisualActive;
 
@@ -39,8 +38,10 @@ namespace Simulation
             canvas.sortingOrder = 200;
             root.AddComponent<GraphicRaycaster>();
             root.AddComponent<TrackedDeviceGraphicRaycaster>();
+            // 테이블 현황 패널(300x160)보다 살짝 작게 만들어서
+            // 옆에 붙여도 겹치지 않게 함.
             RectTransform rootRect = root.GetComponent<RectTransform>();
-            rootRect.sizeDelta = new Vector2(330f, 170f);
+            rootRect.sizeDelta = new Vector2(240f, 130f);
 
             Image background = root.AddComponent<Image>();
             background.color = new Color(1f, 0.82f, 0.25f, 0.98f);
@@ -49,14 +50,14 @@ namespace Simulation
 
             BoxCollider touchCollider = root.AddComponent<BoxCollider>();
             touchCollider.isTrigger = true;
-            touchCollider.size = new Vector3(330f, 170f, 20f);
+            touchCollider.size = new Vector3(240f, 130f, 20f);
 
             Text message = CreateRuntimeText(root.transform, "Message", font,
-                new Vector2(0.04f, 0.43f), new Vector2(0.96f, 0.94f), 27);
+                new Vector2(0.04f, 0.43f), new Vector2(0.96f, 0.94f), 20);
             Text timer = CreateRuntimeText(root.transform, "Timer", font,
-                new Vector2(0.05f, 0.08f), new Vector2(0.35f, 0.4f), 25);
+                new Vector2(0.05f, 0.08f), new Vector2(0.35f, 0.4f), 18);
             Text state = CreateRuntimeText(root.transform, "State", font,
-                new Vector2(0.36f, 0.08f), new Vector2(0.95f, 0.4f), 23);
+                new Vector2(0.36f, 0.08f), new Vector2(0.95f, 0.4f), 16);
 
             ComplaintBubble bubble = root.AddComponent<ComplaintBubble>();
             bubble.messageText = message;
@@ -85,20 +86,27 @@ namespace Simulation
             text.color = Color.black;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 10;
+            text.resizeTextMaxSize = fontSize;
             return text;
         }
 
         /// <summary>
         /// 말풍선을 특정 불만과 연결하고 터치 버튼 이벤트를 등록합니다.
+        /// overridePosition을 주면 (예: 테이블 현황 패널의 Y/Z에 맞춘 위치)
+        /// localOffset 대신 그 위치를 그대로 사용합니다.
         /// </summary>
         public void Initialize(
-            ComplaintInstance targetComplaint
+            ComplaintInstance targetComplaint,
+            Vector3? overridePosition = null
         )
         {
             complaint = targetComplaint;
-            mainCamera = Camera.main;
 
-            transform.localPosition = localOffset;
+            transform.localPosition = overridePosition ?? localOffset;
 
             if (messageText != null)
             {
@@ -113,37 +121,25 @@ namespace Simulation
                 touchButton.onClick.AddListener(
                     AcceptComplaint
                 );
+                touchButton.onClick.RemoveListener(
+                    AudioManager.Instance.PlayButtonClick
+                );
+                touchButton.onClick.AddListener(
+                    AudioManager.Instance.PlayButtonClick
+                );
             }
 
             RefreshVisuals();
         }
 
         /// <summary>
-        /// 매 프레임 카메라를 바라보게 하고 시간과 상태 문구를 갱신합니다.
+        /// 테이블 현황 패널처럼 방향은 고정한 채 시간과 상태 문구만 갱신합니다.
         /// </summary>
         private void LateUpdate()
         {
             if (complaint == null)
             {
                 return;
-            }
-
-            if (mainCamera == null)
-            {
-                mainCamera = Camera.main;
-            }
-
-            if (mainCamera != null)
-            {
-                Vector3 direction =
-                    transform.position -
-                    mainCamera.transform.position;
-
-                if (direction.sqrMagnitude > 0.001f)
-                {
-                    transform.rotation =
-                        Quaternion.LookRotation(direction);
-                }
             }
 
             RefreshVisuals();
