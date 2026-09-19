@@ -407,5 +407,163 @@ namespace Simulation
 
             SceneManager.LoadScene("MainMenu");
         }
+
+        private GameObject chefViewButtonObject;
+        private Text chefViewButtonText;
+        private PlayerLocomotion chefViewLocomotion;
+
+        /// <summary>
+        /// HMD 시야 오른쪽 아래에 고정된 "주방장 시점" 토글 버튼을 만듭니다.
+        /// 누르면 컨트롤러 스틱 이동을 끄고, 물리적으로 걷는 것만으로
+        /// (헤드셋 룸스케일 트래킹 1:1) 이동하게 됩니다. 바닥 충돌과
+        /// 카메라 높이 추적은 평소와 동일하게 유지됩니다.
+        /// </summary>
+        private void CreateChefViewButton()
+        {
+            if (chefViewButtonObject != null) return;
+
+            chefViewButtonObject = new GameObject("ChefViewButton");
+            Canvas canvas = chefViewButtonObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 600;
+            chefViewButtonObject.AddComponent<GraphicRaycaster>();
+            chefViewButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect =
+                chefViewButtonObject.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(180f, 64f);
+
+            Image image = chefViewButtonObject.AddComponent<Image>();
+            image.color = new Color(0.16f, 0.45f, 0.82f, 0.95f);
+
+            Button button = chefViewButtonObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(HandleChefViewToggle);
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+
+            Outline outline = chefViewButtonObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.04f, 0.2f, 0.4f, 0.9f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            GameObject textObject = new GameObject("Text");
+            textObject.transform.SetParent(chefViewButtonObject.transform, false);
+            RectTransform textRect = textObject.AddComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+
+            chefViewButtonText = textObject.AddComponent<Text>();
+            chefViewButtonText.font = GetKoreanUIFont();
+            chefViewButtonText.text = "주방장 시점 A";
+            chefViewButtonText.fontSize = 30;
+            chefViewButtonText.fontStyle = FontStyle.Bold;
+            chefViewButtonText.color = Color.white;
+            chefViewButtonText.alignment = TextAnchor.MiddleCenter;
+            chefViewButtonText.raycastTarget = false;
+
+            AttachChefViewButtonToVrCamera();
+        }
+
+        /// <summary>종료 버튼과 같은 방식으로 HMD 시야 오른쪽 아래에 고정합니다.</summary>
+        private void AttachChefViewButtonToVrCamera()
+        {
+            if (chefViewButtonObject == null) return;
+
+            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                FindObjectsInactive.Exclude);
+            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
+                ? xrOrigin.Camera
+                : Camera.main;
+            if (vrCamera == null) return;
+
+            RectTransform chefViewButtonRect =
+                chefViewButtonObject.GetComponent<RectTransform>();
+            if (chefViewButtonRect.parent != vrCamera.transform)
+            {
+                chefViewButtonRect.SetParent(vrCamera.transform, false);
+            }
+
+            chefViewButtonRect.localPosition = new Vector3(0.44f, -0.35f, 1.25f);
+            chefViewButtonRect.localRotation = Quaternion.identity;
+            chefViewButtonRect.localScale = Vector3.one * 0.00135f;
+        }
+
+        /// <summary>
+        /// 주방장 시점을 켜고 끕니다. 켜지면 PlayerLocomotion의 컨트롤러
+        /// 스틱 이동만 비활성화하고, 바닥 충돌/카메라 높이 추적은 그대로
+        /// 두어 물리적으로 걷는 만큼만 맵 안에서 이동하게 합니다.
+        /// </summary>
+        private void HandleChefViewToggle()
+        {
+            if (chefViewLocomotion == null)
+            {
+                XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
+                    FindObjectsInactive.Exclude);
+                Transform xrRoot = xrOrigin != null
+                    ? xrOrigin.transform
+                    : (Camera.main != null ? Camera.main.transform.root : null);
+
+                if (xrRoot != null)
+                {
+                    chefViewLocomotion = xrRoot.GetComponent<PlayerLocomotion>();
+                }
+            }
+
+            if (chefViewLocomotion == null) return;
+
+            chefViewLocomotion.controllerLocomotionEnabled =
+                !chefViewLocomotion.controllerLocomotionEnabled;
+
+            bool chefViewActive = !chefViewLocomotion.controllerLocomotionEnabled;
+
+            if (chefViewButtonText != null)
+            {
+                chefViewButtonText.text = chefViewActive ? "시점 복귀 A" : "주방장 시점 A";
+            }
+
+            Image buttonImage = chefViewButtonObject != null
+                ? chefViewButtonObject.GetComponent<Image>()
+                : null;
+
+            if (buttonImage != null)
+            {
+                buttonImage.color = chefViewActive
+                    ? new Color(0.16f, 0.68f, 0.32f, 0.95f)
+                    : new Color(0.16f, 0.45f, 0.82f, 0.95f);
+            }
+
+            Debug.Log(
+                "[SimulationRunner] 주방장 시점 토글: controllerLocomotionEnabled=" +
+                chefViewLocomotion.controllerLocomotionEnabled
+            );
+        }
+
+        private bool chefViewButtonWasPressed;
+
+        /// <summary>
+        /// 오른손 컨트롤러의 A 버튼(primaryButton)을 눌렀다 뗀 순간을 감지해
+        /// 레이로 UI 버튼을 조준하지 않아도 주방장 시점을 토글할 수 있게 합니다.
+        /// </summary>
+        private void UpdateChefViewInput()
+        {
+            UnityEngine.XR.InputDevice rightDevice =
+                UnityEngine.XR.InputDevices.GetDeviceAtXRNode(
+                    UnityEngine.XR.XRNode.RightHand);
+
+            bool isPressed =
+                rightDevice.isValid &&
+                rightDevice.TryGetFeatureValue(
+                    UnityEngine.XR.CommonUsages.primaryButton,
+                    out bool pressed) &&
+                pressed;
+
+            if (isPressed && !chefViewButtonWasPressed)
+            {
+                HandleChefViewToggle();
+            }
+
+            chefViewButtonWasPressed = isPressed;
+        }
     }
 }
