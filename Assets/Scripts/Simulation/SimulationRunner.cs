@@ -237,6 +237,7 @@ namespace Simulation
             UpdateSimulationDashboard();
             UpdateRevenueDashboard();
             UpdateComplaintSystem();
+            UpdateChefViewInput();
         }
 
         /// <summary>
