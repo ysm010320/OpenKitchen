@@ -1268,7 +1268,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         manualModeImage = manualModeButton.GetComponent<Image>();
 
         TMP_Text coreHint = CreateText("CoreHint", popup,
-            "핵심고객층: 20~50대 인구로 계산합니다",
+            "핵심고객층: 20~60대 기본, 전국 대비 3%p 이상인 0·10·70대 이상을 포함합니다",
             OverlayFontSize(13f), new Color32(70, 76, 91, 255),
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(coreHint.rectTransform,
@@ -1980,7 +1980,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             else if (sourceMode == PopulationGuestCalculator.SourceModeCore)
             {
                 populationResultText.text =
-                    $"{source}총인구 {totalPopulation:N0}명 · 핵심고객층(20~50대) {corePopulation:N0}명\n" +
+                    $"{source}총인구 {totalPopulation:N0}명 · " +
+                    $"핵심고객층({PopulationGuestCalculator.FormatCoreAgeDisplay()}) " +
+                    $"{corePopulation:N0}명\n" +
                     $"가맹점 {restaurantCount:N0}개 · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
                     $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
             }

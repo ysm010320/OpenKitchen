@@ -23,7 +23,8 @@ public static class BlockEditorProjectStorage
         "RestaurantCount",
         "RestaurantMalePopulation",
         "RestaurantFemalePopulation",
-        PopulationGuestCalculator.CorePopulationKey
+        PopulationGuestCalculator.CorePopulationKey,
+        PopulationGuestCalculator.CoreExtraAgesKey
     };
 
     private static AutoSaveRunner runner;
@@ -447,6 +448,7 @@ public static class BlockEditorProjectStorage
         yield return Key("RestaurantMalePopulation", PrefKind.Int);
         yield return Key("RestaurantFemalePopulation", PrefKind.Int);
         yield return Key(PopulationGuestCalculator.CorePopulationKey, PrefKind.Int);
+        yield return Key(PopulationGuestCalculator.CoreExtraAgesKey, PrefKind.String);
 
         yield return Key("WizardStepLayout_NoCookFoodPage_v1", PrefKind.Int);
         yield return Key("WizardStepLayout_NoWaitPage_v1", PrefKind.Int);

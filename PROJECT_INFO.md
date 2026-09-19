@@ -6,6 +6,41 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-09-19)
+
+### UI_test / 위저드 메뉴·재료 패널 (완료)
+
+브랜치: `/main/debug_sumin/UI_test` (머지 후 tip **cs:102** 기준; 이후 씬 작업은 로컬·추가 체크인 가능).
+
+| 영역 | 내용 |
+|------|------|
+| **main → UI_test 머지** | UI_test 작업 먼저 체크인(cs:100–101) 후 `cm merge /main --keepdestination`. main cs:99(사운드·시뮬 등) 수용. 충돌 3건(`BlockEditorWizard.unity`, `BlockEditorWizardPanel.cs`, LiberationSans Fallback)은 UI_test 유지. |
+| **Ingred_Button** | 메뉴 행 `Inputs_Panel`에 `LayoutElement.ignoreLayout`, Scroll 마스크 안 배치. AddMenu 복제 시 버튼 유지. |
+| **메뉴↔Ingred_Panel 1:1** | `BlockEditorRestaurantProfile`: `Ingred_box` 아래 `Ingred_Panel`을 메뉴 행 수와 동기화. `Ingred_Button`→해당 패널 열기. `Ingred_Blocker`(풀스크린, ignoreLayout)로 뒤 UI 클릭 차단·바깥 클릭 닫기. |
+| **AutoSave 정리** | `BlockEditorProjectStorage.DestroyRunnerIfExists` → `DestroyImmediate`. `BlockEditorEditModeUpdater` ExitingPlayMode/EnteredEditMode에서 잔여 호스트 정리. |
+| **Ingred_Panel UI** | `Menu_Panel` 구조를 `Ingred_Panel`(300×680)에 복제·축소. `Ingred_Scroll_*` / `Ingred_Inputs_Panel` / `AddIngred_Button`·`RemoveIngred_Button`(70×26). 행: `ingred_inputField`(TMP_Dropdown) · `weight_inputField` · `g_Text`. 메뉴 `Inputs_Panel` Find 충돌 방지용 이름 분리. |
+| **드롭다운 스타일** | `ingred_inputField` 비주얼을 `Location_sido_Dropdown` 복제 기준으로 맞춤. 크기(~162×56)·문구 **"재료선택"** 유지. |
+
+### 알려진 문제 / 다음
+
+- **`AudioManager` 미포함**: main cs:99가 호출부·사운드 에셋만 가져오고 `AudioManager.cs`는 없음 → CS0103으로 Play 불가. 동료에게 파일 받은 뒤 복구.
+- 재료 행 Add/Remove 바인딩·드롭다운 옵션 데이터·재료 저장 포맷은 미구현.
+- `BlockEditorWizardPanel`이 머지 시 UI_test 쪽으로 keepdestination 됨 — main 쪽 WizardPanel 단독 변경이 있으면 수동 재합칠 수 있음.
+
+### 인구·핵심고객층 설계 합의 (미구현)
+
+코드는 아직 20~50대 합. 아래는 2026-09-19에 정한 다음 규칙이다. N은 **3%p**로 고정(나이대별 N은 보류).
+
+- 행정동 단위 조회, 전국은 지역 선택이 아니라 비교 기준 (`GET /population/national`)
+- 핵심 기본: **20~60대** 항상
+- 추가: 0·10·70·80·90·100세+ 중 `(동비율 − 전국비율) ≥ 3%p`인 밴드만
+- 전국 API 실패 시 20~60대만. 과다 1~4위 교체안·시도 목록에 전국 넣기는 쓰지 않음
+- `dongCodeMap.json` 3149개. **광주광역시·전라남도 없음.** national은 보유 동 합산(통계청 전국 아님)
+
+상세는 아래 「인구 API」·「손님·보정치」.
+
+---
+
 ## 진행 상황 (2026-08-30)
 
 ### 완료된 작업
@@ -26,6 +61,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 - (에디터 표시 전용, 기능엔 영향 없음) `BlockEditorWizardPanel`은 `[ExecuteAlways]`지만 씬에 기본 비활성 상태로 저장돼 있고, `BlockEditorSceneBootstrap.PrepareScene()`의 `wizardPanel.enabled = true`는 `Application.isPlaying`일 때만 실행됨 → Play를 누르지 않은 순수 에디터 뷰에서는 위저드 패널이 꺼져 있어 그 아래의 구형 `NodeWorkspaceManager` UI(손님 입장/자동 착석/…/RUN VR 탭바)가 그대로 보임. Play를 누르면 `EnforceWizardOnly()`가 정리해 사라짐. 에디터 뷰에서도 자동 정리할지는 사용자 확인 대기 중.
 - (참고, 버그 아님) 완전히 비어 있는 스냅샷(한 번도 인구 API가 완료되지 않은 채 저장된 경우)은 여전히 Location/인구 복원 불가 — 저장할 데이터 자체가 없었으므로 정상.
+- `dongCodeMap.json`에 광주광역시·전라남도가 없어 전국 합산(`national`)도 그 두 시도가 빠진 값이다.
 
 ### 이전에 완료된 UI/위저드 항목 (요약)
 
@@ -63,9 +99,33 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 인구 API
+
+로컬 DB가 아니라 REST. 클라: `PopulationApiClient` → `GET {baseUrl}/population/{regionCode}`, 헤더 `x-api-key`. 주소·키는 `Assets/Resources/ApiConfig.txt` (로컬 덮어쓰기 `UserSettings/PopulationApiConfig.local.json`).
+
+| 경로 | 용도 |
+|------|------|
+| `/population/{10자리 행정동코드}` | 선택 동의 인구·나이×성별·가맹점 수 (**현행**) |
+| `/population/national` | 보유 동 합산 전국. 드롭다운에 없음. 핵심 비교 기준만 (**합의, 미구현**) |
+
+응답(`PopulationData`): `regionCode`, `regionName`, `totalPopulation`, `malePopulation`, `femalePopulation`, `ageGender`(0대~90대·100세+ 남/여), `restaurantCount`, `updatedAt`.
+
+지역 목록: `Assets/Resources/Population/dongCodeMap.json` **3149** 읍면동. 시도→시군구→읍면동. **광주광역시·전라남도 없음.** national은 이 목록의 합이라 통계청 전국이 아니다.
+
+손님 수(현행): `인구(전체 또는 핵심합) ÷ 해당 동 restaurantCount`, 이후 시간대·요일·날씨 보정.
+
+---
+
 ## 손님·보정치
 
-- 소스 모드: 기본 / 핵심고객층(20~50대) / 직접선택
+- 소스 모드: 기본(전체 인구) / 핵심고객층 / 직접선택
+- **현행 핵심:** `SumCoreAgePopulation` = 20~50대 남+여 합. 개별 나이대 비율은 저장·표시하지 않음
+- **다음 핵심 (합의, 미구현):**
+  - 기본: 20·30·40·50·**60**대 동 인원. 전국 대비 낮아도 포함
+  - 추가 후보: 0·10·70·80·90·100세+
+  - 포함: `(동비율 − 전국비율) ≥ 3%p`. 비율 분모는 그 응답의 11밴드 인원 합
+  - 상수명 예정: `CoreAgeInclusionThresholdPercentPoints = 3`
+  - 전국 API 실패: 추가 없이 20~60대만
 - Prefs: `WizardGuestSourceMode`, `WizardGuestCorrectionFlags`, `WizardBaseGuestCount`, `WizardManualGuestCount` 등
 - **시간대** (1페이지 팝업):
   - **종일** 단독 선택
@@ -179,6 +239,8 @@ Prefs 재배치(각 1회):
 - `Assets/Scripts/UI/BlockEditor/BlockEditorRestaurantProfile.cs`
 - `Assets/Scripts/UI/BlockEditor/BlockEditorWizardPanel.cs`
 - `Assets/Scripts/Data/Population/BlockEditorPopulationConnector.cs`
+- `Assets/Scripts/Data/Population/PopulationApiClient.cs`
+- `Assets/Resources/Population/dongCodeMap.json`
 - `Assets/Scripts/UI/MainMenu/MainMenuManager.cs`
 - `Assets/Scripts/Data/Compiler/WizardSimulationCompiler.cs`
 - `Assets/Scripts/Data/Compiler/CommandData.cs`
