@@ -41,11 +41,18 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private readonly List<TMP_InputField> menuPriceInputs = new List<TMP_InputField>();
     private Transform menuRowsParent;
     private GameObject menuRowTemplate;
+    private Transform ingredBox;
+    private GameObject ingredPanelTemplate;
+    private GameObject ingredBlocker;
     private int knownMenuInputCount = -1;
     private bool menuRowButtonsBound;
 
     private const int MaxMenuRows = 5;
     private const string MenuRowObjectName = "Inputs_Panel";
+    private const string IngredBoxObjectName = "Ingred_box";
+    private const string IngredPanelObjectName = "Ingred_Panel";
+    private const string IngredButtonObjectName = "Ingred_Button";
+    private const string IngredBlockerObjectName = "Ingred_Blocker";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallInBlockEditor()
@@ -98,6 +105,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void Update()
     {
         EnsureMenuRowsParentResolved();
+        if (!menuRowButtonsBound)
+            BindMenuRowButtons();
+
         int count = CountMenuRowInputs();
         if (count != knownMenuInputCount)
         {
@@ -133,6 +143,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         restaurantNameInput = FindInput("RestaurantName_InputField");
         ResolveMenuRowsParent();
+        ResolveIngredRefs();
         FindAndBindMenuInputs();
         BindMenuRowButtons();
         EnsureMenuLimitLabel();
@@ -151,6 +162,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         menuNameInputs.Clear();
         menuPriceInputs.Clear();
         ResolveMenuRowsParent();
+        ResolveIngredRefs();
+        EnsureIngredPanelCount(CountMenuRows());
 
         foreach (Transform row in GetMenuRows())
         {
@@ -164,6 +177,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         foreach (TMP_InputField input in menuPriceInputs)
             input.onValueChanged.AddListener(OnMenuChanged);
         knownMenuInputCount = menuNameInputs.Count + menuPriceInputs.Count;
+        BindIngredButtons();
     }
 
     private void OnMenuChanged(string _)
@@ -321,10 +335,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void BindMenuRowButtons()
     {
         ResolveMenuRowsParent();
-        if (menuRowButtonsBound)
-            return;
 
-        GameObject addObject = GameObject.Find("AddMenu_Button");
+        GameObject addObject = FindTransformByName("AddMenu_Button")?.gameObject
+            ?? GameObject.Find("AddMenu_Button");
         Button addButton = addObject != null ? addObject.GetComponent<Button>() : null;
         if (addButton != null)
         {
@@ -332,7 +345,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             addButton.onClick.AddListener(AddMenuRow);
         }
 
-        GameObject removeObject = GameObject.Find("RemoveMenu_Button");
+        GameObject removeObject = FindTransformByName("RemoveMenu_Button")?.gameObject
+            ?? GameObject.Find("RemoveMenu_Button");
         Button removeButton = removeObject != null ? removeObject.GetComponent<Button>() : null;
         if (removeButton != null)
         {
@@ -340,7 +354,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             removeButton.onClick.AddListener(RemoveMenuRow);
         }
 
-        menuRowButtonsBound = true;
+        menuRowButtonsBound = addButton != null || removeButton != null;
     }
 
     private void AddMenuRow()
@@ -358,6 +372,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void RemoveMenuRow()
     {
         if (CountMenuRows() <= 1) return;
+        CloseIngredPanel();
         RemoveLastMenuRowInternal();
         Invoke(nameof(RefreshAfterRowRemoved), 0f);
     }
@@ -383,6 +398,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         for (int i = rows.Count - 1; i >= targetCount; i--)
             DetachAndDestroyRow(rows[i]);
+
+        EnsureIngredPanelCount(CountMenuRows());
     }
 
     private void AddMenuRowInternal(bool clearInputs)
@@ -396,6 +413,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             foreach (TMP_InputField input in row.GetComponentsInChildren<TMP_InputField>(true))
                 input.SetTextWithoutNotify(string.Empty);
         }
+
+        AddIngredPanelClone();
     }
 
     private void RemoveLastMenuRowInternal()
@@ -414,6 +433,11 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void DetachAndDestroyRow(Transform row)
     {
         if (row == null) return;
+
+        int rowIndex = IndexOfMenuRow(row);
+        if (rowIndex >= 0)
+            DetachAndDestroyIngredPanelAt(rowIndex);
+
         row.SetParent(null, false);
         if (Application.isPlaying)
             Destroy(row.gameObject);
@@ -486,6 +510,279 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         SaveProfile();
         ApplyMenusToBlocks();
         BlockEditorProjectStorage.ScheduleAutoSave();
+    }
+
+    private void ResolveIngredRefs()
+    {
+        if (ingredBox == null)
+            ingredBox = FindTransformByName(IngredBoxObjectName);
+
+        if (ingredBox == null)
+            return;
+
+        if (ingredPanelTemplate == null)
+        {
+            foreach (Transform child in GetIngredPanels())
+            {
+                ingredPanelTemplate = child.gameObject;
+                break;
+            }
+        }
+
+        EnsureIngredBlocker();
+
+        foreach (Transform panel in GetIngredPanels())
+            panel.gameObject.SetActive(false);
+
+        if (ingredBlocker != null)
+            ingredBlocker.SetActive(false);
+    }
+
+    private static Transform FindTransformByName(string objectName)
+    {
+        GameObject found = GameObject.Find(objectName);
+        if (found != null)
+            return found.transform;
+
+        foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.name == objectName)
+                return t;
+        }
+
+        return null;
+    }
+
+    private void EnsureIngredBlocker()
+    {
+        if (ingredBox == null)
+            return;
+
+        // Ingred_box는 RectTransform이 아니라 stretch 앵커가 먹지 않으므로
+        // 블로커는 NodeCanvas(박스 부모)에 두고, 박스보다 앞에 그린다.
+        Transform canvasParent = ingredBox.parent;
+        if (canvasParent == null)
+            return;
+
+        if (ingredBlocker == null)
+        {
+            Transform existing = canvasParent.Find(IngredBlockerObjectName);
+            if (existing != null)
+                ingredBlocker = existing.gameObject;
+        }
+
+        if (ingredBlocker == null)
+        {
+            ingredBlocker = new GameObject(IngredBlockerObjectName, typeof(RectTransform));
+            ingredBlocker.transform.SetParent(canvasParent, false);
+
+            RectTransform rect = (RectTransform)ingredBlocker.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+
+            // NodeCanvas has HorizontalLayoutGroup — ignore so the blocker
+            // can stretch over the full canvas without taking a layout slot.
+            LayoutElement layout = ingredBlocker.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
+
+            UnityEngine.UI.Image image = ingredBlocker.AddComponent<UnityEngine.UI.Image>();
+            image.color = new Color(0f, 0f, 0f, 0.01f);
+            image.raycastTarget = true;
+
+            Button button = ingredBlocker.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(CloseIngredPanel);
+        }
+
+        PlaceBlockerBehindIngredBox();
+        if (!ingredBlocker.activeSelf)
+            ingredBlocker.SetActive(false);
+    }
+
+    private void PlaceBlockerBehindIngredBox()
+    {
+        if (ingredBlocker == null || ingredBox == null)
+            return;
+
+        Transform canvasParent = ingredBox.parent;
+        if (canvasParent == null || ingredBlocker.transform.parent != canvasParent)
+            ingredBlocker.transform.SetParent(canvasParent, false);
+
+        int boxIndex = ingredBox.GetSiblingIndex();
+        ingredBlocker.transform.SetSiblingIndex(Mathf.Max(0, boxIndex));
+        if (ingredBox.GetSiblingIndex() <= ingredBlocker.transform.GetSiblingIndex())
+            ingredBox.SetAsLastSibling();
+    }
+
+    private void EnsureIngredPanelCount(int targetCount)
+    {
+        ResolveIngredRefs();
+        if (ingredBox == null || ingredPanelTemplate == null)
+            return;
+
+        targetCount = Mathf.Clamp(targetCount, 0, MaxMenuRows);
+
+        while (CountIngredPanels() < targetCount)
+            AddIngredPanelClone();
+
+        List<Transform> panels = new List<Transform>(GetIngredPanels());
+        for (int i = panels.Count - 1; i >= targetCount; i--)
+            DetachAndDestroyIngredPanel(panels[i]);
+    }
+
+    private void AddIngredPanelClone()
+    {
+        ResolveIngredRefs();
+        if (ingredBox == null || ingredPanelTemplate == null)
+            return;
+
+        GameObject panel = Instantiate(ingredPanelTemplate, ingredBox);
+        panel.name = IngredPanelObjectName;
+        panel.SetActive(false);
+    }
+
+    private void DetachAndDestroyIngredPanelAt(int index)
+    {
+        List<Transform> panels = new List<Transform>(GetIngredPanels());
+        if (index < 0 || index >= panels.Count)
+            return;
+        DetachAndDestroyIngredPanel(panels[index]);
+    }
+
+    private void DetachAndDestroyIngredPanel(Transform panel)
+    {
+        if (panel == null)
+            return;
+
+        if (ingredPanelTemplate == panel.gameObject)
+            ingredPanelTemplate = null;
+
+        panel.SetParent(null, false);
+        if (Application.isPlaying)
+            Destroy(panel.gameObject);
+        else
+            DestroyImmediate(panel.gameObject);
+
+        if (ingredPanelTemplate == null)
+        {
+            foreach (Transform child in GetIngredPanels())
+            {
+                ingredPanelTemplate = child.gameObject;
+                break;
+            }
+        }
+    }
+
+    private int CountIngredPanels()
+    {
+        int count = 0;
+        foreach (Transform _ in GetIngredPanels())
+            count++;
+        return count;
+    }
+
+    private IEnumerable<Transform> GetIngredPanels()
+    {
+        if (ingredBox == null)
+            yield break;
+
+        List<Transform> panels = new List<Transform>();
+        for (int i = 0; i < ingredBox.childCount; i++)
+        {
+            Transform child = ingredBox.GetChild(i);
+            if (child.name == IngredPanelObjectName)
+                panels.Add(child);
+        }
+
+        panels.Sort((a, b) => a.GetSiblingIndex().CompareTo(b.GetSiblingIndex()));
+        foreach (Transform panel in panels)
+            yield return panel;
+    }
+
+    private int IndexOfMenuRow(Transform row)
+    {
+        int index = 0;
+        foreach (Transform candidate in GetMenuRows())
+        {
+            if (candidate == row)
+                return index;
+            index++;
+        }
+        return -1;
+    }
+
+    private void BindIngredButtons()
+    {
+        ResolveIngredRefs();
+        EnsureIngredPanelCount(CountMenuRows());
+
+        int index = 0;
+        foreach (Transform row in GetMenuRows())
+        {
+            Button button = FindIngredButton(row);
+            if (button != null)
+            {
+                button.onClick.RemoveAllListeners();
+                int captured = index;
+                button.onClick.AddListener(() => OpenIngredPanel(captured));
+            }
+            index++;
+        }
+    }
+
+    private static Button FindIngredButton(Transform row)
+    {
+        if (row == null)
+            return null;
+
+        Transform direct = row.Find(IngredButtonObjectName);
+        if (direct != null)
+            return direct.GetComponent<Button>();
+
+        foreach (Transform child in row.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == IngredButtonObjectName)
+                return child.GetComponent<Button>();
+        }
+
+        return null;
+    }
+
+    private void OpenIngredPanel(int index)
+    {
+        ResolveIngredRefs();
+        List<Transform> panels = new List<Transform>(GetIngredPanels());
+        if (index < 0 || index >= panels.Count)
+            return;
+
+        EnsureIngredBlocker();
+        if (ingredBlocker != null)
+        {
+            PlaceBlockerBehindIngredBox();
+            ingredBlocker.SetActive(true);
+        }
+
+        for (int i = 0; i < panels.Count; i++)
+            panels[i].gameObject.SetActive(false);
+
+        Transform target = panels[index];
+        target.gameObject.SetActive(true);
+        target.SetAsLastSibling();
+        if (ingredBox != null)
+            ingredBox.SetAsLastSibling();
+    }
+
+    private void CloseIngredPanel()
+    {
+        foreach (Transform panel in GetIngredPanels())
+            panel.gameObject.SetActive(false);
+
+        if (ingredBlocker != null)
+            ingredBlocker.SetActive(false);
     }
 
     private void EnsureMenuLimitLabel()

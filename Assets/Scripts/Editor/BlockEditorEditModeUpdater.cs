@@ -25,13 +25,13 @@ public static class BlockEditorEditModeUpdater
         // 열린 씬 갱신과 수동 메뉴만 사용합니다.
         EditorApplication.playModeStateChanged += state =>
         {
-            if (state == PlayModeStateChange.ExitingPlayMode)
+            // Exiting과 Entered 둘 다 정리: Destroy 지연/도메인 리로드로 남은 DDOL 잔여물을 제거합니다.
+            if (state == PlayModeStateChange.ExitingPlayMode ||
+                state == PlayModeStateChange.EnteredEditMode)
                 BlockEditorProjectStorage.DestroyRunnerIfExists();
 
             if (state == PlayModeStateChange.EnteredEditMode)
-            {
                 QueueRefresh();
-            }
         };
     }
 
