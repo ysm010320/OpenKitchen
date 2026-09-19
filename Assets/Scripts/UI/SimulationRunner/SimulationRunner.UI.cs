@@ -76,9 +76,7 @@ namespace Simulation
             );
 
             guestCanvasObj.transform.localPosition =
-                // 테이블 위 조리 현황 패널(테이블 기준 y=2.75)과 거의 같은 높이라
-                // 화면에서 서로 겹쳐 지저분해 보였음. 그보다 확실히 높게 띄운다.
-                new Vector3(0, 3.4f, 0);
+                new Vector3(0, guestSubtitleLocalHeight, 0);
 
             guestCanvasObj.transform.localRotation =
                 Quaternion.identity;
@@ -107,35 +105,6 @@ namespace Simulation
 
             trigger.runner = this;
 
-            // 텍스트 뒤에 어두운 배경판을 깔아 대비를 확보한다.
-            // 배경이 없으면 매장 풍경/다른 패널과 뒤섞여 글자가 묻혀 보였음.
-            GameObject backgroundObj =
-                new GameObject("GuestSubtitleBackground");
-
-            backgroundObj.transform.SetParent(
-                guestCanvasObj.transform,
-                false
-            );
-
-            Image background =
-                backgroundObj.AddComponent<Image>();
-
-            background.color =
-                new Color(0.02f, 0.02f, 0.02f, 0.72f);
-
-            background.raycastTarget = false;
-
-            RectTransform backgroundRect =
-                backgroundObj.GetComponent<RectTransform>();
-
-            backgroundRect.anchorMin = Vector2.zero;
-            backgroundRect.anchorMax = Vector2.one;
-            backgroundRect.sizeDelta =
-                new Vector2(650, 220);
-
-            backgroundRect.anchoredPosition =
-                Vector2.zero;
-
             GameObject textObj =
                 new GameObject("GuestSubtitleText");
 
@@ -150,7 +119,7 @@ namespace Simulation
             guestSubtitleText.font =
                 GetKoreanUIFont();
 
-            guestSubtitleText.fontSize = 40;
+            guestSubtitleText.fontSize = guestSubtitleFontSize;
             guestSubtitleText.alignment =
                 TextAnchor.MiddleCenter;
 
@@ -227,7 +196,7 @@ namespace Simulation
                 );
 
                 canvasObj.transform.localPosition =
-                    new Vector3(0, -0.3f, 1.5f);
+                    new Vector3(0, staffSubtitleLocalHeight, 1.5f);
 
                 canvasObj.transform.localRotation =
                     Quaternion.identity;
@@ -257,33 +226,6 @@ namespace Simulation
                     RenderMode.ScreenSpaceOverlay;
             }
 
-            GameObject backgroundObj =
-                new GameObject("SubtitleBackground");
-
-            backgroundObj.transform.SetParent(
-                canvasObj.transform,
-                false
-            );
-
-            Image background =
-                backgroundObj.AddComponent<Image>();
-
-            background.color =
-                new Color(0.02f, 0.02f, 0.02f, 0.72f);
-
-            background.raycastTarget = false;
-
-            RectTransform backgroundRect =
-                backgroundObj.GetComponent<RectTransform>();
-
-            backgroundRect.anchorMin = Vector2.zero;
-            backgroundRect.anchorMax = Vector2.one;
-            backgroundRect.sizeDelta =
-                new Vector2(900, 300);
-
-            backgroundRect.anchoredPosition =
-                Vector2.zero;
-
             GameObject textObj =
                 new GameObject("SubtitleText");
 
@@ -298,7 +240,7 @@ namespace Simulation
             subtitleText.font =
                 GetKoreanUIFont();
 
-            subtitleText.fontSize = 50;
+            subtitleText.fontSize = 32;
             subtitleText.alignment =
                 TextAnchor.MiddleCenter;
 
@@ -402,6 +344,7 @@ namespace Simulation
             Button button = simulationQuitButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(HandleSimulationQuit);
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
             Outline outline = simulationQuitButtonObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.4f, 0.04f, 0.04f, 0.9f);

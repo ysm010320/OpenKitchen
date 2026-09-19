@@ -346,6 +346,7 @@ namespace NodeSystem
             button.onClick.AddListener(
                 spawner.SpawnRandomNode
             );
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
         }
 
         private static string GetKoreanBlockLabel(string blockType)
@@ -472,6 +473,7 @@ namespace NodeSystem
                 button.onClick.AddListener(
                     runButton.ExecuteSimulation
                 );
+                button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
             }
 
             GameObject textObject =

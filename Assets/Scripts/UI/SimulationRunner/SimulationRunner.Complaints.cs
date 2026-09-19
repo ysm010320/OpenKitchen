@@ -15,6 +15,8 @@ namespace Simulation
         [SerializeField]
         private ComplaintBubble complaintBubblePrefab;
 
+        private const float ComplaintBubbleSideOffsetX = 1.05f;
+
         [SerializeField]
         private float complaintCheckInterval = 1f;
 
@@ -186,12 +188,35 @@ namespace Simulation
             guest.ActiveComplaint = complaint;
             activeComplaints.Add(complaint);
 
+            // 손님 대신 테이블 기준으로 띄워서 테이블 현황 패널 옆에 나란히 보이게 함.
+            Transform bubbleParent =
+                tables.TryGetValue(guest.currentTableId, out GameObject tableObj)
+                    ? tableObj.transform
+                    : guest.transform;
+
             ComplaintBubble bubble = complaintBubblePrefab != null
-                ? Instantiate(complaintBubblePrefab, guest.transform)
-                : ComplaintBubble.CreateRuntime(guest.transform);
+                ? Instantiate(complaintBubblePrefab, bubbleParent)
+                : ComplaintBubble.CreateRuntime(bubbleParent);
 
             bubble.Initialize(complaint);
+
+            // 부모 좌표계를 거치지 않고, 테이블 현황 패널의 실제 월드 위치/회전을
+            // 그대로 가져와 패널의 오른쪽(panelT.right) 방향으로만 띄움.
+            // 이러면 테이블이 어느 방향을 보고 있든 항상 패널과 같은 평면,
+            // 같은 각도로 나란히 붙습니다.
+            if (tableOrderPanelObjects.TryGetValue(
+                    guest.currentTableId, out GameObject panelObj) &&
+                panelObj != null)
+            {
+                Transform panelT = panelObj.transform;
+                bubble.transform.SetPositionAndRotation(
+                    panelT.position + panelT.right * ComplaintBubbleSideOffsetX,
+                    panelT.rotation
+                );
+            }
             complaint.Bubble = bubble;
+
+            AudioManager.Instance.PlayComplaintTriggered();
 
             Debug.Log(
                 $"[FoodComplaint] 손님 {guest.guestId}에게 " +
@@ -301,8 +326,9 @@ namespace Simulation
             )
             {
                 failedComplaintCount++;
+                AudioManager.Instance.PlayComplaintFailed();
                 string failure = complaint.Guest != null
-                    ? $"Table_{complaint.Guest.currentTableId} | {complaint.Message}"
+                    ? $"{complaint.Guest.currentTableId}번 테이블 | {complaint.Message}"
                     : complaint.Message;
                 missionFailureMessages.Add(failure);
 

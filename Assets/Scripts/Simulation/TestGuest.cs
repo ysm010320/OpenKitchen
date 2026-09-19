@@ -12,6 +12,9 @@ namespace Simulation
     public class TestGuest : MonoBehaviour
     {
         public bool isMoving = false;
+        public bool isFemale;
+        public float footstepStrideLength = 1.4f;
+        private Vector3 lastFootstepPosition;
         private Animator[] characterAnimators;
         private RuntimeAnimatorController[] movementControllers;
         private RuntimeAnimatorController seatedController;
@@ -802,6 +805,7 @@ namespace Simulation
         {
             isMoving = true;
             PlayWalkAnimation();
+            lastFootstepPosition = transform.position;
 
             path = ResolveNavigationPath(path);
 
@@ -866,6 +870,13 @@ namespace Simulation
                     }
                     nextPosition.y = floorHeightY;
                     transform.position = nextPosition;
+
+                    if (Vector3.Distance(transform.position, lastFootstepPosition) >=
+                        footstepStrideLength)
+                    {
+                        AudioManager.Instance.PlayFootstep(isFemale, transform.position);
+                        lastFootstepPosition = transform.position;
+                    }
 
                     yield return null;
                 }

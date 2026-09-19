@@ -589,6 +589,7 @@ namespace Simulation
             Button button = canvasObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => PickupTableOrder(tableId, unit));
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
             BoxCollider collider = canvasObject.AddComponent<BoxCollider>();
             collider.isTrigger = true;
@@ -610,7 +611,7 @@ namespace Simulation
 
             Text text = textObject.AddComponent<Text>();
             text.font = GetKoreanUIFont();
-            text.text = $"집기  |  Table_{tableId}\n{menu}";
+            text.text = $"집기  |  {tableId}번 테이블\n{menu}";
             text.fontSize = 32;
             text.fontStyle = FontStyle.Bold;
             text.color = Color.black;
@@ -671,7 +672,7 @@ namespace Simulation
                 tableOrderPanelBackgrounds[order.tableId].color =
                     Color.Lerp(PanelNormalBackgroundColor, PanelDelayedBackgroundColor, delayRatio);
                 tableOrderPanelTexts[order.tableId].text =
-                    $"Table_{order.tableId}\n{order.BuildSummary(true)}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
+                    $"{order.tableId}번 테이블\n{order.BuildSummary(true)}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
 
                 if (isDelayed && !order.delayDialogueShown)
                 {
@@ -722,7 +723,7 @@ namespace Simulation
 
         /// <summary>
         /// 돌발상황이든 일반 지연이든, 손님이 음식을 못 먹고 나갈 때 화면 중앙에
-        /// "Table_N 서빙 실패" 자막을 잠깐 띄웁니다. 퇴장 애니메이션과 별개로 진행됩니다.
+        /// "N번 테이블 서빙 실패" 자막을 잠깐 띄웁니다. 퇴장 애니메이션과 별개로 진행됩니다.
         /// </summary>
         private void ShowServingFailureCaption(int tableId)
         {
@@ -732,7 +733,7 @@ namespace Simulation
 
         private IEnumerator ShowServingFailureCaptionRoutine(int tableId)
         {
-            ShowSubtitle($"Table_{tableId} 서빙 실패");
+            ShowSubtitle($"{tableId}번 테이블 서빙 실패");
             yield return new WaitForSeconds(ServingFailureCaptionDuration);
             HideSubtitle();
         }
@@ -763,7 +764,7 @@ namespace Simulation
                 guest != null && guest.currentTableId == tableId);
             if (tableGuests.Count == 0) yield break;
 
-            missionFailureMessages.Add($"Table_{tableId} | 음식이 너무 늦게 나와요!");
+            missionFailureMessages.Add($"{tableId}번 테이블 | 음식이 너무 늦게 나와요!");
             UpdateSimulationDashboard();
 
             CreateGuestSubtitleUI(tableGuests[0].transform);
@@ -774,6 +775,7 @@ namespace Simulation
             // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
             ClearTableOrderVisuals(tableId);
             ShowServingFailureCaption(tableId);
+            AudioManager.Instance.PlayGeneralDelayExit();
 
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null
@@ -843,7 +845,7 @@ namespace Simulation
                     string state = order.isCooking ? $"조리 {percent}%" : "주문 접수";
                     if (order.isReady) state = order.isServed ? "식사 중" : "서빙 대기";
                     if (order.isFinished) state = "완료";
-                    body.AppendLine($"Table_{tableId}  {order.BuildSummary(true)}  |  {state}");
+                    body.AppendLine($"{tableId}번 테이블  {order.BuildSummary(true)}  |  {state}");
                 }
             }
 
@@ -1107,6 +1109,11 @@ namespace Simulation
             text.color = Color.white;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 12;
+            text.resizeTextMaxSize = 32;
 
             tableOrderPanelObjects[tableId] = panel;
             tableOrderPanelTexts[tableId] = text;
@@ -1215,7 +1222,7 @@ namespace Simulation
             // 집어서 접시가 비는 순간 다음 완성 주문을 해당 접시에 채웁니다.
             FillNextWaitingReadyFood();
 
-            ShowSubtitle($"{unit.menuName}: Table_{tableId} 주문입니다.");
+            ShowSubtitle($"{unit.menuName}: {tableId}번 테이블 주문입니다.");
         }
 
         /// <summary>
@@ -1308,7 +1315,7 @@ namespace Simulation
             if (tableId != order.tableId)
             {
                 ShowSubtitle(
-                    $"잘못된 테이블입니다. {unit.menuName}은 Table_{order.tableId} 주문입니다."
+                    $"잘못된 테이블입니다. {unit.menuName}은 {order.tableId}번 테이블 주문입니다."
                 );
                 return;
             }
@@ -1316,7 +1323,7 @@ namespace Simulation
             if (!restaurantTables.TryGetValue(tableId,
                     out RestaurantTable targetTable))
             {
-                ShowSubtitle($"Table_{tableId} 배치 정보를 찾지 못했습니다.");
+                ShowSubtitle($"{tableId}번 테이블 배치 정보를 찾지 못했습니다.");
                 return;
             }
 
@@ -1324,7 +1331,7 @@ namespace Simulation
             if (point == null)
             {
                 ShowSubtitle(
-                    $"Table_{tableId} Seat_{unit.guestSeatIndex}의 FoodPoint가 없습니다.");
+                    $"{tableId}번 테이블 Seat_{unit.guestSeatIndex}의 FoodPoint가 없습니다.");
                 return;
             }
 

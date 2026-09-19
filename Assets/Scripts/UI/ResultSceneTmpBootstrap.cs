@@ -25,6 +25,8 @@ namespace Simulation.UI
         {
             if (SceneManager.GetActiveScene().name != "ResultScene") return;
 
+            AudioManager.Instance.PlayResultScene();
+
             TMP_Text title = FindText("Title_Text");
             TMP_Text orders = FindText("Orders_Text");
             TMP_Text menus = FindText("Menus_Text");

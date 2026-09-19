@@ -150,6 +150,7 @@ namespace Simulation
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(RequestOrder);
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
             GameObject textObject = new GameObject("Text");
             textObject.transform.SetParent(buttonObject.transform, false);
