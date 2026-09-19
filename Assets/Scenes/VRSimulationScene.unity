@@ -57888,6 +57888,7 @@ MonoBehaviour:
   fishDishFoodPrefab: {fileID: 8580946691053519242, guid: c474b4db1db2b9247b25f87e5453520a, type: 3}
   octopusDishFoodPrefab: {fileID: 3443004790445348585, guid: d35ea59e46490644a942ece01d40a5bd, type: 3}
   basicChickenFoodPrefab: {fileID: 7575422191923684707, guid: 20f932fc035f7e24e830fdd9ce8cfea1, type: 3}
+  readyPlatePrefab: {fileID: 8381804304835032580, guid: 6a51d1fd0f711524da89b1fe3a1e7bf7, type: 3}
   guestSpawnPoint: {fileID: 1609523630}
   kitchenUIPoint: {fileID: 1124789179}
   guestSubtitleLocalHeight: 1.8

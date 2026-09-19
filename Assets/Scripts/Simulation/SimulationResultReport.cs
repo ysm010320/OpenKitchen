@@ -23,6 +23,10 @@ namespace Simulation
         public int totalOrders;
         public int completedOrders;
         public int failedOrders;
+        public int expectedRevenue;
+        public int actualRevenue;
+        public string timeSlotLabel;
+        public float playSeconds;
         public int resolvedComplaints;
         public int failedComplaints;
         public List<string> failureMessages = new List<string>();

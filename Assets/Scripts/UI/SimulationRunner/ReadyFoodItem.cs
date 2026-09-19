@@ -20,7 +20,9 @@ namespace Simulation
                 !other.gameObject.name.Contains("Guest")
             )
             {
-                runner?.PickupTableOrder(tableId, unit);
+                // 어느 손(컨트롤러)이 닿았는지 넘겨야 그 손에 붙습니다.
+                // 안 넘기면 항상 오른손 우선으로 붙어버립니다.
+                runner?.PickupTableOrder(tableId, unit, other.transform);
             }
         }
     }

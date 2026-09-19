@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace Simulation.UI
 {
@@ -26,6 +24,7 @@ namespace Simulation.UI
             if (SceneManager.GetActiveScene().name != "ResultScene") return;
 
             AudioManager.Instance.PlayResultScene();
+            ConfigureCanvasForVR();
 
             TMP_Text title = FindText("Title_Text");
             TMP_Text orders = FindText("Orders_Text");
@@ -47,105 +46,53 @@ namespace Simulation.UI
                     : $"{restaurant}\n<size=55%>{report.location}</size>";
             }
 
-            if (orders != null)
-            {
-                float successRate = report.totalOrders <= 0 ? 0f :
-                    report.completedOrders * 100f / report.totalOrders;
-                orders.text =
-                    "<b><size=115%>주문 처리 현황</size></b>\n" +
-                    $"전체 주문: {report.totalOrders}건\n" +
-                    $"완료한 주문: {report.completedOrders}건 ({successRate:0.#}%)\n" +
-                    $"실패한 주문: {report.failedOrders}건";
-            }
+            GameObject contentRootObj = GameObject.Find("Content_Root");
+            if (contentRootObj == null || orders == null || menus == null || incidents == null)
+                return;
 
-            if (menus != null) menus.text = BuildMenuText(report);
-            if (incidents != null) incidents.text = BuildIncidentText(report);
+            ResultSceneReportController controller =
+                contentRootObj.GetComponent<ResultSceneReportController>();
+            if (controller == null)
+                controller = contentRootObj.AddComponent<ResultSceneReportController>();
 
-            StackSections(orders, incidents, menus);
-        }
-
-        /// <summary>
-        /// VerticalLayoutGroup은 폭이 확정되기 전에 높이를 미리 계산해 버려서
-        /// 실제 줄 수와 어긋나는 간격이 생겼습니다. 텍스트를 다 채운 뒤
-        /// 실제 폭 기준으로 필요한 높이를 직접 계산해 순서대로 쌓습니다.
-        /// </summary>
-        private static void StackSections(params TMP_Text[] sections)
-        {
-            GameObject contentRoot = GameObject.Find("Content_Root");
-            if (contentRoot == null) return;
-
-            RectTransform contentRect = contentRoot.GetComponent<RectTransform>();
-            VerticalLayoutGroup layoutGroup =
-                contentRoot.GetComponent<VerticalLayoutGroup>();
-            if (layoutGroup != null) layoutGroup.enabled = false;
-
-            float width = contentRect.rect.width;
-            if (width <= 1f) width = 1584f;
-
-            const float spacing = 36f;
-            float cursorY = 0f;
-            foreach (TMP_Text text in sections)
-            {
-                if (text == null) continue;
-                Vector2 preferred = text.GetPreferredValues(text.text, width, 0f);
-                RectTransform rect = text.rectTransform;
-                rect.anchorMin = new Vector2(0f, 1f);
-                rect.anchorMax = new Vector2(1f, 1f);
-                rect.pivot = new Vector2(0.5f, 1f);
-                rect.sizeDelta = new Vector2(0f, preferred.y);
-                rect.anchoredPosition = new Vector2(0f, -cursorY);
-                cursorY += preferred.y + spacing;
-            }
-        }
-
-        private static string BuildMenuText(SimulationResultReport report)
-        {
-            StringBuilder text = new StringBuilder(
-                "<b><size=115%>메뉴별 현황</size></b>\n" +
-                "<i>메뉴 | 주문 수 | 매출 비중 | 평균 조리시간 | 실패율</i>");
-            if (report.menus == null || report.menus.Count == 0)
-                return text.Append("\n- (주문 데이터 없음)").ToString();
-
-            int totalRevenue = 0;
-            foreach (SimulationMenuResult menu in report.menus)
-                totalRevenue += Mathf.Max(0, menu.revenue);
-
-            foreach (SimulationMenuResult menu in report.menus)
-            {
-                float share = totalRevenue > 0
-                    ? menu.revenue * 100f / totalRevenue
-                    : menu.orderCount * 100f / Mathf.Max(1, report.totalOrders);
-                float averageCook = menu.orderCount > 0
-                    ? menu.totalCookSeconds / menu.orderCount
-                    : 0f;
-                float failureRate = menu.orderCount > 0
-                    ? menu.failedCount * 100f / menu.orderCount
-                    : 0f;
-                text.Append($"\n{menu.menuName} | {menu.orderCount}건 | " +
-                    $"{share:0.#}% | {averageCook:0.#}초 | {failureRate:0.#}%");
-            }
-            return text.ToString();
-        }
-
-        private static string BuildIncidentText(SimulationResultReport report)
-        {
-            int total = report.resolvedComplaints + report.failedComplaints;
-            StringBuilder text = new StringBuilder(
-                "<b><size=115%>돌발상황 대처</size></b>\n" +
-                $"{total}번 중 {report.resolvedComplaints}번 성공 (실패 {report.failedComplaints}번)\n" +
-                "<i>실패 케이스 불만 메시지 로그</i>");
-            List<string> failures = report.failureMessages;
-            if (failures == null || failures.Count == 0)
-                return text.Append("\n- (없음)").ToString();
-            foreach (string failure in failures)
-                text.Append($"\n- {failure}");
-            return text.ToString();
+            controller.Setup(report, contentRootObj.GetComponent<RectTransform>(),
+                orders, menus, incidents);
         }
 
         private static TMP_Text FindText(string objectName)
         {
             GameObject target = GameObject.Find(objectName);
             return target != null ? target.GetComponent<TMP_Text>() : null;
+        }
+
+        /// <summary>
+        /// Screen Space - Overlay 캔버스는 데스크톱 화면에만 그려지고 VR
+        /// 헤드셋 안에는 절대 렌더링되지 않습니다. World Space로 바꿔서
+        /// 카메라 앞에 붙여야 헤드셋을 쓴 상태에서도 보입니다.
+        /// </summary>
+        private static void ConfigureCanvasForVR()
+        {
+            GameObject canvasObj = GameObject.Find("Canvas");
+            if (canvasObj == null) return;
+
+            Canvas canvas = canvasObj.GetComponent<Canvas>();
+            if (canvas == null || canvas.renderMode == RenderMode.WorldSpace) return;
+
+            canvas.renderMode = RenderMode.WorldSpace;
+
+            if (canvasObj.GetComponent<TrackedDeviceGraphicRaycaster>() == null)
+                canvasObj.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+            RectTransform canvasRect = canvasObj.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(1920f, 1080f);
+
+            Camera vrCamera = Camera.main;
+            if (vrCamera == null) return;
+
+            canvasRect.SetParent(vrCamera.transform, false);
+            canvasRect.localPosition = new Vector3(0f, 0f, 2f);
+            canvasRect.localRotation = Quaternion.identity;
+            canvasRect.localScale = Vector3.one * 0.00135f;
         }
     }
 }

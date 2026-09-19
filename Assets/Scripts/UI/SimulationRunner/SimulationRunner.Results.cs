@@ -24,6 +24,16 @@ namespace Simulation
         private int resultTotalOrders;
         private int resultCompletedOrders;
         private int resultFailedOrders;
+        // 손님이 실제로 먹었는지와 상관없이 "주문이 들어온 시점"의 메뉴 가격을 그대로
+        // 더한 값입니다 - 전부 완료됐다면 벌었을 매출(원래 벌어야 할 매출).
+        private int resultExpectedRevenue;
+        // menu.revenue의 합계와 같지만, 결과 보고서 저장 시 매번 다시 더하지
+        // 않도록 완료 시점에 같이 누적해 둡니다 - 실제로 손님이 먹고 나간
+        // 주문만 반영된 실제 매출.
+        private int resultActualRevenue;
+        // 시뮬레이션이 실제로 시작된 Time.time 값. 결과 저장 시점과의 차이로
+        // 플레이 시간을 계산합니다.
+        private float simulationStartTime = -1f;
 
         private void ResetSimulationResultTracking()
         {
@@ -31,11 +41,45 @@ namespace Simulation
             resultTotalOrders = 0;
             resultCompletedOrders = 0;
             resultFailedOrders = 0;
+            resultExpectedRevenue = 0;
+            resultActualRevenue = 0;
             resolvedComplaintCount = 0;
             failedComplaintCount = 0;
             servingFailureCount = 0;
             missionFailureMessages.Clear();
+            simulationStartTime = Time.time;
             SimulationResultStore.Save(new SimulationResultReport());
+        }
+
+        /// <summary>
+        /// 위자드 "시간대" 선택(아침/점심/저녁/심야/종일)을 결과 보고서용 라벨로
+        /// 읽어옵니다. BlockEditorWizardPanel.FormatTimeSlotLabel()과 같은
+        /// PlayerPrefs 키·규칙을 그대로 따릅니다.
+        /// </summary>
+        private static string ReadSelectedTimeSlotLabel()
+        {
+            string raw = PlayerPrefs.GetString("WizardGuestCorrectionFlags", string.Empty);
+            HashSet<string> flags = new HashSet<string>();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                foreach (string part in raw.Split(','))
+                {
+                    string flag = part.Trim();
+                    if (!string.IsNullOrEmpty(flag)) flags.Add(flag);
+                }
+            }
+
+            if (flags.Count == 0 || flags.Contains(PopulationGuestCorrections.TimeAllFlag))
+                return "종일";
+
+            List<string> labels = new List<string>();
+            foreach (string flag in PopulationGuestCorrections.TimePartialFlags)
+            {
+                if (flags.Contains(flag))
+                    labels.Add(PopulationGuestCorrections.GetTimeSlotLabel(flag));
+            }
+
+            return labels.Count > 0 ? string.Join(", ", labels) : "종일";
         }
 
         private void RecordOrderResult(TableOrderData order, bool succeeded)
@@ -57,14 +101,23 @@ namespace Simulation
                     resultMenus.Add(menuName, menu);
                 }
 
+                int price = GetSavedMenuPrice(menuName);
+                // "원래 벌었어야 할 매출"은 먹었는지와 무관하게 항상 누적합니다.
+                resultExpectedRevenue += price;
+
                 resultTotalOrders++;
                 menu.orderCount++;
                 menu.totalCookSeconds += Mathf.Max(0f, unit.cookElapsed);
                 if (succeeded)
                 {
+                    // 손님이 실제로 먹고 나갔을 때만 매출로 인정합니다. 음식이
+                    // 나가지 못했거나(돌발상황 실패, 일반 지연 퇴장) 손님이
+                    // 먹지 않고 나가면 여기 들어오지 않아 매출에 안 잡힙니다.
                     resultCompletedOrders++;
                     menu.completedCount++;
-                    menu.revenue += GetSavedMenuPrice(menuName);
+                    menu.revenue += price;
+                    resultActualRevenue += price;
+                    liveRevenueTotal += price;
                 }
                 else
                 {
@@ -102,6 +155,12 @@ namespace Simulation
                 totalOrders = resultTotalOrders,
                 completedOrders = resultCompletedOrders,
                 failedOrders = resultFailedOrders,
+                expectedRevenue = resultExpectedRevenue,
+                actualRevenue = resultActualRevenue,
+                timeSlotLabel = ReadSelectedTimeSlotLabel(),
+                playSeconds = simulationStartTime >= 0f
+                    ? Mathf.Max(0f, Time.time - simulationStartTime)
+                    : 0f,
                 resolvedComplaints = resolvedComplaintCount,
                 failedComplaints = failedComplaintCount,
                 failureMessages = new List<string>(missionFailureMessages),

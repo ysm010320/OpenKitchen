@@ -278,7 +278,7 @@ namespace Simulation
 
                 tableOrders[requestedTable.tableId] = newOrder;
                 AudioManager.Instance.PlayGuestOrder();
-                AddOrderRevenue(newOrder);
+                CountOrderedDishes(newOrder);
                 foreach (TestGuest guest in currentTeamGuests)
                 {
                     if (guest != null)

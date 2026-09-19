@@ -66,7 +66,7 @@ namespace Simulation
 
             CreateSubtitleUI();
             CreateSimulationQuitButton();
-            CreateChefViewButton();
+            CreateEarlyStopButton();
             RefreshSimulationTMPUI();
 
             string json =
