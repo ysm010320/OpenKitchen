@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Simulation.Compiler;
 using UnityEngine;
 
 namespace Simulation
@@ -24,18 +25,16 @@ namespace Simulation
         private int resultTotalOrders;
         private int resultCompletedOrders;
         private int resultFailedOrders;
-        // 손님이 실제로 먹었는지와 상관없이 "주문이 들어온 시점"의 메뉴 가격을 그대로
-        // 더한 값입니다 - 전부 완료됐다면 벌었을 매출(원래 벌어야 할 매출).
+        // 주문을 받은 시점에 확정한 메뉴 가격의 합계입니다.
         private int resultExpectedRevenue;
-        // menu.revenue의 합계와 같지만, 결과 보고서 저장 시 매번 다시 더하지
-        // 않도록 완료 시점에 같이 누적해 둡니다 - 실제로 손님이 먹고 나간
-        // 주문만 반영된 실제 매출.
+        // 식사가 끝난 요리의 가격만 합산합니다.
         private int resultActualRevenue;
+        private int resultPlannedGuestCount;
         // 시뮬레이션이 실제로 시작된 Time.time 값. 결과 저장 시점과의 차이로
         // 플레이 시간을 계산합니다.
         private float simulationStartTime = -1f;
 
-        private void ResetSimulationResultTracking()
+        private void ResetSimulationResultTracking(CommandData[] commands)
         {
             resultMenus.Clear();
             resultTotalOrders = 0;
@@ -43,6 +42,30 @@ namespace Simulation
             resultFailedOrders = 0;
             resultExpectedRevenue = 0;
             resultActualRevenue = 0;
+            resultPlannedGuestCount = 0;
+            foreach (CommandData command in commands)
+            {
+                if (command == null) continue;
+                switch (command.type)
+                {
+                    case "GuestArrival":
+                        resultPlannedGuestCount += Mathf.Max(0, command.totalGuestCount);
+                        break;
+                    case "PopulationGuest":
+                        resultPlannedGuestCount += Mathf.Max(0,
+                            command.totalGuestCount > 0
+                                ? command.totalGuestCount : command.count);
+                        break;
+                    case "SpawnGuest":
+                        int genderCount = Mathf.Max(0, command.femaleCount) +
+                            Mathf.Max(0, command.maleCount);
+                        resultPlannedGuestCount += genderCount > 0
+                            ? genderCount : Mathf.Max(0, command.count);
+                        break;
+                }
+            }
+            liveRevenueTotal = 0f;
+            liveOrderedDishCount = 0;
             resolvedComplaintCount = 0;
             failedComplaintCount = 0;
             servingFailureCount = 0;
@@ -82,42 +105,62 @@ namespace Simulation
             return labels.Count > 0 ? string.Join(", ", labels) : "종일";
         }
 
-        private void RecordOrderResult(TableOrderData order, bool succeeded)
+        private void RecordAcceptedOrder(TableOrderData order)
         {
-            if (order == null || order.resultRecorded) return;
-            order.resultRecorded = true;
+            if (order == null || order.acceptedRecorded) return;
+            order.acceptedRecorded = true;
 
-            // 테이블 주문은 손님 수만큼의 개별 요리로 구성되므로 요리 단위로 집계합니다.
             foreach (FoodOrderUnit unit in order.units)
             {
                 if (unit == null) continue;
-
                 string menuName = string.IsNullOrWhiteSpace(unit.menuName)
                     ? "메뉴"
                     : unit.menuName.Trim();
                 if (!resultMenus.TryGetValue(menuName, out SimulationMenuResult menu))
                 {
-                    menu = new SimulationMenuResult { menuName = menuName };
+                    menu = new SimulationMenuResult
+                    {
+                        menuName = menuName,
+                        cookTimeInMinutes = unit.reportCookInMinutes
+                    };
                     resultMenus.Add(menuName, menu);
                 }
+                else if (!unit.reportCookInMinutes)
+                {
+                    // 같은 메뉴에 분/초 설정이 섞이면 초 단위로 정확히 표시합니다.
+                    menu.cookTimeInMinutes = false;
+                }
 
-                int price = GetSavedMenuPrice(menuName);
-                // "원래 벌었어야 할 매출"은 먹었는지와 무관하게 항상 누적합니다.
-                resultExpectedRevenue += price;
-
+                unit.acceptedPrice = GetSavedMenuPrice(menuName);
+                resultExpectedRevenue += unit.acceptedPrice;
+                menu.expectedRevenue += unit.acceptedPrice;
                 resultTotalOrders++;
                 menu.orderCount++;
-                menu.totalCookSeconds += Mathf.Max(0f, unit.cookElapsed);
+                menu.totalCookSeconds += Mathf.Max(0f, unit.reportCookSeconds > 0f
+                    ? unit.reportCookSeconds : unit.cookDuration);
+            }
+        }
+
+        private void RecordOrderResult(TableOrderData order, bool succeeded)
+        {
+            if (order == null || order.resultRecorded) return;
+            RecordAcceptedOrder(order);
+            order.resultRecorded = true;
+
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit == null) continue;
+                string menuName = string.IsNullOrWhiteSpace(unit.menuName)
+                    ? "메뉴"
+                    : unit.menuName.Trim();
+                SimulationMenuResult menu = resultMenus[menuName];
                 if (succeeded)
                 {
-                    // 손님이 실제로 먹고 나갔을 때만 매출로 인정합니다. 음식이
-                    // 나가지 못했거나(돌발상황 실패, 일반 지연 퇴장) 손님이
-                    // 먹지 않고 나가면 여기 들어오지 않아 매출에 안 잡힙니다.
                     resultCompletedOrders++;
                     menu.completedCount++;
-                    menu.revenue += price;
-                    resultActualRevenue += price;
-                    liveRevenueTotal += price;
+                    menu.revenue += unit.acceptedPrice;
+                    resultActualRevenue += unit.acceptedPrice;
+                    liveRevenueTotal += unit.acceptedPrice;
                 }
                 else
                 {
@@ -142,6 +185,11 @@ namespace Simulation
 
         private void SaveSimulationResultReport()
         {
+            // 종료 시점에 아직 조리·서빙·식사 중인 주문도 예상 매출에 남깁니다.
+            // 식사를 끝내지 못한 주문은 실제 매출에 포함하지 않습니다.
+            foreach (TableOrderData order in tableOrders.Values)
+                RecordOrderResult(order, false);
+
             SimulationResultReport report = new SimulationResultReport
             {
                 restaurantName = PlayerPrefs.GetString(
@@ -157,6 +205,7 @@ namespace Simulation
                 failedOrders = resultFailedOrders,
                 expectedRevenue = resultExpectedRevenue,
                 actualRevenue = resultActualRevenue,
+                plannedGuestCount = resultPlannedGuestCount,
                 timeSlotLabel = ReadSelectedTimeSlotLabel(),
                 playSeconds = simulationStartTime >= 0f
                     ? Mathf.Max(0f, Time.time - simulationStartTime)

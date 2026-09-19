@@ -5,6 +5,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.XR;
+using UnityEngine.XR.Management;
 using Unity.XR.CoreUtils;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
@@ -49,8 +50,41 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         yield return null;
         yield return null;
 
+        yield return ConfigureXrSubsystems();
+
         ConfigureEventSystem();
         ConfigureCanvases();
+    }
+
+    /// <summary>
+    /// 메인 메뉴에서는 퀘스트 연동(스테레오 렌더링) 자체를 끄고,
+    /// 다른 씬(VR 시뮬레이션 등)으로 돌아가면 다시 켭니다.
+    /// </summary>
+    private static IEnumerator ConfigureXrSubsystems()
+    {
+        XRManagerSettings manager = XRGeneralSettings.Instance != null
+            ? XRGeneralSettings.Instance.Manager
+            : null;
+        if (manager == null) yield break;
+
+        bool isMainMenu = SceneManager.GetActiveScene().name == "MainMenu";
+
+        if (isMainMenu)
+        {
+            if (manager.isInitializationComplete)
+            {
+                manager.StopSubsystems();
+                manager.DeinitializeLoader();
+            }
+        }
+        else if (!manager.isInitializationComplete)
+        {
+            yield return manager.InitializeLoader();
+            if (manager.activeLoader != null)
+            {
+                manager.StartSubsystems();
+            }
+        }
     }
 
     private static void ConfigureEventSystem()
@@ -115,15 +149,27 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         if (!xrActive)
         {
             // 이전 XR 구성에서 꺼진 일반 카메라가 남아 있어도 UI 씬 진입 시 복구합니다.
+            Camera desktopCamera = null;
             foreach (Camera sceneCamera in FindObjectsByType<Camera>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (sceneCamera.gameObject.activeInHierarchy &&
+                if (desktopCamera == null &&
+                    sceneCamera.gameObject.activeInHierarchy &&
                     sceneCamera.CompareTag("MainCamera"))
                 {
                     sceneCamera.enabled = true;
-                    xrCamera = sceneCamera;
-                    break;
+                    desktopCamera = sceneCamera;
+                }
+            }
+            xrCamera = desktopCamera;
+
+            // XR Origin 카메라 등 남아있는 다른 카메라는 꺼서 중복 렌더링을 막습니다.
+            foreach (Camera sceneCamera in FindObjectsByType<Camera>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (sceneCamera != desktopCamera)
+                {
+                    sceneCamera.enabled = false;
                 }
             }
         }
@@ -194,6 +240,9 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     {
         xrCamera = null;
         if (!XRSettings.isDeviceActive) return false;
+
+        // 메인 메뉴는 퀘스트 연동(월드 스페이스 변환) 없이 항상 일반 화면 UI로 띄웁니다.
+        if (SceneManager.GetActiveScene().name == "MainMenu") return false;
 
         XROrigin origin = FindFirstObjectByType<XROrigin>(
             FindObjectsInactive.Include);

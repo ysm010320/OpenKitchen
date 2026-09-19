@@ -257,10 +257,21 @@ namespace Simulation
                         ? currentTeamGuests[i]
                         : null;
 
+                    bool hasOriginalCookMinutes = cmd.menuCookReportSeconds != null &&
+                        selectedMenuIndex < cmd.menuCookReportSeconds.Length &&
+                        cmd.menuCookReportSeconds[selectedMenuIndex] > 0f;
+                    // 시간 압축 시 10분 설정은 실행 시간 10초가 됩니다.
+                    // 원래 분 설정의 초 환산값과 실행 시간이 같을 때만 분으로 표시합니다.
+                    bool reportCookInMinutes = hasOriginalCookMinutes &&
+                        Mathf.Approximately(cmd.menuCookReportSeconds[selectedMenuIndex],
+                            selectedCookTime);
+
                     units.Add(new FoodOrderUnit
                     {
                         menuName = selectedMenu,
                         cookDuration = Mathf.Max(1f, selectedCookTime),
+                        reportCookSeconds = Mathf.Max(1f, selectedCookTime),
+                        reportCookInMinutes = reportCookInMinutes,
                         eatDuration = selectedEatTime > 0f
                             ? Mathf.Max(1f, selectedEatTime)
                             : 0f,
@@ -277,6 +288,7 @@ namespace Simulation
                 };
 
                 tableOrders[requestedTable.tableId] = newOrder;
+                RecordAcceptedOrder(newOrder);
                 AudioManager.Instance.PlayGuestOrder();
                 CountOrderedDishes(newOrder);
                 foreach (TestGuest guest in currentTeamGuests)

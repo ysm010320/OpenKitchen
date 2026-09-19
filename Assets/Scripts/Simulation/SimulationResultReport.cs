@@ -12,6 +12,8 @@ namespace Simulation
         public int completedCount;
         public int failedCount;
         public float totalCookSeconds;
+        public bool cookTimeInMinutes;
+        public int expectedRevenue;
         public int revenue;
     }
 
@@ -25,6 +27,7 @@ namespace Simulation
         public int failedOrders;
         public int expectedRevenue;
         public int actualRevenue;
+        public int plannedGuestCount;
         public string timeSlotLabel;
         public float playSeconds;
         public int resolvedComplaints;

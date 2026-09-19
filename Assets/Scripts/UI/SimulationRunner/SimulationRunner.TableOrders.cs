@@ -1434,6 +1434,9 @@ namespace Simulation
             }
 
             yield return new WaitForSeconds(ResolveEatingDuration(order));
+            RecordOrderResult(order, !order.incidentFailed &&
+                tableGuests.Count > 0 && tableGuests.TrueForAll(guest =>
+                    guest != null && guest.State == GuestState.Eating));
             HideGuestSubtitle();
 
             if (order.incidentSucceeded && tableGuests.Count > 0)
@@ -1514,7 +1517,7 @@ namespace Simulation
             tableOrders.TryGetValue(tableId, out order);
             if (order != null)
             {
-                RecordOrderResult(order, !order.incidentFailed);
+                RecordOrderResult(order, false);
             }
 
             GameObject panel;

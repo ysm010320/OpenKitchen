@@ -23,7 +23,7 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
-            ResetSimulationResultTracking();
+            ResetSimulationResultTracking(commands);
             complaintRules.Clear();
             foreach (CommandData command in commands)
             {

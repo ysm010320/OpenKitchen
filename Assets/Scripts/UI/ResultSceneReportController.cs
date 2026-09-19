@@ -11,7 +11,7 @@ namespace Simulation.UI
     /// <summary>
     /// 결과 보고서를 "그래프 위 + 설명 아래" 형태의 페이지 4장(주문/매출/메뉴/돌발상황)으로
     /// 나눠서 보여주고, 오른손 컨트롤러 A 버튼(primaryButton)으로 다음 페이지로
-    /// 넘어가게 합니다.
+    /// 넘어갑니다. 마지막 페이지에서 A를 누르면 프로그램을 종료합니다.
     /// </summary>
     internal sealed class ResultSceneReportController : MonoBehaviour
     {
@@ -19,12 +19,15 @@ namespace Simulation.UI
         private TMP_Text pageIndicatorText;
         private int currentPage;
         private bool aButtonWasPressed;
+        private bool waitingForARelease;
 
         public void Setup(SimulationResultReport report, RectTransform contentRoot,
             TMP_Text ordersText, TMP_Text menusText, TMP_Text incidentsText)
         {
             ClearExisting();
             currentPage = 0;
+            aButtonWasPressed = false;
+            waitingForARelease = true;
 
             BuildOrdersPage(report, contentRoot, ordersText);
             BuildRevenuePage(report, contentRoot);
@@ -43,6 +46,14 @@ namespace Simulation.UI
                 rightDevice.TryGetFeatureValue(CommonUsages.primaryButton, out bool value) &&
                 value;
 
+            // 시뮬레이션의 종료 버튼을 누른 A가 새 씬에서도 눌린 채일 수 있습니다.
+            if (waitingForARelease)
+            {
+                if (!pressed) waitingForARelease = false;
+                aButtonWasPressed = pressed;
+                return;
+            }
+
             if (pressed && !aButtonWasPressed)
                 NextPage();
 
@@ -52,6 +63,15 @@ namespace Simulation.UI
         private void NextPage()
         {
             if (pageRoots.Count == 0) return;
+            if (currentPage >= pageRoots.Count - 1)
+            {
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+                return;
+            }
             currentPage = Mathf.Min(currentPage + 1, pageRoots.Count - 1);
             ShowPage(currentPage);
         }
@@ -65,7 +85,7 @@ namespace Simulation.UI
 
             bool isLast = index >= pageRoots.Count - 1;
             pageIndicatorText.text = $"{index + 1} / {pageRoots.Count}" +
-                (isLast ? string.Empty : "   (컨트롤러 A: 다음)");
+                (isLast ? "   (컨트롤러 A: 종료)" : "   (컨트롤러 A: 다음)");
         }
 
         private void ClearExisting()
@@ -101,19 +121,21 @@ namespace Simulation.UI
             metaTmp.color = CaptionColor;
             metaTmp.alignment = TextAlignmentOptions.Center;
             metaTmp.text =
+                $"최종 생성 예정 인구수: {report.plannedGuestCount:N0}명\n" +
                 $"시간대: {report.timeSlotLabel}      플레이 시간: {FormatPlaySeconds(report.playSeconds)}";
 
             float successRate = report.totalOrders <= 0 ? 0f :
                 report.completedOrders * 100f / report.totalOrders;
 
-            CreatePieGauge(page.transform, "주문 성공률", successRate,
-                new Vector2(0.32f, 0.48f), new Vector2(0.68f, 0.83f));
+            CreateAchievementProgressBar(page.transform, "주문 달성률", successRate,
+                "받은 주문", new Vector2(0.10f, 0.50f),
+                new Vector2(0.90f, 0.82f));
 
             ordersText.text =
                 "<b><size=115%>주문 처리 현황</size></b>\n" +
                 $"전체 주문: {report.totalOrders}건\n" +
                 $"완료한 주문: {report.completedOrders}건 ({successRate:0.#}%)\n" +
-                $"실패한 주문: {report.failedOrders}건";
+                $"미완료·실패한 주문: {report.failedOrders}건";
             ReparentInto(ordersText.rectTransform, page.transform,
                 new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.45f));
 
@@ -128,19 +150,17 @@ namespace Simulation.UI
             return $"{minutes}분 {remainderSeconds}초";
         }
 
-        // ---------------- 매출 현황 (원래 벌어야 할 매출 vs 실제 매출) ----------------
+        // ---------------- 매출 현황 (주문 금액 vs 식사 완료 금액) ----------------
         private void BuildRevenuePage(SimulationResultReport report, RectTransform contentRoot)
         {
             GameObject page = CreatePageRoot("RevenuePage", contentRoot);
 
-            CreateComparisonBars(page.transform,
-                "원래 벌어야 할 매출", report.expectedRevenue,
-                "실제 매출", report.actualRevenue,
-                new Vector2(0.10f, 0.56f), new Vector2(0.90f, 0.92f));
-
             int lost = Mathf.Max(0, report.expectedRevenue - report.actualRevenue);
             float achievedRate = report.expectedRevenue <= 0 ? 0f :
                 report.actualRevenue * 100f / report.expectedRevenue;
+            CreateAchievementProgressBar(page.transform, "매출 달성률", achievedRate,
+                "예상 매출", 
+                new Vector2(0.10f, 0.56f), new Vector2(0.90f, 0.92f));
 
             GameObject textObj = new GameObject("RevenueText", typeof(RectTransform));
             RectTransform textRect = textObj.GetComponent<RectTransform>();
@@ -156,9 +176,9 @@ namespace Simulation.UI
             text.alignment = TextAlignmentOptions.TopLeft;
             text.text =
                 "<b><size=115%>매출 현황</size></b>\n" +
-                $"원래 벌어야 할 매출: {report.expectedRevenue:N0}원\n" +
+                $"예상 매출 (받은 주문): {report.expectedRevenue:N0}원\n" +
                 $"실제 매출: {report.actualRevenue:N0}원 ({achievedRate:0.#}%)\n" +
-                $"손님이 먹지 않고 나가서 놓친 매출: {lost:N0}원";
+                $"식사 완료 전 종료·실패한 주문: {lost:N0}원";
 
             pageRoots.Add(page);
         }
@@ -169,44 +189,10 @@ namespace Simulation.UI
         {
             GameObject page = CreatePageRoot("MenusPage", contentRoot);
 
-            if (report.menus != null && report.menus.Count > 0)
-            {
-                int totalRevenue = 0;
-                foreach (SimulationMenuResult menu in report.menus)
-                    totalRevenue += Mathf.Max(0, menu.revenue);
-
-                // 매출 비중이 큰 순서로 최대 4개 + 나머지는 "기타"로 묶어
-                // 하나의 원그래프 조각으로 보여줍니다. 전체 숫자 목록은
-                // 아래 설명 텍스트에서 확인할 수 있습니다.
-                List<SimulationMenuResult> ordered = new List<SimulationMenuResult>(report.menus);
-                ordered.Sort((a, b) => b.revenue.CompareTo(a.revenue));
-
-                int shown = Mathf.Min(ordered.Count, 4);
-                List<(string label, float percent)> slices =
-                    new List<(string, float)>();
-                float shownTotal = 0f;
-                for (int i = 0; i < shown; i++)
-                {
-                    SimulationMenuResult menu = ordered[i];
-                    float share = totalRevenue > 0
-                        ? menu.revenue * 100f / totalRevenue
-                        : menu.orderCount * 100f / Mathf.Max(1, report.totalOrders);
-                    slices.Add((menu.menuName, share));
-                    shownTotal += share;
-                }
-                if (ordered.Count > shown)
-                {
-                    float etcShare = Mathf.Max(0f, 100f - shownTotal);
-                    if (etcShare > 0.05f) slices.Add(("기타", etcShare));
-                }
-
-                CreatePieChart(page.transform, slices,
-                    new Vector2(0.30f, 0.62f), new Vector2(0.70f, 0.94f));
-            }
-
+            CreateMenuProgressRows(page.transform, report.menus);
             menusText.text = BuildMenuText(report);
             ReparentInto(menusText.rectTransform, page.transform,
-                new Vector2(0.08f, 0.04f), new Vector2(0.92f, 0.40f));
+                new Vector2(0.08f, 0.04f), new Vector2(0.92f, 0.30f));
 
             pageRoots.Add(page);
         }
@@ -221,8 +207,9 @@ namespace Simulation.UI
             float successRate = total <= 0 ? 0f :
                 report.resolvedComplaints * 100f / total;
 
-            CreatePieGauge(page.transform, "돌발상황 대처 성공률", successRate,
-                new Vector2(0.32f, 0.58f), new Vector2(0.68f, 0.94f));
+            CreateAchievementProgressBar(page.transform, "돌발상황 대처 달성률",
+                successRate, "발생한 돌발상황",
+                new Vector2(0.10f, 0.60f), new Vector2(0.90f, 0.92f));
 
             incidentsText.text = BuildIncidentText(report);
             ReparentInto(incidentsText.rectTransform, page.transform,
@@ -256,18 +243,16 @@ namespace Simulation.UI
             text.gameObject.SetActive(true);
         }
 
-        private static readonly Color32 ExpectedBarColor = new Color32(150, 150, 158, 255);
         private static readonly Color32 ActualBarColor = new Color32(46, 191, 120, 255);
 
         /// <summary>
-        /// "원래 벌어야 할 매출" 막대와 "실제 매출" 막대를 같은 기준(둘 중 큰 값)으로
-        /// 나란히 비교해 보여줍니다.
+        /// 목표 수치를 100% 트랙으로 두고 달성 비율만 채웁니다.
         /// </summary>
-        private static void CreateComparisonBars(Transform parent,
-            string labelA, float valueA, string labelB, float valueB,
+        private static void CreateAchievementProgressBar(Transform parent,
+            string label, float percent, string targetLabel,
             Vector2 anchorMin, Vector2 anchorMax)
         {
-            GameObject group = new GameObject("Comparison", typeof(RectTransform));
+            GameObject group = new GameObject("Progress_" + label, typeof(RectTransform));
             RectTransform groupRect = group.GetComponent<RectTransform>();
             groupRect.SetParent(parent, false);
             groupRect.anchorMin = anchorMin;
@@ -275,44 +260,68 @@ namespace Simulation.UI
             groupRect.offsetMin = Vector2.zero;
             groupRect.offsetMax = Vector2.zero;
 
-            float maxValue = Mathf.Max(1f, Mathf.Max(valueA, valueB));
-
-            CreateComparisonRow(group.transform, labelA, valueA, maxValue, ExpectedBarColor,
-                new Vector2(0f, 0.56f), new Vector2(1f, 1f));
-            CreateComparisonRow(group.transform, labelB, valueB, maxValue, ActualBarColor,
-                new Vector2(0f, 0f), new Vector2(1f, 0.44f));
-        }
-
-        private static void CreateComparisonRow(Transform parent, string label, float value,
-            float maxValue, Color32 fillColor, Vector2 anchorMin, Vector2 anchorMax)
-        {
-            GameObject row = new GameObject("Row_" + label, typeof(RectTransform));
-            RectTransform rowRect = row.GetComponent<RectTransform>();
-            rowRect.SetParent(parent, false);
-            rowRect.anchorMin = anchorMin;
-            rowRect.anchorMax = anchorMax;
-            rowRect.offsetMin = Vector2.zero;
-            rowRect.offsetMax = Vector2.zero;
-
             GameObject caption = new GameObject("Caption", typeof(RectTransform));
             RectTransform captionRect = caption.GetComponent<RectTransform>();
-            captionRect.SetParent(row.transform, false);
-            captionRect.anchorMin = new Vector2(0f, 0.55f);
+            captionRect.SetParent(group.transform, false);
+            captionRect.anchorMin = new Vector2(0f, 0.60f);
             captionRect.anchorMax = new Vector2(1f, 1f);
             captionRect.offsetMin = Vector2.zero;
             captionRect.offsetMax = Vector2.zero;
             TextMeshProUGUI captionTmp = caption.AddComponent<TextMeshProUGUI>();
             captionTmp.font = TMPUIRuntimeConverter.KoreanFont;
-            captionTmp.text = $"{label}  <b>{value:N0}원</b>";
-            captionTmp.fontSize = 26;
+            captionTmp.text = $"{label}  <b>{percent:0.#}%</b>";
+            captionTmp.fontSize = 36;
             captionTmp.color = CaptionColor;
-            captionTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            captionTmp.alignment = TextAlignmentOptions.Center;
 
+            CreateProgressTrack(group.transform, percent,
+                new Vector2(0f, 0.22f), new Vector2(1f, 0.55f));
+
+            GameObject scale = new GameObject("Scale", typeof(RectTransform));
+            RectTransform scaleRect = scale.GetComponent<RectTransform>();
+            scaleRect.SetParent(group.transform, false);
+            scaleRect.anchorMin = new Vector2(0f, 0f);
+            scaleRect.anchorMax = new Vector2(1f, 0.18f);
+            scaleRect.offsetMin = Vector2.zero;
+            scaleRect.offsetMax = Vector2.zero;
+
+            GameObject zeroLabel = new GameObject("ZeroLabel", typeof(RectTransform));
+            RectTransform zeroRect = zeroLabel.GetComponent<RectTransform>();
+            zeroRect.SetParent(scale.transform, false);
+            zeroRect.anchorMin = Vector2.zero;
+            zeroRect.anchorMax = new Vector2(0.35f, 1f);
+            zeroRect.offsetMin = Vector2.zero;
+            zeroRect.offsetMax = Vector2.zero;
+            TextMeshProUGUI zeroTmp = zeroLabel.AddComponent<TextMeshProUGUI>();
+            zeroTmp.font = TMPUIRuntimeConverter.KoreanFont;
+            zeroTmp.text = "0%";
+            zeroTmp.fontSize = 22;
+            zeroTmp.color = CaptionColor;
+            zeroTmp.alignment = TextAlignmentOptions.Left;
+
+            GameObject maxLabel = new GameObject("MaxLabel", typeof(RectTransform));
+            RectTransform maxRect = maxLabel.GetComponent<RectTransform>();
+            maxRect.SetParent(scale.transform, false);
+            maxRect.anchorMin = new Vector2(0.55f, 0f);
+            maxRect.anchorMax = Vector2.one;
+            maxRect.offsetMin = Vector2.zero;
+            maxRect.offsetMax = Vector2.zero;
+            TextMeshProUGUI maxTmp = maxLabel.AddComponent<TextMeshProUGUI>();
+            maxTmp.font = TMPUIRuntimeConverter.KoreanFont;
+            maxTmp.text = $"100% ({targetLabel})";
+            maxTmp.fontSize = 22;
+            maxTmp.color = CaptionColor;
+            maxTmp.alignment = TextAlignmentOptions.Right;
+        }
+
+        private static void CreateProgressTrack(Transform parent, float percent,
+            Vector2 anchorMin, Vector2 anchorMax)
+        {
             GameObject track = new GameObject("Track", typeof(RectTransform));
             RectTransform trackRect = track.GetComponent<RectTransform>();
-            trackRect.SetParent(row.transform, false);
-            trackRect.anchorMin = new Vector2(0f, 0f);
-            trackRect.anchorMax = new Vector2(1f, 0.42f);
+            trackRect.SetParent(parent, false);
+            trackRect.anchorMin = anchorMin;
+            trackRect.anchorMax = anchorMax;
             trackRect.offsetMin = Vector2.zero;
             trackRect.offsetMax = Vector2.zero;
             Image trackImage = track.AddComponent<Image>();
@@ -322,15 +331,92 @@ namespace Simulation.UI
             RectTransform fillRect = fill.GetComponent<RectTransform>();
             fillRect.SetParent(track.transform, false);
             fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
+            fillRect.anchorMax = new Vector2(Mathf.Clamp01(percent / 100f), 1f);
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
             Image fillImage = fill.AddComponent<Image>();
-            fillImage.color = fillColor;
-            fillImage.type = Image.Type.Filled;
-            fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fillImage.fillAmount = Mathf.Clamp01(value / maxValue);
+            fillImage.color = ActualBarColor;
+            fillImage.enabled = percent > 0f;
+        }
+
+        private static void CreateMenuProgressRows(Transform parent,
+            List<SimulationMenuResult> menus)
+        {
+            GameObject heading = new GameObject("MenuProgressHeading", typeof(RectTransform));
+            RectTransform headingRect = heading.GetComponent<RectTransform>();
+            headingRect.SetParent(parent, false);
+            headingRect.anchorMin = new Vector2(0.08f, 0.91f);
+            headingRect.anchorMax = new Vector2(0.92f, 0.98f);
+            headingRect.offsetMin = Vector2.zero;
+            headingRect.offsetMax = Vector2.zero;
+            TextMeshProUGUI headingText = heading.AddComponent<TextMeshProUGUI>();
+            headingText.font = TMPUIRuntimeConverter.KoreanFont;
+            headingText.text = "메뉴별 매출 달성률";
+            headingText.fontSize = 32;
+            headingText.fontStyle = FontStyles.Bold;
+            headingText.color = CaptionColor;
+            headingText.alignment = TextAlignmentOptions.MidlineLeft;
+
+            if (menus == null || menus.Count == 0) return;
+
+            float rowHeight = Mathf.Min(0.11f, 0.56f / menus.Count);
+            for (int i = 0; i < menus.Count; i++)
+            {
+                SimulationMenuResult menu = menus[i];
+                if (menu == null) continue;
+                float top = 0.90f - i * rowHeight;
+                GameObject row = new GameObject("MenuProgress_" + menu.menuName,
+                    typeof(RectTransform));
+                RectTransform rowRect = row.GetComponent<RectTransform>();
+                rowRect.SetParent(parent, false);
+                rowRect.anchorMin = new Vector2(0.08f, top - rowHeight);
+                rowRect.anchorMax = new Vector2(0.92f, top);
+                rowRect.offsetMin = Vector2.zero;
+                rowRect.offsetMax = Vector2.zero;
+
+                float percent = menu.expectedRevenue > 0
+                    ? menu.revenue * 100f / menu.expectedRevenue
+                    : menu.orderCount > 0
+                        ? menu.completedCount * 100f / menu.orderCount
+                        : 0f;
+                string amounts = menu.expectedRevenue > 0
+                    ? $"실제 {menu.revenue:N0}원 / 예상 {menu.expectedRevenue:N0}원"
+                    : $"완료 {menu.completedCount}건 / 주문 {menu.orderCount}건";
+
+                GameObject label = new GameObject("Label", typeof(RectTransform));
+                RectTransform labelRect = label.GetComponent<RectTransform>();
+                labelRect.SetParent(row.transform, false);
+                labelRect.anchorMin = new Vector2(0f, 0.52f);
+                labelRect.anchorMax = new Vector2(0.82f, 1f);
+                labelRect.offsetMin = Vector2.zero;
+                labelRect.offsetMax = Vector2.zero;
+                TextMeshProUGUI labelText = label.AddComponent<TextMeshProUGUI>();
+                labelText.font = TMPUIRuntimeConverter.KoreanFont;
+                labelText.text = $"{menu.menuName}  {amounts}";
+                labelText.fontSize = 23;
+                labelText.color = CaptionColor;
+                labelText.alignment = TextAlignmentOptions.MidlineLeft;
+                labelText.enableWordWrapping = false;
+                labelText.overflowMode = TextOverflowModes.Ellipsis;
+
+                GameObject rate = new GameObject("Rate", typeof(RectTransform));
+                RectTransform rateRect = rate.GetComponent<RectTransform>();
+                rateRect.SetParent(row.transform, false);
+                rateRect.anchorMin = new Vector2(0.82f, 0.52f);
+                rateRect.anchorMax = Vector2.one;
+                rateRect.offsetMin = Vector2.zero;
+                rateRect.offsetMax = Vector2.zero;
+                TextMeshProUGUI rateText = rate.AddComponent<TextMeshProUGUI>();
+                rateText.font = TMPUIRuntimeConverter.KoreanFont;
+                rateText.text = $"{percent:0.#}%";
+                rateText.fontSize = 26;
+                rateText.fontStyle = FontStyles.Bold;
+                rateText.color = CaptionColor;
+                rateText.alignment = TextAlignmentOptions.MidlineRight;
+
+                CreateProgressTrack(row.transform, percent,
+                    new Vector2(0f, 0.14f), new Vector2(1f, 0.46f));
+            }
         }
 
         private static readonly Color32 PieFillColor = new Color32(46, 191, 120, 255);
@@ -555,27 +641,23 @@ namespace Simulation.UI
         {
             StringBuilder text = new StringBuilder(
                 "<b><size=115%>메뉴별 현황</size></b>\n" +
-                "<i>메뉴 | 주문 수 | 매출 비중 | 평균 조리시간 | 실패율</i>");
+                "<i>메뉴 | 주문 수 | 평균 조리시간 | 실패율</i>");
             if (report.menus == null || report.menus.Count == 0)
                 return text.Append("\n- (주문 데이터 없음)").ToString();
 
-            int totalRevenue = 0;
-            foreach (SimulationMenuResult menu in report.menus)
-                totalRevenue += Mathf.Max(0, menu.revenue);
-
             foreach (SimulationMenuResult menu in report.menus)
             {
-                float share = totalRevenue > 0
-                    ? menu.revenue * 100f / totalRevenue
-                    : menu.orderCount * 100f / Mathf.Max(1, report.totalOrders);
-                float averageCook = menu.orderCount > 0
+                float averageCookSeconds = menu.orderCount > 0
                     ? menu.totalCookSeconds / menu.orderCount
                     : 0f;
+                string averageCook = menu.cookTimeInMinutes
+                    ? $"{averageCookSeconds / 60f:0.#}분"
+                    : $"{averageCookSeconds:0.#}초";
                 float failureRate = menu.orderCount > 0
                     ? menu.failedCount * 100f / menu.orderCount
                     : 0f;
                 text.Append($"\n{menu.menuName} | {menu.orderCount}건 | " +
-                    $"{share:0.#}% | {averageCook:0.#}초 | {failureRate:0.#}%");
+                    $"{averageCook} | {failureRate:0.#}%");
             }
             return text.ToString();
         }

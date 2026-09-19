@@ -316,98 +316,6 @@ namespace Simulation
             }
         }
 
-        private GameObject simulationQuitButtonObject;
-
-        /// <summary>
-        /// HMD 시야 오른쪽 위에 고정된 "종료" 버튼을 만듭니다.
-        /// 컨트롤러 검지 트리거로 조준해 누르는 다른 월드 스페이스 버튼들과
-        /// 동일하게 TrackedDeviceGraphicRaycaster로 클릭을 받습니다.
-        /// </summary>
-        private void CreateSimulationQuitButton()
-        {
-            if (simulationQuitButtonObject != null) return;
-
-            simulationQuitButtonObject = new GameObject("SimulationQuitButton");
-            Canvas canvas = simulationQuitButtonObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 600;
-            simulationQuitButtonObject.AddComponent<GraphicRaycaster>();
-            simulationQuitButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-
-            RectTransform canvasRect =
-                simulationQuitButtonObject.GetComponent<RectTransform>();
-            canvasRect.sizeDelta = new Vector2(180f, 64f);
-
-            Image image = simulationQuitButtonObject.AddComponent<Image>();
-            image.color = new Color(0.82f, 0.16f, 0.16f, 0.95f);
-
-            Button button = simulationQuitButtonObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(HandleSimulationQuit);
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
-
-            Outline outline = simulationQuitButtonObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.4f, 0.04f, 0.04f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
-
-            GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(simulationQuitButtonObject.transform, false);
-            RectTransform textRect = textObject.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
-            text.text = "종료";
-            text.fontSize = 36;
-            text.fontStyle = FontStyle.Bold;
-            text.color = Color.white;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
-
-            AttachQuitButtonToVrCamera();
-        }
-
-        /// <summary>운영 현황 대시보드와 같은 방식으로 HMD 시야 오른쪽 위에 고정합니다.</summary>
-        private void AttachQuitButtonToVrCamera()
-        {
-            if (simulationQuitButtonObject == null) return;
-
-            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Exclude);
-            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
-                ? xrOrigin.Camera
-                : Camera.main;
-            if (vrCamera == null) return;
-
-            RectTransform quitButtonRect =
-                simulationQuitButtonObject.GetComponent<RectTransform>();
-            if (quitButtonRect.parent != vrCamera.transform)
-            {
-                quitButtonRect.SetParent(vrCamera.transform, false);
-            }
-
-            quitButtonRect.localPosition = new Vector3(0.44f, 0.31f, 1.25f);
-            quitButtonRect.localRotation = Quaternion.identity;
-            quitButtonRect.localScale = Vector3.one * 0.00135f;
-        }
-
-        /// <summary>
-        /// 시뮬레이션을 중단하고 메인 메뉴로 돌아갑니다.
-        /// 다음에 "이어서 진행"으로 다시 들어올 수 있도록 중단 여부를 기록합니다.
-        /// </summary>
-        private void HandleSimulationQuit()
-        {
-            Debug.Log("[SimulationRunner] 종료 버튼 클릭 - 메인 메뉴로 이동합니다.");
-
-            PlayerPrefs.SetInt("SimulationWasPaused", 1);
-            PlayerPrefs.Save();
-
-            SceneManager.LoadScene("MainMenu");
-        }
-
         private GameObject earlyStopButtonObject;
         private bool earlyStopTriggered;
 
@@ -463,7 +371,7 @@ namespace Simulation
             AttachEarlyStopButtonToVrCamera();
         }
 
-        /// <summary>종료 버튼과 같은 방식으로 HMD 시야 오른쪽 아래에 고정합니다.</summary>
+        /// <summary>HMD 시야 오른쪽 아래에 고정합니다.</summary>
         private void AttachEarlyStopButtonToVrCamera()
         {
             if (earlyStopButtonObject == null) return;

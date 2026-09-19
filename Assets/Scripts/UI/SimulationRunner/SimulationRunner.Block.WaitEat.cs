@@ -46,6 +46,9 @@ namespace Simulation
                 Mathf.Max(1, cmd.count)
             );
 
+            foreach (TableOrderData order in tableOrders.Values)
+                RecordOrderResult(order, !order.incidentFailed);
+
             ShowGuestSubtitle(
                 "손님: 감사합니다! 잘 먹었습니다."
             );

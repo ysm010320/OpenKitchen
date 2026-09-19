@@ -180,6 +180,7 @@ namespace Simulation.Compiler
             Dictionary<string, int> cookMinutes = LoadWizardMenuCookMinutes();
             Dictionary<string, int> eatSeconds = LoadWizardMenuEatSeconds();
             float[] menuCookTimes = new float[menuNames.Length];
+            float[] menuCookReportSeconds = new float[menuNames.Length];
             float[] menuEatTimes = new float[menuNames.Length];
             for (int i = 0; i < menuNames.Length; i++)
             {
@@ -188,6 +189,7 @@ namespace Simulation.Compiler
                     : 10;
                 float cookSeconds = cookCompress ? minutes : minutes * 60f;
                 menuCookTimes[i] = Mathf.Max(1f, cookSeconds);
+                menuCookReportSeconds[i] = minutes * 60f;
 
                 int eat = eatSeconds.TryGetValue(menuNames[i], out int savedEat)
                     ? Mathf.Clamp(savedEat, 1, 120)
@@ -200,6 +202,7 @@ namespace Simulation.Compiler
             {
                 menuOptions = menuNames,
                 menuCookTimes = menuCookTimes,
+                menuCookReportSeconds = menuCookReportSeconds,
                 menuEatTimes = menuEatTimes
             };
 
