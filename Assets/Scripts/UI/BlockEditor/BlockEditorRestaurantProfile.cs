@@ -5,8 +5,12 @@ using System.Linq;
 using NodeSystem;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 /// <summary>
 /// 블록 에디터 상단의 식당 정보 UI를 PlayerPrefs와 메뉴 블록에 연결합니다.
@@ -46,6 +50,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private GameObject ingredBlocker;
     private int knownMenuInputCount = -1;
     private bool menuRowButtonsBound;
+    private bool ingredPanelsInitialized;
+    private bool ingredWarmUpStarted;
 
     private const int MaxMenuRows = 5;
     private const string MenuRowObjectName = "Inputs_Panel";
@@ -53,6 +59,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private const string IngredPanelObjectName = "Ingred_Panel";
     private const string IngredButtonObjectName = "Ingred_Button";
     private const string IngredBlockerObjectName = "Ingred_Blocker";
+    private const string IngredInputFieldObjectName = "ingred_inputField";
+    private const string IngredPlaceholderOption = "재료선택";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallInBlockEditor()
@@ -83,6 +91,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         FindAndBindUI();
         BindSaveAndRunButtons();
+        BeginIngredPanelWarmUp();
         StartCoroutine(StartLoadSequence());
     }
 
@@ -532,6 +541,68 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         EnsureIngredBlocker();
 
         foreach (Transform panel in GetIngredPanels())
+            EnsureIngredPanelOutsideClickClose(panel);
+
+        FillIngredDropdowns();
+
+        // 최초 1회만 닫아 둔다. 매번 끄면 열려 있는 패널이 도중에 비활성화된다.
+        if (ingredPanelsInitialized)
+            return;
+
+        ingredPanelsInitialized = true;
+
+        if (Application.isPlaying)
+            BeginIngredPanelWarmUp();
+        else
+            HideAllIngredPanels();
+    }
+
+    private void BeginIngredPanelWarmUp()
+    {
+        if (ingredWarmUpStarted || !Application.isPlaying)
+            return;
+
+        ingredWarmUpStarted = true;
+        StartCoroutine(WarmUpThenHideIngredPanels());
+    }
+
+    /// <summary>
+    /// TMP_Dropdown은 Start()에서 내부 트윈 러너를 만듭니다. 패널이 계속 비활성이면
+    /// Start()가 실행되지 않아 첫 Show()에서 NullReferenceException이 납니다.
+    /// 한 프레임만 보이지 않게 켜 두어 Start()를 태운 뒤 닫습니다.
+    /// </summary>
+    private IEnumerator WarmUpThenHideIngredPanels()
+    {
+        List<CanvasGroup> hidden = new List<CanvasGroup>();
+
+        foreach (Transform panel in GetIngredPanels())
+        {
+            CanvasGroup group = panel.GetComponent<CanvasGroup>();
+            if (group == null)
+                group = panel.gameObject.AddComponent<CanvasGroup>();
+
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            hidden.Add(group);
+
+            panel.gameObject.SetActive(true);
+        }
+
+        yield return null;
+
+        HideAllIngredPanels();
+
+        for (int i = 0; i < hidden.Count; i++)
+        {
+            if (hidden[i] == null) continue;
+            hidden[i].alpha = 1f;
+            hidden[i].blocksRaycasts = true;
+        }
+    }
+
+    private void HideAllIngredPanels()
+    {
+        foreach (Transform panel in GetIngredPanels())
             panel.gameObject.SetActive(false);
 
         if (ingredBlocker != null)
@@ -593,10 +664,25 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             image.color = new Color(0f, 0f, 0f, 0.01f);
             image.raycastTarget = true;
 
-            Button button = ingredBlocker.AddComponent<Button>();
-            button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(CloseIngredPanel);
+            Button createdButton = ingredBlocker.AddComponent<Button>();
+            createdButton.transition = Selectable.Transition.None;
         }
+
+        // 씬에 미리 있는 블로커도 OnClick이 비어 있을 수 있으므로 항상 재연결
+        Image blockerImage = ingredBlocker.GetComponent<Image>();
+        if (blockerImage != null)
+            blockerImage.raycastTarget = true;
+
+        Button blockerButton = ingredBlocker.GetComponent<Button>();
+        if (blockerButton == null)
+        {
+            blockerButton = ingredBlocker.AddComponent<Button>();
+            blockerButton.transition = Selectable.Transition.None;
+        }
+
+        blockerButton.onClick.RemoveListener(CloseIngredPanel);
+        blockerButton.onClick.AddListener(CloseIngredPanel);
+        AudioManager.BindButtonClick(blockerButton);
 
         PlaceBlockerBehindIngredBox();
         if (!ingredBlocker.activeSelf)
@@ -643,6 +729,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         GameObject panel = Instantiate(ingredPanelTemplate, ingredBox);
         panel.name = IngredPanelObjectName;
         panel.SetActive(false);
+        EnsureIngredPanelOutsideClickClose(panel.transform);
+        FillIngredDropdownsOn(panel.transform);
     }
 
     private void DetachAndDestroyIngredPanelAt(int index)
@@ -729,6 +817,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 button.onClick.RemoveAllListeners();
                 int captured = index;
                 button.onClick.AddListener(() => OpenIngredPanel(captured));
+                AudioManager.BindButtonClick(button);
             }
             index++;
         }
@@ -772,17 +861,261 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         Transform target = panels[index];
         target.gameObject.SetActive(true);
         target.SetAsLastSibling();
+        EnsureIngredPanelOutsideClickClose(target);
         if (ingredBox != null)
             ingredBox.SetAsLastSibling();
     }
 
+    private bool armIngredDropdownOutsideClose;
+
     private void CloseIngredPanel()
     {
+        HideOpenIngredDropdowns();
+
         foreach (Transform panel in GetIngredPanels())
             panel.gameObject.SetActive(false);
 
         if (ingredBlocker != null)
             ingredBlocker.SetActive(false);
+
+        armIngredDropdownOutsideClose = false;
+    }
+
+    private void LateUpdate()
+    {
+        // TMP 기본 Blocker가 이 레이아웃에서 포인터를 못 받는 경우가 있어 보완.
+        // 단, "연 그 클릭"으로 즉시 Hide 하면 Show/Hide가 한 프레임에 겹쳐 에디터가 멈춘다.
+        if (!HasExpandedIngredDropdown())
+        {
+            armIngredDropdownOutsideClose = false;
+            return;
+        }
+
+        if (!armIngredDropdownOutsideClose)
+        {
+            // 드롭다운을 연 포인터가 올라간 뒤에만 바깥 클릭 닫기를 무장
+            if (!IsPrimaryPointerHeld())
+                armIngredDropdownOutsideClose = true;
+            return;
+        }
+
+        if (!WasPrimaryPointerPressed())
+            return;
+        if (IsPointerOverIngredDropdownList() || IsPointerOverIngredDropdownControl())
+            return;
+
+        HideOpenIngredDropdowns();
+        armIngredDropdownOutsideClose = false;
+    }
+
+    private void EnsureIngredPanelOutsideClickClose(Transform panel)
+    {
+        if (panel == null)
+            return;
+
+        Button panelButton = panel.GetComponent<Button>();
+        if (panelButton == null)
+        {
+            panelButton = panel.gameObject.AddComponent<Button>();
+            panelButton.transition = Selectable.Transition.None;
+            Image image = panel.GetComponent<Image>();
+            if (image != null)
+                panelButton.targetGraphic = image;
+        }
+
+        panelButton.onClick.RemoveListener(HideOpenIngredDropdowns);
+        panelButton.onClick.AddListener(HideOpenIngredDropdowns);
+    }
+
+    private void FillIngredDropdowns()
+    {
+        if (ingredBox == null)
+            return;
+
+        FillIngredDropdownsOn(ingredBox);
+    }
+
+    private void FillIngredDropdownsOn(Transform root)
+    {
+        if (root == null)
+            return;
+
+        if (!IngredientDatabase.TryLoad(out _))
+            return;
+
+        List<string> names = IngredientDatabase.GetDisplayNames();
+        TMP_Dropdown[] dropdowns = root.GetComponentsInChildren<TMP_Dropdown>(true);
+        for (int i = 0; i < dropdowns.Length; i++)
+        {
+            TMP_Dropdown dropdown = dropdowns[i];
+            if (dropdown == null || dropdown.gameObject.name != IngredInputFieldObjectName)
+                continue;
+
+            FillIngredDropdown(dropdown, names);
+        }
+    }
+
+    private static void FillIngredDropdown(TMP_Dropdown dropdown, List<string> names)
+    {
+        if (dropdown.options.Count > 1)
+            return;
+
+        List<string> options = new List<string>(names.Count + 1) { IngredPlaceholderOption };
+        options.AddRange(names);
+        dropdown.ClearOptions();
+        dropdown.AddOptions(options);
+        dropdown.SetValueWithoutNotify(0);
+        dropdown.RefreshShownValue();
+    }
+
+    private void HideOpenIngredDropdowns()
+    {
+        if (ingredBox == null)
+            return;
+
+        TMP_Dropdown[] dropdowns = ingredBox.GetComponentsInChildren<TMP_Dropdown>(true);
+        for (int i = 0; i < dropdowns.Length; i++)
+        {
+            TMP_Dropdown dropdown = dropdowns[i];
+            if (dropdown != null && dropdown.IsExpanded)
+                dropdown.Hide();
+        }
+    }
+
+    private bool HasExpandedIngredDropdown()
+    {
+        if (ingredBox == null || !ingredBox.gameObject.activeInHierarchy)
+            return false;
+
+        TMP_Dropdown[] dropdowns = ingredBox.GetComponentsInChildren<TMP_Dropdown>(true);
+        for (int i = 0; i < dropdowns.Length; i++)
+        {
+            if (dropdowns[i] != null && dropdowns[i].IsExpanded)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool WasPrimaryPointerPressed()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            return true;
+        if (Touchscreen.current != null &&
+            Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+            return true;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetMouseButtonDown(0);
+#else
+        return false;
+#endif
+    }
+
+    private static bool IsPrimaryPointerHeld()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null && Mouse.current.leftButton.isPressed)
+            return true;
+        if (Touchscreen.current != null &&
+            Touchscreen.current.primaryTouch.press.isPressed)
+            return true;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetMouseButton(0);
+#else
+        return false;
+#endif
+    }
+
+    private bool IsPointerOverIngredDropdownControl()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null || ingredBox == null)
+            return false;
+
+        PointerEventData pointer = new PointerEventData(eventSystem)
+        {
+            position = GetPointerScreenPosition()
+        };
+
+        List<RaycastResult> hits = new List<RaycastResult>();
+        eventSystem.RaycastAll(pointer, hits);
+        for (int i = 0; i < hits.Count; i++)
+        {
+            GameObject go = hits[i].gameObject;
+            if (go == null)
+                continue;
+
+            TMP_Dropdown dropdown = go.GetComponentInParent<TMP_Dropdown>();
+            if (dropdown == null || !dropdown.IsExpanded)
+                continue;
+            if (!dropdown.transform.IsChildOf(ingredBox) && dropdown.transform != ingredBox)
+                continue;
+
+            // 리스트 항목이 아니라 캡션/화살표 등 드롭다운 본체
+            Transform t = go.transform;
+            bool underList = false;
+            while (t != null)
+            {
+                if (t.name == "Dropdown List")
+                {
+                    underList = true;
+                    break;
+                }
+                if (t == dropdown.transform)
+                    break;
+                t = t.parent;
+            }
+
+            if (!underList)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsPointerOverIngredDropdownList()
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+            return false;
+
+        PointerEventData pointer = new PointerEventData(eventSystem)
+        {
+            position = GetPointerScreenPosition()
+        };
+
+        List<RaycastResult> hits = new List<RaycastResult>();
+        eventSystem.RaycastAll(pointer, hits);
+        for (int i = 0; i < hits.Count; i++)
+        {
+            Transform t = hits[i].gameObject != null ? hits[i].gameObject.transform : null;
+            while (t != null)
+            {
+                if (t.name == "Dropdown List")
+                    return true;
+                t = t.parent;
+            }
+        }
+
+        return false;
+    }
+
+    private static Vector2 GetPointerScreenPosition()
+    {
+#if ENABLE_INPUT_SYSTEM
+        if (Mouse.current != null)
+            return Mouse.current.position.ReadValue();
+        if (Touchscreen.current != null)
+            return Touchscreen.current.primaryTouch.position.ReadValue();
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+        return Input.mousePosition;
+#else
+        return Vector2.zero;
+#endif
     }
 
     private void EnsureMenuLimitLabel()
