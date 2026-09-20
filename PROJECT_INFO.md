@@ -6,6 +6,63 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-09-20)
+
+### 사운드 (완료)
+
+사용 중인 클립 정본은 `Assets/CaptoneUI/Sounds/`. `AudioManager`는 `Resources/CaptoneSfx.asset`으로만 클립을 읽는다 (`Resources/Sfx/DM-CGS-*` 직접 로드 없음).
+
+| 영역 | 내용 |
+|------|------|
+| **메뉴·에디터 BGM** | `backgroundMusic.mp3`. `MenuBackgroundMusic` + 씬 오브젝트 `BGM_MenuMusic` (`MainMenu` / `BlockEditor` / `BlockEditorWizard`). DontDestroyOnLoad로 세 씬 전환 시 끊김 없이 루프(볼륨 0.5). `VRSimulationScene`·`ResultScene` 진입 시 Stop 후 제거. |
+| **시뮬 식당 BGM** | `VRSimulationScene`의 `BGM_RestaurantSound` → `restaurant_sound.mp3` (기존 유지, 메뉴 BGM과 겹치지 않음). |
+| **버튼 클릭음** | `AudioManager`가 전역 `Button`에 `PlayButtonClick` 연결. 클립 `clickSound.wav`. |
+| **드롭다운 클릭음** | 같은 클릭음. 캡션 클릭(열기/다시 눌러 닫기) + 항목 선택(`IsExpanded`일 때만). TMP·UGUI 모두. 리스트/`Blocker` 전역 스캔은 하지 않음(Show 버벅임 방지). 코드로 값 넣기·바깥 클릭 닫기는 무음. |
+| **효과음 폴더 정리** | `Resources/Sfx`에 있던 사용 클립을 목적 이름으로 `CaptoneUI/Sounds`로 이동(guid 유지). 팩에 없던 DM-CGS 01/12/24/27/28은 `Casual Game Sounds U6/CasualGameSounds/`에 원본 이름으로 복사. 25·발소리는 팩에 이미 있어 복사 안 함. |
+
+**CaptoneUI/Sounds 클립**
+
+| 파일 | 용도 |
+|------|------|
+| `backgroundMusic.mp3` | 메인메뉴·블록에디터 BGM |
+| `restaurant_sound.mp3` | VR 시뮬 식당 앰비언트 |
+| `startSimu.wav` | (폴더에 있음, 시뮬 시작음) |
+| `clickSound.wav` | 버튼·드롭다운 클릭 |
+| `resultScene.wav` | 결과 씬 진입 |
+| `complaintTriggered.wav` / `complaintFailed.wav` | 불만 발생/실패 |
+| `guestOrder.wav` | 손님 주문 |
+| `delayExit.wav` | 일반 지연 퇴장 |
+| `footstepFemale.wav` / `footstepMale.wav` | 손님 발소리 |
+
+로드: `CaptoneSfx.cs` + `Assets/Resources/CaptoneSfx.asset` → `AudioManager`가 `Resources.Load<CaptoneSfx>("CaptoneSfx")`. BGM은 씬 `AudioSource`가 wav/mp3를 직접 참조.
+
+### 재료 드롭다운·시세 데이터 구조 (완료, 가격추천은 보류)
+
+참고: `ingred_guide.md`(조회 경로·115품목·응답 JSON), `menu_price_recommendation_spec.md`(CostFloor/DemandCeiling 공식 — **미구현**).
+
+| 영역 | 내용 |
+|------|------|
+| **Ingred 패널 안정화** | `TMP_Dropdown` Start 전에 패널이 꺼져 있으면 Show NRE → 한 프레임 워밍업 후 숨김. `Ingred_Blocker` OnClick 런타임 재연결. 드롭다운 바깥 클릭 닫기는 TMP 기본 Blocker + `HideOpenIngredDropdowns`. Input System만 사용(레거시 `Input`은 `ENABLE_LEGACY_INPUT_MANAGER`일 때만). |
+| **조회 가능 재료 목록** | `ingred_inputField`에 **"재료선택"** + 가이드 조회 가능 **115개**(KAMIS 98 + LIVESTOCK 10 + LIVESTOCK_IMPORT 3 + POULTRY 4). 데이터 없음 17개(딸기·굴 등, 조회 시 500)는 제외. |
+| **동명 표시** | `삼겹살 (국내)`/`삼겹살 (수입)`. 브로콜리 `261`→**친환경**, `280`→**일반**. |
+| **로컬 카탈로그** | `Assets/Resources/Ingredients/ingredientCatalog.json` → `IngredientDatabase` (`TryLoad` / `GetDisplayNames`). 인구 `dongCodeMap`과 같은 방식. |
+| **시세 DTO·클라이언트** | 가이드 §8: `IngredientResponse` / `IngredientPriceRow`. `IngredientApiClient.Get` → `GET {baseUrl}/ingredients/{source}/{itemCd}`, 헤더 `x-api-key`. **UI에서 호출하지 않음.** |
+
+단위: 가이드는 **원/100g**(계란은 원/개). 명세 kg 공식과 다름 — 변환·원가 합산은 보류.
+
+### 알려진 문제 / 다음 (재료)
+
+- 시세 GET 실호출, CostFloor/DemandCeiling·↑↓ 배지, 그람 연동, Add/Remove 행 바인딩, 재료 저장 포맷은 보류.
+
+### 알려진 문제 / 다음 (사운드)
+
+- 드롭다운에서 **이미 선택된 항목을 다시 고르면** Unity가 `onValueChanged`를 안 보내서 클릭음 없음(목록은 닫힘).
+- 드롭다운 **바깥(Blocker) 클릭으로 닫기**는 클릭음 없음 (의도).
+- 볼륨 슬라이더·뮤트 UI 없음.
+- `startSimu.wav`는 폴더에만 있고 `AudioManager`/`CaptoneSfx` 미연결.
+
+---
+
 ## 진행 상황 (2026-09-19)
 
 ### UI_test / 위저드 메뉴·재료 패널 (완료)
@@ -23,8 +80,8 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ### 알려진 문제 / 다음
 
-- **`AudioManager` 미포함**: main cs:99가 호출부·사운드 에셋만 가져오고 `AudioManager.cs`는 없음 → CS0103으로 Play 불가. 동료에게 파일 받은 뒤 복구.
-- 재료 행 Add/Remove 바인딩·드롭다운 옵션 데이터·재료 저장 포맷은 미구현.
+- `AudioManager`는 복구됨 (`Assets/Scripts/Audio/AudioManager.cs`). 사운드 정본·로드는 위 「진행 상황 (2026-09-20)」.
+- 재료 드롭다운 옵션(115개)은 구현됨. **미구현:** 시세 GET 실호출, CostFloor/DemandCeiling·↑↓ 배지, 그람 연동, Add/Remove 행 바인딩, 재료 저장 포맷.
 - `BlockEditorWizardPanel`이 머지 시 UI_test 쪽으로 keepdestination 됨 — main 쪽 WizardPanel 단독 변경이 있으면 수동 재합칠 수 있음.
 
 ### 인구·핵심고객층 설계 합의 (미구현)
@@ -79,6 +136,8 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 | `ignore.conf` | Unity Version Control(Plastic) 무시 목록 |
 | `Block-Block.slnx` | IDE 솔루션(여러 `.csproj` 묶음) |
 | `PROJECT_INFO.md` | 본 프로젝트 작업·구조 메모 |
+| `ingred_guide.md` | 원자재 시세 API 가이드(115품목·응답·지역) |
+| `menu_price_recommendation_spec.md` | 메뉴 가격 추천 공식 명세(미구현) |
 
 루트에 두었던 `fix*.py`, `recovered*`, SRP CommandBuffer 생성 `.cs`는 삭제함(일회성 패치·복구·패키지 생성 잔여물).
 
@@ -248,6 +307,15 @@ Prefs 재배치(각 1회):
 - `Assets/Scripts/Simulation/TableOrderData.cs`
 - `Assets/Scripts/UI/SimulationRunner/SimulationRunner.CompressedBlocks.cs`
 - `Assets/Scripts/UI/SimulationRunner/SimulationRunner.TableOrders.cs`
+- `Assets/Scripts/Audio/AudioManager.cs`
+- `Assets/Scripts/Audio/MenuBackgroundMusic.cs`
+- `Assets/Scripts/Audio/CaptoneSfx.cs`
+- `Assets/Resources/CaptoneSfx.asset`
+- `Assets/CaptoneUI/Sounds/`
+- `Assets/Scripts/Data/Ingredients/IngredientModels.cs`
+- `Assets/Scripts/Data/Ingredients/IngredientDatabase.cs`
+- `Assets/Scripts/Data/Ingredients/IngredientApiClient.cs`
+- `Assets/Resources/Ingredients/ingredientCatalog.json``
 
 ---
 
