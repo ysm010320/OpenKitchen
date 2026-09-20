@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -150,7 +150,7 @@ namespace Simulation
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(RequestOrder);
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+            AudioManager.BindButtonClick(button);
 
             GameObject textObject = new GameObject("Text");
             textObject.transform.SetParent(buttonObject.transform, false);

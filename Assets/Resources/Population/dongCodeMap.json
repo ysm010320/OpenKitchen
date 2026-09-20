@@ -5495,6 +5495,174 @@
     "dong": "삼국유사면"
   },
   {
+    "regionCode": "2811052000",
+    "regionName": "인천광역시 중구 연안동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "연안동"
+  },
+  {
+    "regionCode": "2811053000",
+    "regionName": "인천광역시 중구 신포동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "신포동"
+  },
+  {
+    "regionCode": "2811054000",
+    "regionName": "인천광역시 중구 신흥동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "신흥동"
+  },
+  {
+    "regionCode": "2811056000",
+    "regionName": "인천광역시 중구 도원동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "도원동"
+  },
+  {
+    "regionCode": "2811057000",
+    "regionName": "인천광역시 중구 율목동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "율목동"
+  },
+  {
+    "regionCode": "2811058500",
+    "regionName": "인천광역시 중구 동인천동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "동인천동"
+  },
+  {
+    "regionCode": "2811061500",
+    "regionName": "인천광역시 중구 개항동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "개항동"
+  },
+  {
+    "regionCode": "2811062000",
+    "regionName": "인천광역시 중구 영종동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "영종동"
+  },
+  {
+    "regionCode": "2811062200",
+    "regionName": "인천광역시 중구 영종1동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "영종1동"
+  },
+  {
+    "regionCode": "2811062300",
+    "regionName": "인천광역시 중구 영종2동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "영종2동"
+  },
+  {
+    "regionCode": "2811063000",
+    "regionName": "인천광역시 중구 용유동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "용유동"
+  },
+  {
+    "regionCode": "2811063800",
+    "regionName": "인천광역시 중구 운서1동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "운서1동"
+  },
+  {
+    "regionCode": "2811064800",
+    "regionName": "인천광역시 중구 운서2동",
+    "sido": "인천광역시",
+    "sigungu": "중구",
+    "dong": "운서2동"
+  },
+  {
+    "regionCode": "2814051000",
+    "regionName": "인천광역시 동구 만석동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "만석동"
+  },
+  {
+    "regionCode": "2814052500",
+    "regionName": "인천광역시 동구 화수1.화평동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "화수1.화평동"
+  },
+  {
+    "regionCode": "2814053000",
+    "regionName": "인천광역시 동구 화수2동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "화수2동"
+  },
+  {
+    "regionCode": "2814055500",
+    "regionName": "인천광역시 동구 송현1.2동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송현1.2동"
+  },
+  {
+    "regionCode": "2814057000",
+    "regionName": "인천광역시 동구 송현3동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송현3동"
+  },
+  {
+    "regionCode": "2814058000",
+    "regionName": "인천광역시 동구 송림1동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송림1동"
+  },
+  {
+    "regionCode": "2814059000",
+    "regionName": "인천광역시 동구 송림2동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송림2동"
+  },
+  {
+    "regionCode": "2814060500",
+    "regionName": "인천광역시 동구 송림3.5동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송림3.5동"
+  },
+  {
+    "regionCode": "2814061000",
+    "regionName": "인천광역시 동구 송림4동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송림4동"
+  },
+  {
+    "regionCode": "2814063000",
+    "regionName": "인천광역시 동구 송림6동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "송림6동"
+  },
+  {
+    "regionCode": "2814064000",
+    "regionName": "인천광역시 동구 금창동",
+    "sido": "인천광역시",
+    "sigungu": "동구",
+    "dong": "금창동"
+  },
+  {
     "regionCode": "2817751000",
     "regionName": "인천광역시 미추홀구 숭의2동",
     "sido": "인천광역시",
@@ -6125,6 +6293,174 @@
     "dong": "계양3동"
   },
   {
+    "regionCode": "2826051500",
+    "regionName": "인천광역시 서구 검암경서동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "검암경서동"
+  },
+  {
+    "regionCode": "2826053000",
+    "regionName": "인천광역시 서구 연희동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "연희동"
+  },
+  {
+    "regionCode": "2826053600",
+    "regionName": "인천광역시 서구 청라1동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "청라1동"
+  },
+  {
+    "regionCode": "2826053700",
+    "regionName": "인천광역시 서구 청라2동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "청라2동"
+  },
+  {
+    "regionCode": "2826053900",
+    "regionName": "인천광역시 서구 청라3동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "청라3동"
+  },
+  {
+    "regionCode": "2826054200",
+    "regionName": "인천광역시 서구 가정1동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가정1동"
+  },
+  {
+    "regionCode": "2826054300",
+    "regionName": "인천광역시 서구 가정2동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가정2동"
+  },
+  {
+    "regionCode": "2826054400",
+    "regionName": "인천광역시 서구 가정3동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가정3동"
+  },
+  {
+    "regionCode": "2826055000",
+    "regionName": "인천광역시 서구 석남1동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "석남1동"
+  },
+  {
+    "regionCode": "2826056000",
+    "regionName": "인천광역시 서구 석남2동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "석남2동"
+  },
+  {
+    "regionCode": "2826056100",
+    "regionName": "인천광역시 서구 석남3동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "석남3동"
+  },
+  {
+    "regionCode": "2826057500",
+    "regionName": "인천광역시 서구 신현원창동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "신현원창동"
+  },
+  {
+    "regionCode": "2826058000",
+    "regionName": "인천광역시 서구 가좌1동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가좌1동"
+  },
+  {
+    "regionCode": "2826059000",
+    "regionName": "인천광역시 서구 가좌2동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가좌2동"
+  },
+  {
+    "regionCode": "2826060000",
+    "regionName": "인천광역시 서구 가좌3동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가좌3동"
+  },
+  {
+    "regionCode": "2826061000",
+    "regionName": "인천광역시 서구 가좌4동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "가좌4동"
+  },
+  {
+    "regionCode": "2826068000",
+    "regionName": "인천광역시 서구 검단동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "검단동"
+  },
+  {
+    "regionCode": "2826069000",
+    "regionName": "인천광역시 서구 불로대곡동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "불로대곡동"
+  },
+  {
+    "regionCode": "2826070000",
+    "regionName": "인천광역시 서구 원당동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "원당동"
+  },
+  {
+    "regionCode": "2826071000",
+    "regionName": "인천광역시 서구 당하동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "당하동"
+  },
+  {
+    "regionCode": "2826072000",
+    "regionName": "인천광역시 서구 오류왕길동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "오류왕길동"
+  },
+  {
+    "regionCode": "2826073000",
+    "regionName": "인천광역시 서구 마전동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "마전동"
+  },
+  {
+    "regionCode": "2826075000",
+    "regionName": "인천광역시 서구 아라1동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "아라1동"
+  },
+  {
+    "regionCode": "2826076000",
+    "regionName": "인천광역시 서구 아라2동",
+    "sido": "인천광역시",
+    "sigungu": "서구",
+    "dong": "아라2동"
+  },
+  {
     "regionCode": "2871025000",
     "regionName": "인천광역시 강화군 강화읍",
     "sido": "인천광역시",
@@ -6291,6 +6627,678 @@
     "sido": "인천광역시",
     "sigungu": "옹진군",
     "dong": "연평면"
+  },
+  {
+    "regionCode": "2911052500",
+    "regionName": "광주광역시 동구 충장동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "충장동"
+  },
+  {
+    "regionCode": "2911054500",
+    "regionName": "광주광역시 동구 동명동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "동명동"
+  },
+  {
+    "regionCode": "2911056000",
+    "regionName": "광주광역시 동구 계림1동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "계림1동"
+  },
+  {
+    "regionCode": "2911057000",
+    "regionName": "광주광역시 동구 계림2동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "계림2동"
+  },
+  {
+    "regionCode": "2911059000",
+    "regionName": "광주광역시 동구 산수1동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "산수1동"
+  },
+  {
+    "regionCode": "2911060000",
+    "regionName": "광주광역시 동구 산수2동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "산수2동"
+  },
+  {
+    "regionCode": "2911062000",
+    "regionName": "광주광역시 동구 지산1동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "지산1동"
+  },
+  {
+    "regionCode": "2911063000",
+    "regionName": "광주광역시 동구 지산2동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "지산2동"
+  },
+  {
+    "regionCode": "2911065500",
+    "regionName": "광주광역시 동구 서남동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "서남동"
+  },
+  {
+    "regionCode": "2911068500",
+    "regionName": "광주광역시 동구 학동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "학동"
+  },
+  {
+    "regionCode": "2911071000",
+    "regionName": "광주광역시 동구 학운동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "학운동"
+  },
+  {
+    "regionCode": "2911073000",
+    "regionName": "광주광역시 동구 지원1동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "지원1동"
+  },
+  {
+    "regionCode": "2911074000",
+    "regionName": "광주광역시 동구 지원2동",
+    "sido": "광주광역시",
+    "sigungu": "동구",
+    "dong": "지원2동"
+  },
+  {
+    "regionCode": "2914057500",
+    "regionName": "광주광역시 서구 양동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "양동"
+  },
+  {
+    "regionCode": "2914059000",
+    "regionName": "광주광역시 서구 양3동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "양3동"
+  },
+  {
+    "regionCode": "2914065000",
+    "regionName": "광주광역시 서구 농성1동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "농성1동"
+  },
+  {
+    "regionCode": "2914066000",
+    "regionName": "광주광역시 서구 농성2동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "농성2동"
+  },
+  {
+    "regionCode": "2914073000",
+    "regionName": "광주광역시 서구 광천동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "광천동"
+  },
+  {
+    "regionCode": "2914074000",
+    "regionName": "광주광역시 서구 유덕동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "유덕동"
+  },
+  {
+    "regionCode": "2914074500",
+    "regionName": "광주광역시 서구 치평동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "치평동"
+  },
+  {
+    "regionCode": "2914075100",
+    "regionName": "광주광역시 서구 상무1동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "상무1동"
+  },
+  {
+    "regionCode": "2914075200",
+    "regionName": "광주광역시 서구 상무2동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "상무2동"
+  },
+  {
+    "regionCode": "2914076000",
+    "regionName": "광주광역시 서구 화정1동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "화정1동"
+  },
+  {
+    "regionCode": "2914077000",
+    "regionName": "광주광역시 서구 화정2동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "화정2동"
+  },
+  {
+    "regionCode": "2914078000",
+    "regionName": "광주광역시 서구 화정3동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "화정3동"
+  },
+  {
+    "regionCode": "2914079000",
+    "regionName": "광주광역시 서구 화정4동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "화정4동"
+  },
+  {
+    "regionCode": "2914080000",
+    "regionName": "광주광역시 서구 서창동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "서창동"
+  },
+  {
+    "regionCode": "2914082100",
+    "regionName": "광주광역시 서구 금호1동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "금호1동"
+  },
+  {
+    "regionCode": "2914082400",
+    "regionName": "광주광역시 서구 금호2동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "금호2동"
+  },
+  {
+    "regionCode": "2914083000",
+    "regionName": "광주광역시 서구 풍암동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "풍암동"
+  },
+  {
+    "regionCode": "2914084000",
+    "regionName": "광주광역시 서구 동천동",
+    "sido": "광주광역시",
+    "sigungu": "서구",
+    "dong": "동천동"
+  },
+  {
+    "regionCode": "2915551000",
+    "regionName": "광주광역시 남구 양림동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "양림동"
+  },
+  {
+    "regionCode": "2915552000",
+    "regionName": "광주광역시 남구 방림1동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "방림1동"
+  },
+  {
+    "regionCode": "2915553000",
+    "regionName": "광주광역시 남구 방림2동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "방림2동"
+  },
+  {
+    "regionCode": "2915553700",
+    "regionName": "광주광역시 남구 봉선1동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "봉선1동"
+  },
+  {
+    "regionCode": "2915553800",
+    "regionName": "광주광역시 남구 봉선2동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "봉선2동"
+  },
+  {
+    "regionCode": "2915554500",
+    "regionName": "광주광역시 남구 사직동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "사직동"
+  },
+  {
+    "regionCode": "2915560500",
+    "regionName": "광주광역시 남구 월산동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "월산동"
+  },
+  {
+    "regionCode": "2915563000",
+    "regionName": "광주광역시 남구 월산4동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "월산4동"
+  },
+  {
+    "regionCode": "2915564000",
+    "regionName": "광주광역시 남구 월산5동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "월산5동"
+  },
+  {
+    "regionCode": "2915567000",
+    "regionName": "광주광역시 남구 백운1동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "백운1동"
+  },
+  {
+    "regionCode": "2915568000",
+    "regionName": "광주광역시 남구 백운2동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "백운2동"
+  },
+  {
+    "regionCode": "2915569000",
+    "regionName": "광주광역시 남구 주월1동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "주월1동"
+  },
+  {
+    "regionCode": "2915570000",
+    "regionName": "광주광역시 남구 주월2동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "주월2동"
+  },
+  {
+    "regionCode": "2915570500",
+    "regionName": "광주광역시 남구 진월동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "진월동"
+  },
+  {
+    "regionCode": "2915571000",
+    "regionName": "광주광역시 남구 효덕동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "효덕동"
+  },
+  {
+    "regionCode": "2915572000",
+    "regionName": "광주광역시 남구 송암동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "송암동"
+  },
+  {
+    "regionCode": "2915573000",
+    "regionName": "광주광역시 남구 대촌동",
+    "sido": "광주광역시",
+    "sigungu": "남구",
+    "dong": "대촌동"
+  },
+  {
+    "regionCode": "2917051000",
+    "regionName": "광주광역시 북구 중흥1동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "중흥1동"
+  },
+  {
+    "regionCode": "2917053500",
+    "regionName": "광주광역시 북구 중흥동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "중흥동"
+  },
+  {
+    "regionCode": "2917055500",
+    "regionName": "광주광역시 북구 중앙동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "중앙동"
+  },
+  {
+    "regionCode": "2917057000",
+    "regionName": "광주광역시 북구 임동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "임동"
+  },
+  {
+    "regionCode": "2917058000",
+    "regionName": "광주광역시 북구 신안동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "신안동"
+  },
+  {
+    "regionCode": "2917059000",
+    "regionName": "광주광역시 북구 용봉동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "용봉동"
+  },
+  {
+    "regionCode": "2917060100",
+    "regionName": "광주광역시 북구 운암1동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "운암1동"
+  },
+  {
+    "regionCode": "2917060200",
+    "regionName": "광주광역시 북구 운암2동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "운암2동"
+  },
+  {
+    "regionCode": "2917060300",
+    "regionName": "광주광역시 북구 운암3동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "운암3동"
+  },
+  {
+    "regionCode": "2917061500",
+    "regionName": "광주광역시 북구 동림동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "동림동"
+  },
+  {
+    "regionCode": "2917062000",
+    "regionName": "광주광역시 북구 우산동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "우산동"
+  },
+  {
+    "regionCode": "2917063500",
+    "regionName": "광주광역시 북구 풍향동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "풍향동"
+  },
+  {
+    "regionCode": "2917065000",
+    "regionName": "광주광역시 북구 문화동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "문화동"
+  },
+  {
+    "regionCode": "2917065600",
+    "regionName": "광주광역시 북구 문흥1동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "문흥1동"
+  },
+  {
+    "regionCode": "2917065700",
+    "regionName": "광주광역시 북구 문흥2동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "문흥2동"
+  },
+  {
+    "regionCode": "2917066100",
+    "regionName": "광주광역시 북구 두암1동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "두암1동"
+  },
+  {
+    "regionCode": "2917066200",
+    "regionName": "광주광역시 북구 두암2동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "두암2동"
+  },
+  {
+    "regionCode": "2917066300",
+    "regionName": "광주광역시 북구 두암3동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "두암3동"
+  },
+  {
+    "regionCode": "2917066600",
+    "regionName": "광주광역시 북구 삼각동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "삼각동"
+  },
+  {
+    "regionCode": "2917066900",
+    "regionName": "광주광역시 북구 일곡동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "일곡동"
+  },
+  {
+    "regionCode": "2917067300",
+    "regionName": "광주광역시 북구 매곡동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "매곡동"
+  },
+  {
+    "regionCode": "2917067600",
+    "regionName": "광주광역시 북구 오치1동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "오치1동"
+  },
+  {
+    "regionCode": "2917067700",
+    "regionName": "광주광역시 북구 오치2동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "오치2동"
+  },
+  {
+    "regionCode": "2917068500",
+    "regionName": "광주광역시 북구 석곡동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "석곡동"
+  },
+  {
+    "regionCode": "2917069500",
+    "regionName": "광주광역시 북구 건국동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "건국동"
+  },
+  {
+    "regionCode": "2917069600",
+    "regionName": "광주광역시 북구 양산동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "양산동"
+  },
+  {
+    "regionCode": "2917069700",
+    "regionName": "광주광역시 북구 신용동",
+    "sido": "광주광역시",
+    "sigungu": "북구",
+    "dong": "신용동"
+  },
+  {
+    "regionCode": "2920051500",
+    "regionName": "광주광역시 광산구 송정1동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "송정1동"
+  },
+  {
+    "regionCode": "2920052500",
+    "regionName": "광주광역시 광산구 송정2동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "송정2동"
+  },
+  {
+    "regionCode": "2920054000",
+    "regionName": "광주광역시 광산구 도산동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "도산동"
+  },
+  {
+    "regionCode": "2920055000",
+    "regionName": "광주광역시 광산구 신흥동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "신흥동"
+  },
+  {
+    "regionCode": "2920056500",
+    "regionName": "광주광역시 광산구 어룡동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "어룡동"
+  },
+  {
+    "regionCode": "2920058000",
+    "regionName": "광주광역시 광산구 우산동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "우산동"
+  },
+  {
+    "regionCode": "2920060000",
+    "regionName": "광주광역시 광산구 월곡1동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "월곡1동"
+  },
+  {
+    "regionCode": "2920061000",
+    "regionName": "광주광역시 광산구 월곡2동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "월곡2동"
+  },
+  {
+    "regionCode": "2920062000",
+    "regionName": "광주광역시 광산구 비아동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "비아동"
+  },
+  {
+    "regionCode": "2920062400",
+    "regionName": "광주광역시 광산구 첨단1동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "첨단1동"
+  },
+  {
+    "regionCode": "2920062600",
+    "regionName": "광주광역시 광산구 첨단2동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "첨단2동"
+  },
+  {
+    "regionCode": "2920063000",
+    "regionName": "광주광역시 광산구 신가동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "신가동"
+  },
+  {
+    "regionCode": "2920063500",
+    "regionName": "광주광역시 광산구 운남동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "운남동"
+  },
+  {
+    "regionCode": "2920063700",
+    "regionName": "광주광역시 광산구 수완동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "수완동"
+  },
+  {
+    "regionCode": "2920064000",
+    "regionName": "광주광역시 광산구 하남동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "하남동"
+  },
+  {
+    "regionCode": "2920065000",
+    "regionName": "광주광역시 광산구 임곡동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "임곡동"
+  },
+  {
+    "regionCode": "2920066000",
+    "regionName": "광주광역시 광산구 동곡동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "동곡동"
+  },
+  {
+    "regionCode": "2920067000",
+    "regionName": "광주광역시 광산구 평동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "평동"
+  },
+  {
+    "regionCode": "2920068000",
+    "regionName": "광주광역시 광산구 삼도동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "삼도동"
+  },
+  {
+    "regionCode": "2920069000",
+    "regionName": "광주광역시 광산구 본량동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "본량동"
+  },
+  {
+    "regionCode": "2920070000",
+    "regionName": "광주광역시 광산구 신창동",
+    "sido": "광주광역시",
+    "sigungu": "광산구",
+    "dong": "신창동"
   },
   {
     "regionCode": "3011051500",
@@ -7253,168 +8261,168 @@
   },
   {
     "regionCode": "3611025000",
-    "regionName": "세종특별자치시 None 조치원읍",
+    "regionName": "세종특별자치시 조치원읍",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "조치원읍"
   },
   {
     "regionCode": "3611031000",
-    "regionName": "세종특별자치시 None 연기면",
+    "regionName": "세종특별자치시 연기면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "연기면"
   },
   {
     "regionCode": "3611032000",
-    "regionName": "세종특별자치시 None 연동면",
+    "regionName": "세종특별자치시 연동면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "연동면"
   },
   {
     "regionCode": "3611033000",
-    "regionName": "세종특별자치시 None 부강면",
+    "regionName": "세종특별자치시 부강면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "부강면"
   },
   {
     "regionCode": "3611034000",
-    "regionName": "세종특별자치시 None 금남면",
+    "regionName": "세종특별자치시 금남면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "금남면"
   },
   {
     "regionCode": "3611035000",
-    "regionName": "세종특별자치시 None 장군면",
+    "regionName": "세종특별자치시 장군면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "장군면"
   },
   {
     "regionCode": "3611036000",
-    "regionName": "세종특별자치시 None 연서면",
+    "regionName": "세종특별자치시 연서면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "연서면"
   },
   {
     "regionCode": "3611037000",
-    "regionName": "세종특별자치시 None 전의면",
+    "regionName": "세종특별자치시 전의면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "전의면"
   },
   {
     "regionCode": "3611038000",
-    "regionName": "세종특별자치시 None 전동면",
+    "regionName": "세종특별자치시 전동면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "전동면"
   },
   {
     "regionCode": "3611039000",
-    "regionName": "세종특별자치시 None 소정면",
+    "regionName": "세종특별자치시 소정면",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "소정면"
   },
   {
     "regionCode": "3611051000",
-    "regionName": "세종특별자치시 None 한솔동",
+    "regionName": "세종특별자치시 한솔동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "한솔동"
   },
   {
     "regionCode": "3611051500",
-    "regionName": "세종특별자치시 None 새롬동",
+    "regionName": "세종특별자치시 새롬동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "새롬동"
   },
   {
     "regionCode": "3611051800",
-    "regionName": "세종특별자치시 None 나성동",
+    "regionName": "세종특별자치시 나성동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "나성동"
   },
   {
     "regionCode": "3611052000",
-    "regionName": "세종특별자치시 None 도담동",
+    "regionName": "세종특별자치시 도담동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "도담동"
   },
   {
     "regionCode": "3611052300",
-    "regionName": "세종특별자치시 None 어진동",
+    "regionName": "세종특별자치시 어진동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "어진동"
   },
   {
     "regionCode": "3611052500",
-    "regionName": "세종특별자치시 None 해밀동",
+    "regionName": "세종특별자치시 해밀동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "해밀동"
   },
   {
     "regionCode": "3611053000",
-    "regionName": "세종특별자치시 None 아름동",
+    "regionName": "세종특별자치시 아름동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "아름동"
   },
   {
     "regionCode": "3611054000",
-    "regionName": "세종특별자치시 None 종촌동",
+    "regionName": "세종특별자치시 종촌동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "종촌동"
   },
   {
     "regionCode": "3611055000",
-    "regionName": "세종특별자치시 None 고운동",
+    "regionName": "세종특별자치시 고운동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "고운동"
   },
   {
     "regionCode": "3611055500",
-    "regionName": "세종특별자치시 None 소담동",
+    "regionName": "세종특별자치시 소담동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "소담동"
   },
   {
     "regionCode": "3611055600",
-    "regionName": "세종특별자치시 None 반곡동",
+    "regionName": "세종특별자치시 반곡동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "반곡동"
   },
   {
     "regionCode": "3611056000",
-    "regionName": "세종특별자치시 None 보람동",
+    "regionName": "세종특별자치시 보람동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "보람동"
   },
   {
     "regionCode": "3611057000",
-    "regionName": "세종특별자치시 None 대평동",
+    "regionName": "세종특별자치시 대평동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "대평동"
   },
   {
     "regionCode": "3611058000",
-    "regionName": "세종특별자치시 None 다정동",
+    "regionName": "세종특별자치시 다정동",
     "sido": "세종특별자치시",
     "sigungu": null,
     "dong": "다정동"
@@ -8230,6 +9238,20 @@
     "sido": "경기도",
     "sigungu": "안양시 만안구",
     "dong": "안양7동"
+  },
+  {
+    "regionCode": "4117158000",
+    "regionName": "경기도 안양시 만안구 안양8동",
+    "sido": "경기도",
+    "sigungu": "안양시 만안구",
+    "dong": "안양8동"
+  },
+  {
+    "regionCode": "4117158100",
+    "regionName": "경기도 안양시 만안구 안양9동",
+    "sido": "경기도",
+    "sigungu": "안양시 만안구",
+    "dong": "안양9동"
   },
   {
     "regionCode": "4117159000",
@@ -12474,6 +13496,13 @@
     "dong": "덕산읍"
   },
   {
+    "regionCode": "4375025400",
+    "regionName": "충청북도 진천군 덕산읍혁신도시출장소",
+    "sido": "충청북도",
+    "sigungu": "진천군",
+    "dong": "덕산읍혁신도시출장소"
+  },
+  {
     "regionCode": "4375032000",
     "regionName": "충청북도 진천군 초평면",
     "sido": "충청북도",
@@ -12607,6 +13636,13 @@
     "dong": "대소읍"
   },
   {
+    "regionCode": "4377026100",
+    "regionName": "충청북도 음성군 대소읍성본산업단지출장소",
+    "sido": "충청북도",
+    "sigungu": "음성군",
+    "dong": "대소읍성본산업단지출장소"
+  },
+  {
     "regionCode": "4377031000",
     "regionName": "충청북도 음성군 소이면",
     "sido": "충청북도",
@@ -12626,6 +13662,13 @@
     "sido": "충청북도",
     "sigungu": "음성군",
     "dong": "맹동면"
+  },
+  {
+    "regionCode": "4377033500",
+    "regionName": "충청북도 음성군 맹동면혁신도시출장소",
+    "sido": "충청북도",
+    "sigungu": "음성군",
+    "dong": "맹동면혁신도시출장소"
   },
   {
     "regionCode": "4377035000",
@@ -14173,6 +15216,2274 @@
     "sido": "충청남도",
     "sigungu": "태안군",
     "dong": "이원면"
+  },
+  {
+    "regionCode": "4611051000",
+    "regionName": "전라남도 목포시 용당1동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "용당1동"
+  },
+  {
+    "regionCode": "4611052000",
+    "regionName": "전라남도 목포시 용당2동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "용당2동"
+  },
+  {
+    "regionCode": "4611053500",
+    "regionName": "전라남도 목포시 연동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "연동"
+  },
+  {
+    "regionCode": "4611054500",
+    "regionName": "전라남도 목포시 산정동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "산정동"
+  },
+  {
+    "regionCode": "4611055400",
+    "regionName": "전라남도 목포시 연산동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "연산동"
+  },
+  {
+    "regionCode": "4611055800",
+    "regionName": "전라남도 목포시 원산동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "원산동"
+  },
+  {
+    "regionCode": "4611056500",
+    "regionName": "전라남도 목포시 대성동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "대성동"
+  },
+  {
+    "regionCode": "4611059500",
+    "regionName": "전라남도 목포시 목원동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "목원동"
+  },
+  {
+    "regionCode": "4611064000",
+    "regionName": "전라남도 목포시 동명동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "동명동"
+  },
+  {
+    "regionCode": "4611064500",
+    "regionName": "전라남도 목포시 삼학동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "삼학동"
+  },
+  {
+    "regionCode": "4611065500",
+    "regionName": "전라남도 목포시 만호동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "만호동"
+  },
+  {
+    "regionCode": "4611066000",
+    "regionName": "전라남도 목포시 유달동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "유달동"
+  },
+  {
+    "regionCode": "4611069500",
+    "regionName": "전라남도 목포시 죽교동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "죽교동"
+  },
+  {
+    "regionCode": "4611070500",
+    "regionName": "전라남도 목포시 북항동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "북항동"
+  },
+  {
+    "regionCode": "4611074500",
+    "regionName": "전라남도 목포시 용해동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "용해동"
+  },
+  {
+    "regionCode": "4611075000",
+    "regionName": "전라남도 목포시 이로동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "이로동"
+  },
+  {
+    "regionCode": "4611075600",
+    "regionName": "전라남도 목포시 상동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "상동"
+  },
+  {
+    "regionCode": "4611075700",
+    "regionName": "전라남도 목포시 하당동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "하당동"
+  },
+  {
+    "regionCode": "4611075800",
+    "regionName": "전라남도 목포시 신흥동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "신흥동"
+  },
+  {
+    "regionCode": "4611078000",
+    "regionName": "전라남도 목포시 삼향동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "삼향동"
+  },
+  {
+    "regionCode": "4611079000",
+    "regionName": "전라남도 목포시 옥암동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "옥암동"
+  },
+  {
+    "regionCode": "4611080000",
+    "regionName": "전라남도 목포시 부흥동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "부흥동"
+  },
+  {
+    "regionCode": "4611081000",
+    "regionName": "전라남도 목포시 부주동",
+    "sido": "전라남도",
+    "sigungu": "목포시",
+    "dong": "부주동"
+  },
+  {
+    "regionCode": "4613025000",
+    "regionName": "전라남도 여수시 돌산읍",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "돌산읍"
+  },
+  {
+    "regionCode": "4613025100",
+    "regionName": "전라남도 여수시 돌산읍우두출장소",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "돌산읍우두출장소"
+  },
+  {
+    "regionCode": "4613025200",
+    "regionName": "전라남도 여수시 돌산읍죽포출장소",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "돌산읍죽포출장소"
+  },
+  {
+    "regionCode": "4613031000",
+    "regionName": "전라남도 여수시 소라면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "소라면"
+  },
+  {
+    "regionCode": "4613032000",
+    "regionName": "전라남도 여수시 율촌면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "율촌면"
+  },
+  {
+    "regionCode": "4613033000",
+    "regionName": "전라남도 여수시 화양면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "화양면"
+  },
+  {
+    "regionCode": "4613034000",
+    "regionName": "전라남도 여수시 남면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "남면"
+  },
+  {
+    "regionCode": "4613035000",
+    "regionName": "전라남도 여수시 화정면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "화정면"
+  },
+  {
+    "regionCode": "4613035600",
+    "regionName": "전라남도 여수시 화정면개도출장소",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "화정면개도출장소"
+  },
+  {
+    "regionCode": "4613036000",
+    "regionName": "전라남도 여수시 삼산면",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "삼산면"
+  },
+  {
+    "regionCode": "4613051500",
+    "regionName": "전라남도 여수시 동문동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "동문동"
+  },
+  {
+    "regionCode": "4613053500",
+    "regionName": "전라남도 여수시 한려동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "한려동"
+  },
+  {
+    "regionCode": "4613057000",
+    "regionName": "전라남도 여수시 중앙동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "중앙동"
+  },
+  {
+    "regionCode": "4613060000",
+    "regionName": "전라남도 여수시 충무동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "충무동"
+  },
+  {
+    "regionCode": "4613062500",
+    "regionName": "전라남도 여수시 광림동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "광림동"
+  },
+  {
+    "regionCode": "4613063500",
+    "regionName": "전라남도 여수시 서강동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "서강동"
+  },
+  {
+    "regionCode": "4613065500",
+    "regionName": "전라남도 여수시 대교동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "대교동"
+  },
+  {
+    "regionCode": "4613067000",
+    "regionName": "전라남도 여수시 국동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "국동"
+  },
+  {
+    "regionCode": "4613068500",
+    "regionName": "전라남도 여수시 월호동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "월호동"
+  },
+  {
+    "regionCode": "4613070000",
+    "regionName": "전라남도 여수시 여서동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "여서동"
+  },
+  {
+    "regionCode": "4613071000",
+    "regionName": "전라남도 여수시 문수동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "문수동"
+  },
+  {
+    "regionCode": "4613073000",
+    "regionName": "전라남도 여수시 미평동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "미평동"
+  },
+  {
+    "regionCode": "4613074000",
+    "regionName": "전라남도 여수시 둔덕동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "둔덕동"
+  },
+  {
+    "regionCode": "4613076500",
+    "regionName": "전라남도 여수시 만덕동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "만덕동"
+  },
+  {
+    "regionCode": "4613078000",
+    "regionName": "전라남도 여수시 쌍봉동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "쌍봉동"
+  },
+  {
+    "regionCode": "4613079000",
+    "regionName": "전라남도 여수시 시전동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "시전동"
+  },
+  {
+    "regionCode": "4613080000",
+    "regionName": "전라남도 여수시 여천동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "여천동"
+  },
+  {
+    "regionCode": "4613081000",
+    "regionName": "전라남도 여수시 주삼동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "주삼동"
+  },
+  {
+    "regionCode": "4613082000",
+    "regionName": "전라남도 여수시 삼일동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "삼일동"
+  },
+  {
+    "regionCode": "4613083000",
+    "regionName": "전라남도 여수시 묘도동",
+    "sido": "전라남도",
+    "sigungu": "여수시",
+    "dong": "묘도동"
+  },
+  {
+    "regionCode": "4615025000",
+    "regionName": "전라남도 순천시 승주읍",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "승주읍"
+  },
+  {
+    "regionCode": "4615031000",
+    "regionName": "전라남도 순천시 해룡면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "해룡면"
+  },
+  {
+    "regionCode": "4615031500",
+    "regionName": "전라남도 순천시 해룡면상삼출장소",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "해룡면상삼출장소"
+  },
+  {
+    "regionCode": "4615031600",
+    "regionName": "전라남도 순천시 해룡면신대출장소",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "해룡면신대출장소"
+  },
+  {
+    "regionCode": "4615032000",
+    "regionName": "전라남도 순천시 서면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "서면"
+  },
+  {
+    "regionCode": "4615033000",
+    "regionName": "전라남도 순천시 황전면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "황전면"
+  },
+  {
+    "regionCode": "4615034000",
+    "regionName": "전라남도 순천시 월등면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "월등면"
+  },
+  {
+    "regionCode": "4615035000",
+    "regionName": "전라남도 순천시 주암면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "주암면"
+  },
+  {
+    "regionCode": "4615036000",
+    "regionName": "전라남도 순천시 송광면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "송광면"
+  },
+  {
+    "regionCode": "4615037000",
+    "regionName": "전라남도 순천시 외서면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "외서면"
+  },
+  {
+    "regionCode": "4615038000",
+    "regionName": "전라남도 순천시 낙안면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "낙안면"
+  },
+  {
+    "regionCode": "4615039000",
+    "regionName": "전라남도 순천시 별량면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "별량면"
+  },
+  {
+    "regionCode": "4615040000",
+    "regionName": "전라남도 순천시 상사면",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "상사면"
+  },
+  {
+    "regionCode": "4615051500",
+    "regionName": "전라남도 순천시 향동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "향동"
+  },
+  {
+    "regionCode": "4615054000",
+    "regionName": "전라남도 순천시 매곡동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "매곡동"
+  },
+  {
+    "regionCode": "4615055000",
+    "regionName": "전라남도 순천시 삼산동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "삼산동"
+  },
+  {
+    "regionCode": "4615056000",
+    "regionName": "전라남도 순천시 조곡동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "조곡동"
+  },
+  {
+    "regionCode": "4615057000",
+    "regionName": "전라남도 순천시 덕연동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "덕연동"
+  },
+  {
+    "regionCode": "4615058000",
+    "regionName": "전라남도 순천시 풍덕동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "풍덕동"
+  },
+  {
+    "regionCode": "4615059000",
+    "regionName": "전라남도 순천시 남제동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "남제동"
+  },
+  {
+    "regionCode": "4615060000",
+    "regionName": "전라남도 순천시 저전동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "저전동"
+  },
+  {
+    "regionCode": "4615061000",
+    "regionName": "전라남도 순천시 장천동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "장천동"
+  },
+  {
+    "regionCode": "4615062000",
+    "regionName": "전라남도 순천시 중앙동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "중앙동"
+  },
+  {
+    "regionCode": "4615063500",
+    "regionName": "전라남도 순천시 도사동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "도사동"
+  },
+  {
+    "regionCode": "4615066100",
+    "regionName": "전라남도 순천시 왕조1동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "왕조1동"
+  },
+  {
+    "regionCode": "4615066500",
+    "regionName": "전라남도 순천시 왕조2동",
+    "sido": "전라남도",
+    "sigungu": "순천시",
+    "dong": "왕조2동"
+  },
+  {
+    "regionCode": "4617025000",
+    "regionName": "전라남도 나주시 남평읍",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "남평읍"
+  },
+  {
+    "regionCode": "4617031000",
+    "regionName": "전라남도 나주시 세지면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "세지면"
+  },
+  {
+    "regionCode": "4617032000",
+    "regionName": "전라남도 나주시 왕곡면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "왕곡면"
+  },
+  {
+    "regionCode": "4617033000",
+    "regionName": "전라남도 나주시 반남면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "반남면"
+  },
+  {
+    "regionCode": "4617034000",
+    "regionName": "전라남도 나주시 공산면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "공산면"
+  },
+  {
+    "regionCode": "4617035000",
+    "regionName": "전라남도 나주시 동강면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "동강면"
+  },
+  {
+    "regionCode": "4617036000",
+    "regionName": "전라남도 나주시 다시면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "다시면"
+  },
+  {
+    "regionCode": "4617037000",
+    "regionName": "전라남도 나주시 문평면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "문평면"
+  },
+  {
+    "regionCode": "4617038000",
+    "regionName": "전라남도 나주시 노안면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "노안면"
+  },
+  {
+    "regionCode": "4617039000",
+    "regionName": "전라남도 나주시 금천면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "금천면"
+  },
+  {
+    "regionCode": "4617040000",
+    "regionName": "전라남도 나주시 산포면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "산포면"
+  },
+  {
+    "regionCode": "4617042000",
+    "regionName": "전라남도 나주시 다도면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "다도면"
+  },
+  {
+    "regionCode": "4617043000",
+    "regionName": "전라남도 나주시 봉황면",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "봉황면"
+  },
+  {
+    "regionCode": "4617051000",
+    "regionName": "전라남도 나주시 송월동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "송월동"
+  },
+  {
+    "regionCode": "4617052000",
+    "regionName": "전라남도 나주시 영강동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "영강동"
+  },
+  {
+    "regionCode": "4617054000",
+    "regionName": "전라남도 나주시 금남동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "금남동"
+  },
+  {
+    "regionCode": "4617055000",
+    "regionName": "전라남도 나주시 성북동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "성북동"
+  },
+  {
+    "regionCode": "4617058000",
+    "regionName": "전라남도 나주시 영산동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "영산동"
+  },
+  {
+    "regionCode": "4617060000",
+    "regionName": "전라남도 나주시 이창동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "이창동"
+  },
+  {
+    "regionCode": "4617062000",
+    "regionName": "전라남도 나주시 빛가람동",
+    "sido": "전라남도",
+    "sigungu": "나주시",
+    "dong": "빛가람동"
+  },
+  {
+    "regionCode": "4623025000",
+    "regionName": "전라남도 광양시 광양읍",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "광양읍"
+  },
+  {
+    "regionCode": "4623031000",
+    "regionName": "전라남도 광양시 봉강면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "봉강면"
+  },
+  {
+    "regionCode": "4623032000",
+    "regionName": "전라남도 광양시 옥룡면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "옥룡면"
+  },
+  {
+    "regionCode": "4623033000",
+    "regionName": "전라남도 광양시 옥곡면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "옥곡면"
+  },
+  {
+    "regionCode": "4623034000",
+    "regionName": "전라남도 광양시 진상면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "진상면"
+  },
+  {
+    "regionCode": "4623035000",
+    "regionName": "전라남도 광양시 진월면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "진월면"
+  },
+  {
+    "regionCode": "4623036000",
+    "regionName": "전라남도 광양시 다압면",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "다압면"
+  },
+  {
+    "regionCode": "4623051500",
+    "regionName": "전라남도 광양시 골약동",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "골약동"
+  },
+  {
+    "regionCode": "4623053000",
+    "regionName": "전라남도 광양시 중마동",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "중마동"
+  },
+  {
+    "regionCode": "4623054000",
+    "regionName": "전라남도 광양시 광영동",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "광영동"
+  },
+  {
+    "regionCode": "4623055000",
+    "regionName": "전라남도 광양시 금호동",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "금호동"
+  },
+  {
+    "regionCode": "4623057000",
+    "regionName": "전라남도 광양시 태인동",
+    "sido": "전라남도",
+    "sigungu": "광양시",
+    "dong": "태인동"
+  },
+  {
+    "regionCode": "4671025000",
+    "regionName": "전라남도 담양군 담양읍",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "담양읍"
+  },
+  {
+    "regionCode": "4671031000",
+    "regionName": "전라남도 담양군 봉산면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "봉산면"
+  },
+  {
+    "regionCode": "4671032000",
+    "regionName": "전라남도 담양군 고서면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "고서면"
+  },
+  {
+    "regionCode": "4671033500",
+    "regionName": "전라남도 담양군 가사문학면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "가사문학면"
+  },
+  {
+    "regionCode": "4671034000",
+    "regionName": "전라남도 담양군 창평면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "창평면"
+  },
+  {
+    "regionCode": "4671035000",
+    "regionName": "전라남도 담양군 대덕면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "대덕면"
+  },
+  {
+    "regionCode": "4671036000",
+    "regionName": "전라남도 담양군 무정면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "무정면"
+  },
+  {
+    "regionCode": "4671037000",
+    "regionName": "전라남도 담양군 금성면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "금성면"
+  },
+  {
+    "regionCode": "4671038000",
+    "regionName": "전라남도 담양군 용면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "용면"
+  },
+  {
+    "regionCode": "4671039000",
+    "regionName": "전라남도 담양군 월산면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "월산면"
+  },
+  {
+    "regionCode": "4671040000",
+    "regionName": "전라남도 담양군 수북면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "수북면"
+  },
+  {
+    "regionCode": "4671041000",
+    "regionName": "전라남도 담양군 대전면",
+    "sido": "전라남도",
+    "sigungu": "담양군",
+    "dong": "대전면"
+  },
+  {
+    "regionCode": "4672025000",
+    "regionName": "전라남도 곡성군 곡성읍",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "곡성읍"
+  },
+  {
+    "regionCode": "4672031000",
+    "regionName": "전라남도 곡성군 오곡면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "오곡면"
+  },
+  {
+    "regionCode": "4672032000",
+    "regionName": "전라남도 곡성군 삼기면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "삼기면"
+  },
+  {
+    "regionCode": "4672033000",
+    "regionName": "전라남도 곡성군 석곡면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "석곡면"
+  },
+  {
+    "regionCode": "4672034000",
+    "regionName": "전라남도 곡성군 목사동면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "목사동면"
+  },
+  {
+    "regionCode": "4672035000",
+    "regionName": "전라남도 곡성군 죽곡면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "죽곡면"
+  },
+  {
+    "regionCode": "4672036000",
+    "regionName": "전라남도 곡성군 고달면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "고달면"
+  },
+  {
+    "regionCode": "4672037000",
+    "regionName": "전라남도 곡성군 옥과면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "옥과면"
+  },
+  {
+    "regionCode": "4672038000",
+    "regionName": "전라남도 곡성군 입면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "입면"
+  },
+  {
+    "regionCode": "4672039000",
+    "regionName": "전라남도 곡성군 겸면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "겸면"
+  },
+  {
+    "regionCode": "4672040000",
+    "regionName": "전라남도 곡성군 오산면",
+    "sido": "전라남도",
+    "sigungu": "곡성군",
+    "dong": "오산면"
+  },
+  {
+    "regionCode": "4673025000",
+    "regionName": "전라남도 구례군 구례읍",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "구례읍"
+  },
+  {
+    "regionCode": "4673031000",
+    "regionName": "전라남도 구례군 문척면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "문척면"
+  },
+  {
+    "regionCode": "4673032000",
+    "regionName": "전라남도 구례군 간전면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "간전면"
+  },
+  {
+    "regionCode": "4673033000",
+    "regionName": "전라남도 구례군 토지면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "토지면"
+  },
+  {
+    "regionCode": "4673034000",
+    "regionName": "전라남도 구례군 마산면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "마산면"
+  },
+  {
+    "regionCode": "4673035000",
+    "regionName": "전라남도 구례군 광의면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "광의면"
+  },
+  {
+    "regionCode": "4673036000",
+    "regionName": "전라남도 구례군 용방면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "용방면"
+  },
+  {
+    "regionCode": "4673037000",
+    "regionName": "전라남도 구례군 산동면",
+    "sido": "전라남도",
+    "sigungu": "구례군",
+    "dong": "산동면"
+  },
+  {
+    "regionCode": "4677025000",
+    "regionName": "전라남도 고흥군 고흥읍",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "고흥읍"
+  },
+  {
+    "regionCode": "4677025300",
+    "regionName": "전라남도 고흥군 도양읍",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "도양읍"
+  },
+  {
+    "regionCode": "4677025400",
+    "regionName": "전라남도 고흥군 도양읍소록출장소",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "도양읍소록출장소"
+  },
+  {
+    "regionCode": "4677025500",
+    "regionName": "전라남도 고흥군 도양읍시산출장소",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "도양읍시산출장소"
+  },
+  {
+    "regionCode": "4677031000",
+    "regionName": "전라남도 고흥군 풍양면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "풍양면"
+  },
+  {
+    "regionCode": "4677032000",
+    "regionName": "전라남도 고흥군 도덕면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "도덕면"
+  },
+  {
+    "regionCode": "4677033000",
+    "regionName": "전라남도 고흥군 금산면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "금산면"
+  },
+  {
+    "regionCode": "4677034000",
+    "regionName": "전라남도 고흥군 도화면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "도화면"
+  },
+  {
+    "regionCode": "4677035000",
+    "regionName": "전라남도 고흥군 포두면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "포두면"
+  },
+  {
+    "regionCode": "4677036000",
+    "regionName": "전라남도 고흥군 봉래면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "봉래면"
+  },
+  {
+    "regionCode": "4677037000",
+    "regionName": "전라남도 고흥군 점암면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "점암면"
+  },
+  {
+    "regionCode": "4677038000",
+    "regionName": "전라남도 고흥군 과역면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "과역면"
+  },
+  {
+    "regionCode": "4677039000",
+    "regionName": "전라남도 고흥군 남양면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "남양면"
+  },
+  {
+    "regionCode": "4677040000",
+    "regionName": "전라남도 고흥군 동강면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "동강면"
+  },
+  {
+    "regionCode": "4677041000",
+    "regionName": "전라남도 고흥군 대서면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "대서면"
+  },
+  {
+    "regionCode": "4677042000",
+    "regionName": "전라남도 고흥군 두원면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "두원면"
+  },
+  {
+    "regionCode": "4677044000",
+    "regionName": "전라남도 고흥군 영남면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "영남면"
+  },
+  {
+    "regionCode": "4677045000",
+    "regionName": "전라남도 고흥군 동일면",
+    "sido": "전라남도",
+    "sigungu": "고흥군",
+    "dong": "동일면"
+  },
+  {
+    "regionCode": "4678025000",
+    "regionName": "전라남도 보성군 보성읍",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "보성읍"
+  },
+  {
+    "regionCode": "4678025300",
+    "regionName": "전라남도 보성군 벌교읍",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "벌교읍"
+  },
+  {
+    "regionCode": "4678031000",
+    "regionName": "전라남도 보성군 노동면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "노동면"
+  },
+  {
+    "regionCode": "4678032000",
+    "regionName": "전라남도 보성군 미력면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "미력면"
+  },
+  {
+    "regionCode": "4678033000",
+    "regionName": "전라남도 보성군 겸백면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "겸백면"
+  },
+  {
+    "regionCode": "4678034000",
+    "regionName": "전라남도 보성군 율어면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "율어면"
+  },
+  {
+    "regionCode": "4678035000",
+    "regionName": "전라남도 보성군 복내면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "복내면"
+  },
+  {
+    "regionCode": "4678036000",
+    "regionName": "전라남도 보성군 문덕면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "문덕면"
+  },
+  {
+    "regionCode": "4678037000",
+    "regionName": "전라남도 보성군 조성면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "조성면"
+  },
+  {
+    "regionCode": "4678038000",
+    "regionName": "전라남도 보성군 득량면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "득량면"
+  },
+  {
+    "regionCode": "4678038500",
+    "regionName": "전라남도 보성군 득량면예당출장소",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "득량면예당출장소"
+  },
+  {
+    "regionCode": "4678039000",
+    "regionName": "전라남도 보성군 회천면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "회천면"
+  },
+  {
+    "regionCode": "4678040000",
+    "regionName": "전라남도 보성군 웅치면",
+    "sido": "전라남도",
+    "sigungu": "보성군",
+    "dong": "웅치면"
+  },
+  {
+    "regionCode": "4679025000",
+    "regionName": "전라남도 화순군 화순읍",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "화순읍"
+  },
+  {
+    "regionCode": "4679025100",
+    "regionName": "전라남도 화순군 화순읍민원출장소",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "화순읍민원출장소"
+  },
+  {
+    "regionCode": "4679031000",
+    "regionName": "전라남도 화순군 한천면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "한천면"
+  },
+  {
+    "regionCode": "4679031500",
+    "regionName": "전라남도 화순군 한천면영외출장소",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "한천면영외출장소"
+  },
+  {
+    "regionCode": "4679032000",
+    "regionName": "전라남도 화순군 춘양면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "춘양면"
+  },
+  {
+    "regionCode": "4679033000",
+    "regionName": "전라남도 화순군 청풍면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "청풍면"
+  },
+  {
+    "regionCode": "4679034000",
+    "regionName": "전라남도 화순군 이양면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "이양면"
+  },
+  {
+    "regionCode": "4679035000",
+    "regionName": "전라남도 화순군 능주면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "능주면"
+  },
+  {
+    "regionCode": "4679036000",
+    "regionName": "전라남도 화순군 도곡면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "도곡면"
+  },
+  {
+    "regionCode": "4679037000",
+    "regionName": "전라남도 화순군 도암면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "도암면"
+  },
+  {
+    "regionCode": "4679038000",
+    "regionName": "전라남도 화순군 이서면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "이서면"
+  },
+  {
+    "regionCode": "4679039500",
+    "regionName": "전라남도 화순군 백아면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "백아면"
+  },
+  {
+    "regionCode": "4679040000",
+    "regionName": "전라남도 화순군 동복면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "동복면"
+  },
+  {
+    "regionCode": "4679041500",
+    "regionName": "전라남도 화순군 사평면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "사평면"
+  },
+  {
+    "regionCode": "4679042000",
+    "regionName": "전라남도 화순군 동면",
+    "sido": "전라남도",
+    "sigungu": "화순군",
+    "dong": "동면"
+  },
+  {
+    "regionCode": "4680025000",
+    "regionName": "전라남도 장흥군 장흥읍",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "장흥읍"
+  },
+  {
+    "regionCode": "4680025300",
+    "regionName": "전라남도 장흥군 관산읍",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "관산읍"
+  },
+  {
+    "regionCode": "4680025600",
+    "regionName": "전라남도 장흥군 대덕읍",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "대덕읍"
+  },
+  {
+    "regionCode": "4680031000",
+    "regionName": "전라남도 장흥군 용산면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "용산면"
+  },
+  {
+    "regionCode": "4680032000",
+    "regionName": "전라남도 장흥군 안양면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "안양면"
+  },
+  {
+    "regionCode": "4680033000",
+    "regionName": "전라남도 장흥군 장동면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "장동면"
+  },
+  {
+    "regionCode": "4680034000",
+    "regionName": "전라남도 장흥군 장평면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "장평면"
+  },
+  {
+    "regionCode": "4680035000",
+    "regionName": "전라남도 장흥군 유치면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "유치면"
+  },
+  {
+    "regionCode": "4680036000",
+    "regionName": "전라남도 장흥군 부산면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "부산면"
+  },
+  {
+    "regionCode": "4680037000",
+    "regionName": "전라남도 장흥군 회진면",
+    "sido": "전라남도",
+    "sigungu": "장흥군",
+    "dong": "회진면"
+  },
+  {
+    "regionCode": "4681025000",
+    "regionName": "전라남도 강진군 강진읍",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "강진읍"
+  },
+  {
+    "regionCode": "4681031000",
+    "regionName": "전라남도 강진군 군동면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "군동면"
+  },
+  {
+    "regionCode": "4681032000",
+    "regionName": "전라남도 강진군 칠량면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "칠량면"
+  },
+  {
+    "regionCode": "4681033000",
+    "regionName": "전라남도 강진군 대구면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "대구면"
+  },
+  {
+    "regionCode": "4681034000",
+    "regionName": "전라남도 강진군 도암면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "도암면"
+  },
+  {
+    "regionCode": "4681035000",
+    "regionName": "전라남도 강진군 신전면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "신전면"
+  },
+  {
+    "regionCode": "4681036000",
+    "regionName": "전라남도 강진군 성전면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "성전면"
+  },
+  {
+    "regionCode": "4681037000",
+    "regionName": "전라남도 강진군 작천면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "작천면"
+  },
+  {
+    "regionCode": "4681038000",
+    "regionName": "전라남도 강진군 병영면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "병영면"
+  },
+  {
+    "regionCode": "4681039000",
+    "regionName": "전라남도 강진군 옴천면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "옴천면"
+  },
+  {
+    "regionCode": "4681040000",
+    "regionName": "전라남도 강진군 마량면",
+    "sido": "전라남도",
+    "sigungu": "강진군",
+    "dong": "마량면"
+  },
+  {
+    "regionCode": "4682025000",
+    "regionName": "전라남도 해남군 해남읍",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "해남읍"
+  },
+  {
+    "regionCode": "4682031000",
+    "regionName": "전라남도 해남군 삼산면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "삼산면"
+  },
+  {
+    "regionCode": "4682032000",
+    "regionName": "전라남도 해남군 화산면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "화산면"
+  },
+  {
+    "regionCode": "4682033000",
+    "regionName": "전라남도 해남군 현산면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "현산면"
+  },
+  {
+    "regionCode": "4682034000",
+    "regionName": "전라남도 해남군 송지면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "송지면"
+  },
+  {
+    "regionCode": "4682035000",
+    "regionName": "전라남도 해남군 북평면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "북평면"
+  },
+  {
+    "regionCode": "4682036000",
+    "regionName": "전라남도 해남군 북일면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "북일면"
+  },
+  {
+    "regionCode": "4682037000",
+    "regionName": "전라남도 해남군 옥천면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "옥천면"
+  },
+  {
+    "regionCode": "4682038000",
+    "regionName": "전라남도 해남군 계곡면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "계곡면"
+  },
+  {
+    "regionCode": "4682039000",
+    "regionName": "전라남도 해남군 마산면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "마산면"
+  },
+  {
+    "regionCode": "4682040000",
+    "regionName": "전라남도 해남군 황산면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "황산면"
+  },
+  {
+    "regionCode": "4682041000",
+    "regionName": "전라남도 해남군 산이면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "산이면"
+  },
+  {
+    "regionCode": "4682042000",
+    "regionName": "전라남도 해남군 문내면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "문내면"
+  },
+  {
+    "regionCode": "4682043000",
+    "regionName": "전라남도 해남군 화원면",
+    "sido": "전라남도",
+    "sigungu": "해남군",
+    "dong": "화원면"
+  },
+  {
+    "regionCode": "4683025000",
+    "regionName": "전라남도 영암군 영암읍",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "영암읍"
+  },
+  {
+    "regionCode": "4683025300",
+    "regionName": "전라남도 영암군 삼호읍",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "삼호읍"
+  },
+  {
+    "regionCode": "4683025400",
+    "regionName": "전라남도 영암군 삼호읍서부출장소",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "삼호읍서부출장소"
+  },
+  {
+    "regionCode": "4683031000",
+    "regionName": "전라남도 영암군 덕진면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "덕진면"
+  },
+  {
+    "regionCode": "4683032000",
+    "regionName": "전라남도 영암군 금정면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "금정면"
+  },
+  {
+    "regionCode": "4683033000",
+    "regionName": "전라남도 영암군 신북면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "신북면"
+  },
+  {
+    "regionCode": "4683034000",
+    "regionName": "전라남도 영암군 시종면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "시종면"
+  },
+  {
+    "regionCode": "4683035000",
+    "regionName": "전라남도 영암군 도포면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "도포면"
+  },
+  {
+    "regionCode": "4683036000",
+    "regionName": "전라남도 영암군 군서면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "군서면"
+  },
+  {
+    "regionCode": "4683037000",
+    "regionName": "전라남도 영암군 서호면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "서호면"
+  },
+  {
+    "regionCode": "4683038000",
+    "regionName": "전라남도 영암군 학산면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "학산면"
+  },
+  {
+    "regionCode": "4683039000",
+    "regionName": "전라남도 영암군 미암면",
+    "sido": "전라남도",
+    "sigungu": "영암군",
+    "dong": "미암면"
+  },
+  {
+    "regionCode": "4684025000",
+    "regionName": "전라남도 무안군 무안읍",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "무안읍"
+  },
+  {
+    "regionCode": "4684025300",
+    "regionName": "전라남도 무안군 일로읍",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "일로읍"
+  },
+  {
+    "regionCode": "4684025600",
+    "regionName": "전라남도 무안군 삼향읍",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "삼향읍"
+  },
+  {
+    "regionCode": "4684025800",
+    "regionName": "전라남도 무안군 삼향읍남악출장소",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "삼향읍남악출장소"
+  },
+  {
+    "regionCode": "4684032000",
+    "regionName": "전라남도 무안군 몽탄면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "몽탄면"
+  },
+  {
+    "regionCode": "4684033000",
+    "regionName": "전라남도 무안군 청계면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "청계면"
+  },
+  {
+    "regionCode": "4684034000",
+    "regionName": "전라남도 무안군 현경면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "현경면"
+  },
+  {
+    "regionCode": "4684035000",
+    "regionName": "전라남도 무안군 망운면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "망운면"
+  },
+  {
+    "regionCode": "4684036000",
+    "regionName": "전라남도 무안군 해제면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "해제면"
+  },
+  {
+    "regionCode": "4684037000",
+    "regionName": "전라남도 무안군 운남면",
+    "sido": "전라남도",
+    "sigungu": "무안군",
+    "dong": "운남면"
+  },
+  {
+    "regionCode": "4686025000",
+    "regionName": "전라남도 함평군 함평읍",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "함평읍"
+  },
+  {
+    "regionCode": "4686031000",
+    "regionName": "전라남도 함평군 손불면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "손불면"
+  },
+  {
+    "regionCode": "4686032000",
+    "regionName": "전라남도 함평군 신광면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "신광면"
+  },
+  {
+    "regionCode": "4686033000",
+    "regionName": "전라남도 함평군 학교면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "학교면"
+  },
+  {
+    "regionCode": "4686034000",
+    "regionName": "전라남도 함평군 엄다면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "엄다면"
+  },
+  {
+    "regionCode": "4686035000",
+    "regionName": "전라남도 함평군 대동면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "대동면"
+  },
+  {
+    "regionCode": "4686036000",
+    "regionName": "전라남도 함평군 나산면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "나산면"
+  },
+  {
+    "regionCode": "4686037000",
+    "regionName": "전라남도 함평군 해보면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "해보면"
+  },
+  {
+    "regionCode": "4686038000",
+    "regionName": "전라남도 함평군 월야면",
+    "sido": "전라남도",
+    "sigungu": "함평군",
+    "dong": "월야면"
+  },
+  {
+    "regionCode": "4687025000",
+    "regionName": "전라남도 영광군 영광읍",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "영광읍"
+  },
+  {
+    "regionCode": "4687025300",
+    "regionName": "전라남도 영광군 백수읍",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "백수읍"
+  },
+  {
+    "regionCode": "4687025600",
+    "regionName": "전라남도 영광군 홍농읍",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "홍농읍"
+  },
+  {
+    "regionCode": "4687031000",
+    "regionName": "전라남도 영광군 대마면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "대마면"
+  },
+  {
+    "regionCode": "4687032000",
+    "regionName": "전라남도 영광군 묘량면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "묘량면"
+  },
+  {
+    "regionCode": "4687033000",
+    "regionName": "전라남도 영광군 불갑면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "불갑면"
+  },
+  {
+    "regionCode": "4687034000",
+    "regionName": "전라남도 영광군 군서면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "군서면"
+  },
+  {
+    "regionCode": "4687035000",
+    "regionName": "전라남도 영광군 군남면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "군남면"
+  },
+  {
+    "regionCode": "4687036000",
+    "regionName": "전라남도 영광군 염산면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "염산면"
+  },
+  {
+    "regionCode": "4687037000",
+    "regionName": "전라남도 영광군 법성면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "법성면"
+  },
+  {
+    "regionCode": "4687038000",
+    "regionName": "전라남도 영광군 낙월면",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "낙월면"
+  },
+  {
+    "regionCode": "4687038500",
+    "regionName": "전라남도 영광군 낙월면안마출장소",
+    "sido": "전라남도",
+    "sigungu": "영광군",
+    "dong": "낙월면안마출장소"
+  },
+  {
+    "regionCode": "4688025000",
+    "regionName": "전라남도 장성군 장성읍",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "장성읍"
+  },
+  {
+    "regionCode": "4688031000",
+    "regionName": "전라남도 장성군 진원면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "진원면"
+  },
+  {
+    "regionCode": "4688032000",
+    "regionName": "전라남도 장성군 남면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "남면"
+  },
+  {
+    "regionCode": "4688033000",
+    "regionName": "전라남도 장성군 동화면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "동화면"
+  },
+  {
+    "regionCode": "4688034000",
+    "regionName": "전라남도 장성군 삼서면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "삼서면"
+  },
+  {
+    "regionCode": "4688035000",
+    "regionName": "전라남도 장성군 삼계면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "삼계면"
+  },
+  {
+    "regionCode": "4688036000",
+    "regionName": "전라남도 장성군 황룡면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "황룡면"
+  },
+  {
+    "regionCode": "4688037000",
+    "regionName": "전라남도 장성군 서삼면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "서삼면"
+  },
+  {
+    "regionCode": "4688038000",
+    "regionName": "전라남도 장성군 북일면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "북일면"
+  },
+  {
+    "regionCode": "4688039000",
+    "regionName": "전라남도 장성군 북이면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "북이면"
+  },
+  {
+    "regionCode": "4688040000",
+    "regionName": "전라남도 장성군 북하면",
+    "sido": "전라남도",
+    "sigungu": "장성군",
+    "dong": "북하면"
+  },
+  {
+    "regionCode": "4689025000",
+    "regionName": "전라남도 완도군 완도읍",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "완도읍"
+  },
+  {
+    "regionCode": "4689025300",
+    "regionName": "전라남도 완도군 금일읍",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "금일읍"
+  },
+  {
+    "regionCode": "4689025600",
+    "regionName": "전라남도 완도군 노화읍",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "노화읍"
+  },
+  {
+    "regionCode": "4689029000",
+    "regionName": "전라남도 완도군 노화읍넙도출장소",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "노화읍넙도출장소"
+  },
+  {
+    "regionCode": "4689031000",
+    "regionName": "전라남도 완도군 군외면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "군외면"
+  },
+  {
+    "regionCode": "4689032000",
+    "regionName": "전라남도 완도군 신지면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "신지면"
+  },
+  {
+    "regionCode": "4689033000",
+    "regionName": "전라남도 완도군 고금면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "고금면"
+  },
+  {
+    "regionCode": "4689034000",
+    "regionName": "전라남도 완도군 약산면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "약산면"
+  },
+  {
+    "regionCode": "4689035000",
+    "regionName": "전라남도 완도군 청산면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "청산면"
+  },
+  {
+    "regionCode": "4689035500",
+    "regionName": "전라남도 완도군 청산면모도출장소",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "청산면모도출장소"
+  },
+  {
+    "regionCode": "4689036000",
+    "regionName": "전라남도 완도군 소안면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "소안면"
+  },
+  {
+    "regionCode": "4689037000",
+    "regionName": "전라남도 완도군 금당면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "금당면"
+  },
+  {
+    "regionCode": "4689038000",
+    "regionName": "전라남도 완도군 보길면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "보길면"
+  },
+  {
+    "regionCode": "4689039000",
+    "regionName": "전라남도 완도군 생일면",
+    "sido": "전라남도",
+    "sigungu": "완도군",
+    "dong": "생일면"
+  },
+  {
+    "regionCode": "4690025000",
+    "regionName": "전라남도 진도군 진도읍",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "진도읍"
+  },
+  {
+    "regionCode": "4690031000",
+    "regionName": "전라남도 진도군 군내면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "군내면"
+  },
+  {
+    "regionCode": "4690032000",
+    "regionName": "전라남도 진도군 고군면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "고군면"
+  },
+  {
+    "regionCode": "4690033000",
+    "regionName": "전라남도 진도군 의신면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "의신면"
+  },
+  {
+    "regionCode": "4690034000",
+    "regionName": "전라남도 진도군 임회면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "임회면"
+  },
+  {
+    "regionCode": "4690035000",
+    "regionName": "전라남도 진도군 지산면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "지산면"
+  },
+  {
+    "regionCode": "4690036000",
+    "regionName": "전라남도 진도군 조도면",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "조도면"
+  },
+  {
+    "regionCode": "4690036500",
+    "regionName": "전라남도 진도군 조도면가사출장소",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "조도면가사출장소"
+  },
+  {
+    "regionCode": "4690036600",
+    "regionName": "전라남도 진도군 조도면거차출장소",
+    "sido": "전라남도",
+    "sigungu": "진도군",
+    "dong": "조도면거차출장소"
+  },
+  {
+    "regionCode": "4691025000",
+    "regionName": "전라남도 신안군 지도읍",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "지도읍"
+  },
+  {
+    "regionCode": "4691025100",
+    "regionName": "전라남도 신안군 지도읍선도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "지도읍선도출장소"
+  },
+  {
+    "regionCode": "4691025300",
+    "regionName": "전라남도 신안군 압해읍",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "압해읍"
+  },
+  {
+    "regionCode": "4691025400",
+    "regionName": "전라남도 신안군 압해읍매화출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "압해읍매화출장소"
+  },
+  {
+    "regionCode": "4691025500",
+    "regionName": "전라남도 신안군 압해읍고이도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "압해읍고이도출장소"
+  },
+  {
+    "regionCode": "4691031000",
+    "regionName": "전라남도 신안군 증도면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "증도면"
+  },
+  {
+    "regionCode": "4691031500",
+    "regionName": "전라남도 신안군 증도면병풍출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "증도면병풍출장소"
+  },
+  {
+    "regionCode": "4691032000",
+    "regionName": "전라남도 신안군 임자면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "임자면"
+  },
+  {
+    "regionCode": "4691033000",
+    "regionName": "전라남도 신안군 자은면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "자은면"
+  },
+  {
+    "regionCode": "4691034000",
+    "regionName": "전라남도 신안군 비금면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "비금면"
+  },
+  {
+    "regionCode": "4691034500",
+    "regionName": "전라남도 신안군 비금면수치도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "비금면수치도출장소"
+  },
+  {
+    "regionCode": "4691035000",
+    "regionName": "전라남도 신안군 도초면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "도초면"
+  },
+  {
+    "regionCode": "4691035500",
+    "regionName": "전라남도 신안군 도초면우이도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "도초면우이도출장소"
+  },
+  {
+    "regionCode": "4691036000",
+    "regionName": "전라남도 신안군 흑산면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "흑산면"
+  },
+  {
+    "regionCode": "4691036500",
+    "regionName": "전라남도 신안군 흑산면가거도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "흑산면가거도출장소"
+  },
+  {
+    "regionCode": "4691036600",
+    "regionName": "전라남도 신안군 흑산면태도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "흑산면태도출장소"
+  },
+  {
+    "regionCode": "4691036700",
+    "regionName": "전라남도 신안군 흑산면홍도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "흑산면홍도출장소"
+  },
+  {
+    "regionCode": "4691036800",
+    "regionName": "전라남도 신안군 흑산면대둔도출장소",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "흑산면대둔도출장소"
+  },
+  {
+    "regionCode": "4691037000",
+    "regionName": "전라남도 신안군 하의면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "하의면"
+  },
+  {
+    "regionCode": "4691038000",
+    "regionName": "전라남도 신안군 신의면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "신의면"
+  },
+  {
+    "regionCode": "4691039000",
+    "regionName": "전라남도 신안군 장산면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "장산면"
+  },
+  {
+    "regionCode": "4691040000",
+    "regionName": "전라남도 신안군 안좌면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "안좌면"
+  },
+  {
+    "regionCode": "4691041000",
+    "regionName": "전라남도 신안군 팔금면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "팔금면"
+  },
+  {
+    "regionCode": "4691042000",
+    "regionName": "전라남도 신안군 암태면",
+    "sido": "전라남도",
+    "sigungu": "신안군",
+    "dong": "암태면"
   },
   {
     "regionCode": "4711125000",
@@ -20146,6 +23457,34 @@
     "dong": "근북면"
   },
   {
+    "regionCode": "5178034000",
+    "regionName": "강원특별자치도 철원군 근동면",
+    "sido": "강원특별자치도",
+    "sigungu": "철원군",
+    "dong": "근동면"
+  },
+  {
+    "regionCode": "5178035000",
+    "regionName": "강원특별자치도 철원군 원동면",
+    "sido": "강원특별자치도",
+    "sigungu": "철원군",
+    "dong": "원동면"
+  },
+  {
+    "regionCode": "5178036000",
+    "regionName": "강원특별자치도 철원군 원남면",
+    "sido": "강원특별자치도",
+    "sigungu": "철원군",
+    "dong": "원남면"
+  },
+  {
+    "regionCode": "5178037000",
+    "regionName": "강원특별자치도 철원군 임남면",
+    "sido": "강원특별자치도",
+    "sigungu": "철원군",
+    "dong": "임남면"
+  },
+  {
     "regionCode": "5179025000",
     "regionName": "강원특별자치도 화천군 화천읍",
     "sido": "강원특별자치도",
@@ -20298,6 +23637,13 @@
     "sido": "강원특별자치도",
     "sigungu": "고성군",
     "dong": "토성면"
+  },
+  {
+    "regionCode": "5182034000",
+    "regionName": "강원특별자치도 고성군 수동면",
+    "sido": "강원특별자치도",
+    "sigungu": "고성군",
+    "dong": "수동면"
   },
   {
     "regionCode": "5183025000",

@@ -28,6 +28,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     private bool initialized;
     private bool suppressDropdownEvents;
     private static bool populationFetchInProgress;
+    private int populationRequestId;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -335,13 +336,16 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
         PlayerPrefs.SetString(RegionCodeKey, region.regionCode);
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{region.regionName} 인구수 불러오는 중…");
         BlockEditorProjectStorage.ScheduleAutoSave();
         RefreshWizard();
-        apiClient.GetPopulation(region.regionCode, SavePopulation,
-            message => SavePopulationError(region, message));
+        int requestId = ++populationRequestId;
+        apiClient.GetPopulation(region.regionCode,
+            data => OnDongPopulationLoaded(requestId, data),
+            message => SavePopulationError(requestId, region, message));
     }
 
     private PopulationRegion ResolveRegionForRequest()
@@ -397,32 +401,58 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         return string.Equals(savedCode, region.regionCode, System.StringComparison.Ordinal);
     }
 
-    private static void SavePopulation(PopulationData data)
+    private void OnDongPopulationLoaded(int requestId, PopulationData data)
     {
-        populationFetchInProgress = false;
+        if (requestId != populationRequestId || this == null || apiClient == null)
+            return;
+
+        SaveDongPopulationFields(data);
+        apiClient.GetNationalPopulation(
+            national => FinishCorePopulation(requestId, data, national),
+            _ => FinishCorePopulation(requestId, data, null));
+    }
+
+    private static void SaveDongPopulationFields(PopulationData data)
+    {
         PlayerPrefs.SetInt(PopulationKey, Mathf.Max(0, data.totalPopulation));
         PlayerPrefs.SetString(PopulationRegionNameKey, data.regionName ?? string.Empty);
         PlayerPrefs.SetString(PopulationUpdatedAtKey, data.updatedAt ?? string.Empty);
         PlayerPrefs.SetInt("RestaurantMalePopulation", Mathf.Max(0, data.malePopulation));
         PlayerPrefs.SetInt("RestaurantFemalePopulation", Mathf.Max(0, data.femalePopulation));
-        PlayerPrefs.SetInt(PopulationGuestCalculator.CorePopulationKey,
-            PopulationGuestCalculator.SumCoreAgePopulation(data.ageGender));
         PlayerPrefs.SetInt("RestaurantCount", Mathf.Max(0, data.restaurantCount));
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{data.regionName} · 실제 인구 {data.totalPopulation:N0}명");
-        BlockEditorProjectStorage.ScheduleAutoSave();
-
-        RefreshWizard();
-        Debug.Log($"인구 연동 완료: {data.regionName}, {data.totalPopulation:N0}명");
     }
 
-    private static void SavePopulationError(PopulationRegion region, string message)
+    private void FinishCorePopulation(int requestId, PopulationData dong,
+        PopulationData national)
     {
+        if (requestId != populationRequestId)
+            return;
+
+        PopulationGuestCalculator.CoreAgeSelection selection =
+            PopulationGuestCalculator.ResolveCoreAgeSelection(
+                dong.ageGender, national?.ageGender);
+        PlayerPrefs.SetInt(PopulationGuestCalculator.CorePopulationKey, selection.Population);
+        PlayerPrefs.SetString(PopulationGuestCalculator.CoreExtraAgesKey, selection.ExtraLabels);
+        populationFetchInProgress = false;
+        BlockEditorProjectStorage.ScheduleAutoSave();
+        RefreshWizard();
+        Debug.Log($"인구 연동 완료: {dong.regionName}, {dong.totalPopulation:N0}명, " +
+                  $"핵심 {selection.DisplayLabel} {selection.Population:N0}명");
+    }
+
+    private void SavePopulationError(int requestId, PopulationRegion region, string message)
+    {
+        if (requestId != populationRequestId)
+            return;
+
         populationFetchInProgress = false;
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
         PlayerPrefs.SetString(PopulationStatusKey, "인구를 불러올 수 없습니다.");
         BlockEditorProjectStorage.ScheduleAutoSave();
         RefreshWizard();

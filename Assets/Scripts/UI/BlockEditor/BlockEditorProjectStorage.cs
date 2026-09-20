@@ -23,7 +23,8 @@ public static class BlockEditorProjectStorage
         "RestaurantCount",
         "RestaurantMalePopulation",
         "RestaurantFemalePopulation",
-        PopulationGuestCalculator.CorePopulationKey
+        PopulationGuestCalculator.CorePopulationKey,
+        PopulationGuestCalculator.CoreExtraAgesKey
     };
 
     private static AutoSaveRunner runner;
@@ -209,16 +210,43 @@ public static class BlockEditorProjectStorage
 
     /// <summary>
     /// Play 모드 종료 시 DontDestroyOnLoad AutoSave 호스트를 정리합니다.
+    /// Destroy()는 프레임 끝까지 미뤄져 종료 시 잔여 오브젝트로 남으므로 DestroyImmediate를 씁니다.
     /// </summary>
     public static void DestroyRunnerIfExists()
     {
-        if (runner == null)
-            return;
-
         AutoSaveRunner activeRunner = runner;
         runner = null;
-        if (activeRunner != null)
-            UnityEngine.Object.Destroy(activeRunner.gameObject);
+        DestroyAutoSaveHost(activeRunner != null ? activeRunner.gameObject : null);
+
+        // static 참조가 끊긴 고아 오브젝트도 이름/타입으로 제거합니다.
+        AutoSaveRunner[] leftovers = UnityEngine.Object.FindObjectsByType<AutoSaveRunner>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < leftovers.Length; i++)
+        {
+            if (leftovers[i] != null)
+                DestroyAutoSaveHost(leftovers[i].gameObject);
+        }
+
+        string hostName = nameof(BlockEditorProjectStorage) + "_AutoSave";
+        GameObject[] allObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+        for (int i = 0; i < allObjects.Length; i++)
+        {
+            GameObject go = allObjects[i];
+            if (go == null || go.name != hostName)
+                continue;
+            // 씬/DontDestroyOnLoad 인스턴스만 제거 (프로젝트 에셋은 scene이 invalid).
+            if (!go.scene.IsValid())
+                continue;
+            DestroyAutoSaveHost(go);
+        }
+    }
+
+    private static void DestroyAutoSaveHost(GameObject host)
+    {
+        if (host == null)
+            return;
+
+        UnityEngine.Object.DestroyImmediate(host);
     }
 
     private static void PrepareForSave()
@@ -420,6 +448,7 @@ public static class BlockEditorProjectStorage
         yield return Key("RestaurantMalePopulation", PrefKind.Int);
         yield return Key("RestaurantFemalePopulation", PrefKind.Int);
         yield return Key(PopulationGuestCalculator.CorePopulationKey, PrefKind.Int);
+        yield return Key(PopulationGuestCalculator.CoreExtraAgesKey, PrefKind.String);
 
         yield return Key("WizardStepLayout_NoCookFoodPage_v1", PrefKind.Int);
         yield return Key("WizardStepLayout_NoWaitPage_v1", PrefKind.Int);

@@ -29,6 +29,8 @@ public sealed class PopulationData
 [DisallowMultipleComponent]
 public sealed class PopulationApiClient : MonoBehaviour
 {
+    private static PopulationData cachedNational;
+
     public void GetPopulation(string regionCode, Action<PopulationData> onSuccess,
         Action<string> onError)
     {
@@ -38,7 +40,31 @@ public sealed class PopulationApiClient : MonoBehaviour
             return;
         }
 
+        if (IsNationalRegionCode(regionCode) && cachedNational != null)
+        {
+            onSuccess?.Invoke(cachedNational);
+            return;
+        }
+
         StartCoroutine(RequestPopulation(regionCode, onSuccess, onError));
+    }
+
+    public void GetNationalPopulation(Action<PopulationData> onSuccess,
+        Action<string> onError)
+    {
+        GetPopulation(PopulationGuestCalculator.NationalRegionCode, onSuccess, onError);
+    }
+
+    public static bool IsNationalRegionCode(string regionCode)
+    {
+        return string.Equals(regionCode, PopulationGuestCalculator.NationalRegionCode,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CacheIfNational(string regionCode, PopulationData data)
+    {
+        if (data != null && IsNationalRegionCode(regionCode))
+            cachedNational = data;
     }
 
     private static IEnumerator RequestPopulation(string regionCode,
@@ -89,7 +115,7 @@ public sealed class PopulationApiClient : MonoBehaviour
 
             if (useHttpClientFallback)
             {
-                yield return RequestWithHttpClient(url, config.apiKey,
+                yield return RequestWithHttpClient(url, config.apiKey, regionCode,
                     onSuccess, onError);
                 yield break;
             }
@@ -127,6 +153,7 @@ public sealed class PopulationApiClient : MonoBehaviour
                 yield break;
             }
 
+            CacheIfNational(regionCode, data);
             onSuccess?.Invoke(data);
         }
     }
@@ -136,7 +163,7 @@ public sealed class PopulationApiClient : MonoBehaviour
     /// HTTP 전용 대체 요청입니다. 콜백은 코루틴을 통해 메인 스레드에서 호출됩니다.
     /// </summary>
     private static IEnumerator RequestWithHttpClient(string url, string apiKey,
-        Action<PopulationData> onSuccess, Action<string> onError)
+        string regionCode, Action<PopulationData> onSuccess, Action<string> onError)
     {
         using (HttpClient client = new HttpClient())
         using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Get, url))
@@ -190,6 +217,7 @@ public sealed class PopulationApiClient : MonoBehaviour
                     yield break;
                 }
 
+                CacheIfNational(regionCode, data);
                 onSuccess?.Invoke(data);
             }
         }

@@ -1,4 +1,8 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// <summary>
 /// 프로젝트 전역 효과음 재생 싱글톤.
@@ -6,10 +10,14 @@ using UnityEngine;
 /// 주요 기능
 /// - 씬 진입 시점에 자동 생성되어 씬 전환 간 유지
 /// - 불만 발생/실패, ResultScene 진입, 버튼 클릭, 손님 주문 발생 효과음 재생
+/// - UI Button·드롭다운 열기/선택 클릭음을 씬/런타임 전역으로 연결
 /// </summary>
 public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance { get; private set; }
+
+    private static bool sceneHooked;
+    private int bindScanFrame;
 
     private AudioSource source;
 
@@ -34,11 +42,30 @@ public class AudioManager : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
-        if (Instance != null) return;
+        if (Instance != null)
+        {
+            EnsureSceneHook();
+            BindAllClickSfx();
+            return;
+        }
 
         GameObject go = new GameObject("AudioManager");
         Instance = go.AddComponent<AudioManager>();
         DontDestroyOnLoad(go);
+        EnsureSceneHook();
+        BindAllClickSfx();
+    }
+
+    private static void EnsureSceneHook()
+    {
+        if (sceneHooked) return;
+        sceneHooked = true;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        BindAllClickSfx();
     }
 
     private void Awake()
@@ -55,14 +82,127 @@ public class AudioManager : MonoBehaviour
         source.playOnAwake = false;
         source.spatialBlend = 0f;
 
-        complaintTriggeredClip = Resources.Load<AudioClip>("Sfx/DM-CGS-24");
-        complaintFailedClip = Resources.Load<AudioClip>("Sfx/DM-CGS-27");
-        resultSceneClip = Resources.Load<AudioClip>("Sfx/DM-CGS-12");
-        buttonClickClip = Resources.Load<AudioClip>("Sfx/DM-CGS-01");
-        guestOrderClip = Resources.Load<AudioClip>("Sfx/DM-CGS-28");
-        footstepFemaleClip = Resources.Load<AudioClip>("Sfx/Footsteps_Wood_Walk_02");
-        footstepMaleClip = Resources.Load<AudioClip>("Sfx/Footsteps_Wood_Walk_05");
-        generalDelayExitClip = Resources.Load<AudioClip>("Sfx/DM-CGS-25");
+        CaptoneSfx captoneSfx = Resources.Load<CaptoneSfx>("CaptoneSfx");
+        if (captoneSfx != null)
+        {
+            buttonClickClip = captoneSfx.clickSound;
+            resultSceneClip = captoneSfx.resultScene;
+            complaintTriggeredClip = captoneSfx.complaintTriggered;
+            complaintFailedClip = captoneSfx.complaintFailed;
+            guestOrderClip = captoneSfx.guestOrder;
+            generalDelayExitClip = captoneSfx.delayExit;
+            footstepFemaleClip = captoneSfx.footstepFemale;
+            footstepMaleClip = captoneSfx.footstepMale;
+        }
+
+        EnsureSceneHook();
+        BindAllClickSfx();
+    }
+
+    private void LateUpdate()
+    {
+        // 동적 Instantiate / RemoveAllListeners 이후에도 클릭음이 유지되도록 주기 스캔
+        if ((++bindScanFrame % 20) != 0) return;
+        BindAllClickSfx();
+    }
+
+    /// <summary>
+    /// 단일 버튼에 클릭음을 연결합니다.
+    /// RemoveAllListeners 이후 재호출로 다시 붙일 수 있게 Remove 후 Add 합니다.
+    /// </summary>
+    public static void BindButtonClick(Button button)
+    {
+        if (button == null) return;
+        if (IsTransientDropdownButton(button)) return;
+
+        if (button.GetComponent<ButtonClickSfxBound>() == null)
+            button.gameObject.AddComponent<ButtonClickSfxBound>();
+
+        button.onClick.RemoveListener(PlayButtonClickStatic);
+        button.onClick.AddListener(PlayButtonClickStatic);
+    }
+
+    /// <summary>
+    /// TMP_Dropdown이 열릴 때 만드는 임시 Blocker/리스트 버튼은 매 스캔마다
+    /// 건드리면 Show 중 메인 스레드가 크게 흔들릴 수 있어 제외합니다.
+    /// </summary>
+    private static bool IsTransientDropdownButton(Button button)
+    {
+        Transform t = button.transform;
+        while (t != null)
+        {
+            string n = t.name;
+            if (n == "Blocker" || n == "Dropdown List")
+                return true;
+            t = t.parent;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 로드된 모든 씬의 Button·드롭다운에 클릭음을 연결합니다.
+    /// </summary>
+    public static void BindAllClickSfx()
+    {
+        BindAllButtons();
+        BindAllDropdowns();
+    }
+
+    /// <summary>
+    /// 로드된 모든 씬의 Button에 클릭음을 연결합니다.
+    /// </summary>
+    public static void BindAllButtons()
+    {
+        Button[] buttons = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < buttons.Length; i++)
+            BindButtonClick(buttons[i]);
+    }
+
+    /// <summary>
+    /// 로드된 모든 씬의 TMP/UGUI 드롭다운에 열기·선택 클릭음을 연결합니다.
+    /// 리스트 임시 버튼은 스캔하지 않습니다.
+    /// </summary>
+    public static void BindAllDropdowns()
+    {
+        TMP_Dropdown[] tmpDropdowns = Object.FindObjectsByType<TMP_Dropdown>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < tmpDropdowns.Length; i++)
+            BindDropdownClick(tmpDropdowns[i]);
+
+        Dropdown[] uguiDropdowns = Object.FindObjectsByType<Dropdown>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < uguiDropdowns.Length; i++)
+            BindDropdownClick(uguiDropdowns[i]);
+    }
+
+    /// <summary>
+    /// 단일 TMP 드롭다운에 클릭음을 연결합니다.
+    /// </summary>
+    public static void BindDropdownClick(TMP_Dropdown dropdown)
+    {
+        if (dropdown == null) return;
+        EnsureDropdownClickSfx(dropdown.gameObject);
+    }
+
+    /// <summary>
+    /// 단일 UGUI 드롭다운에 클릭음을 연결합니다.
+    /// </summary>
+    public static void BindDropdownClick(Dropdown dropdown)
+    {
+        if (dropdown == null) return;
+        EnsureDropdownClickSfx(dropdown.gameObject);
+    }
+
+    private static void EnsureDropdownClickSfx(GameObject target)
+    {
+        if (target.GetComponent<DropdownClickSfxBound>() == null)
+            target.AddComponent<DropdownClickSfxBound>();
+    }
+
+    private static void PlayButtonClickStatic()
+    {
+        if (Instance == null) return;
+        Instance.PlayButtonClick();
     }
 
     public void PlayComplaintTriggered()
@@ -112,7 +252,85 @@ public class AudioManager : MonoBehaviour
 
     private void PlayClip(AudioClip clip)
     {
-        if (clip == null) return;
+        if (clip == null || source == null) return;
         source.PlayOneShot(clip);
+    }
+
+    /// <summary>
+    /// 클릭음이 연결된 버튼 마커.
+    /// </summary>
+    [DisallowMultipleComponent]
+    private sealed class ButtonClickSfxBound : MonoBehaviour
+    {
+    }
+
+    /// <summary>
+    /// 드롭다운 캡션 클릭(열기/다시 눌러 닫기)과 항목 선택 클릭음을 연결합니다.
+    /// 항목 선택은 목록이 열린 상태의 onValueChanged만 재생해 코드로 값을 넣을 때는 무음입니다.
+    /// </summary>
+    [DisallowMultipleComponent]
+    private sealed class DropdownClickSfxBound : MonoBehaviour, IPointerClickHandler
+    {
+        private TMP_Dropdown tmpDropdown;
+        private Dropdown uguiDropdown;
+
+        private void OnEnable()
+        {
+            tmpDropdown = GetComponent<TMP_Dropdown>();
+            uguiDropdown = tmpDropdown == null ? GetComponent<Dropdown>() : null;
+
+            if (tmpDropdown != null)
+            {
+                tmpDropdown.onValueChanged.RemoveListener(OnValueChanged);
+                tmpDropdown.onValueChanged.AddListener(OnValueChanged);
+            }
+
+            if (uguiDropdown != null)
+            {
+                uguiDropdown.onValueChanged.RemoveListener(OnValueChanged);
+                uguiDropdown.onValueChanged.AddListener(OnValueChanged);
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (tmpDropdown != null)
+                tmpDropdown.onValueChanged.RemoveListener(OnValueChanged);
+
+            if (uguiDropdown != null)
+                uguiDropdown.onValueChanged.RemoveListener(OnValueChanged);
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (tmpDropdown != null)
+            {
+                if (tmpDropdown.IsInteractable())
+                    PlayButtonClickStatic();
+                return;
+            }
+
+            if (uguiDropdown != null && uguiDropdown.IsInteractable())
+                PlayButtonClickStatic();
+        }
+
+        private void OnValueChanged(int _)
+        {
+            if (tmpDropdown != null)
+            {
+                if (tmpDropdown.IsInteractable() && tmpDropdown.IsExpanded)
+                    PlayButtonClickStatic();
+                return;
+            }
+
+            if (uguiDropdown != null && uguiDropdown.IsInteractable() && IsUguiExpanded(uguiDropdown))
+                PlayButtonClickStatic();
+        }
+
+        private static bool IsUguiExpanded(Dropdown dropdown)
+        {
+            Transform list = dropdown.transform.Find("Dropdown List");
+            return list != null && list.gameObject.activeInHierarchy;
+        }
     }
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -139,7 +139,7 @@ namespace NodeSystem
                     new Vector2(58f, 38f)
                 );
                 button.onClick.AddListener(() => ToggleGroupSize(capturedSize));
-                button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+                AudioManager.BindButtonClick(button);
                 groupButtons[size] = button;
             }
 

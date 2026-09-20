@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 using System.Collections;
@@ -121,12 +121,7 @@ namespace Simulation
                 touchButton.onClick.AddListener(
                     AcceptComplaint
                 );
-                touchButton.onClick.RemoveListener(
-                    AudioManager.Instance.PlayButtonClick
-                );
-                touchButton.onClick.AddListener(
-                    AudioManager.Instance.PlayButtonClick
-                );
+                AudioManager.BindButtonClick(touchButton);
             }
 
             RefreshVisuals();

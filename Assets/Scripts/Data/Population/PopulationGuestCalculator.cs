@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 public readonly struct PopulationGuestCalculation
@@ -236,18 +237,122 @@ public static class PopulationGuestCalculator
     public const string SourceModeManual = "Manual";
 
     public const string CorePopulationKey = "RestaurantCorePopulation";
+    public const string CoreExtraAgesKey = "RestaurantCoreExtraAges";
+    public const string NationalRegionCode = "national";
 
-    /// <summary>API ageGender 기준 20~50대(남+여) 합.</summary>
+    /// <summary>추가 연령 포함 임계값(퍼센트포인트). 동비율 − 전국비율.</summary>
+    public const float CoreAgeInclusionThresholdPercentPoints = 3f;
+
+    public const string CoreAgeBaseLabel = "20~60대";
+
+    private static readonly int[] ExtraAgeBands = { 0, 10, 70, 80, 90, 100 };
+
+    public readonly struct CoreAgeSelection
+    {
+        public readonly int Population;
+        public readonly string ExtraLabels;
+
+        public CoreAgeSelection(int population, string extraLabels)
+        {
+            Population = Mathf.Max(0, population);
+            ExtraLabels = extraLabels ?? string.Empty;
+        }
+
+        public string DisplayLabel => string.IsNullOrEmpty(ExtraLabels)
+            ? CoreAgeBaseLabel
+            : $"{CoreAgeBaseLabel} + {ExtraLabels}";
+    }
+
+    /// <summary>API ageGender 기준 20~60대(남+여) 합.</summary>
     public static int SumCoreAgePopulation(AgeGenderData ageGender)
     {
         if (ageGender == null) return 0;
         return Mathf.Max(0,
-            ageGender.male20s + ageGender.male30s + ageGender.male40s + ageGender.male50s +
-            ageGender.female20s + ageGender.female30s + ageGender.female40s + ageGender.female50s);
+            ageGender.male20s + ageGender.male30s + ageGender.male40s +
+            ageGender.male50s + ageGender.male60s +
+            ageGender.female20s + ageGender.female30s + ageGender.female40s +
+            ageGender.female50s + ageGender.female60s);
+    }
+
+    public static CoreAgeSelection ResolveCoreAgeSelection(
+        AgeGenderData dongAges, AgeGenderData nationalAges)
+    {
+        int basePopulation = SumCoreAgePopulation(dongAges);
+        if (dongAges == null || nationalAges == null)
+            return new CoreAgeSelection(basePopulation, string.Empty);
+
+        int dongTotal = SumAllAgeBands(dongAges);
+        int nationalTotal = SumAllAgeBands(nationalAges);
+        if (dongTotal <= 0 || nationalTotal <= 0)
+            return new CoreAgeSelection(basePopulation, string.Empty);
+
+        int extraPopulation = 0;
+        StringBuilder labels = new StringBuilder();
+        for (int i = 0; i < ExtraAgeBands.Length; i++)
+        {
+            int band = ExtraAgeBands[i];
+            int dongCount = GetAgeBandCount(dongAges, band);
+            float dongShare = 100f * dongCount / dongTotal;
+            float nationalShare = 100f * GetAgeBandCount(nationalAges, band) / nationalTotal;
+            if (dongShare - nationalShare < CoreAgeInclusionThresholdPercentPoints)
+                continue;
+
+            extraPopulation += dongCount;
+            if (labels.Length > 0)
+                labels.Append(", ");
+            labels.Append(GetAgeBandLabel(band));
+        }
+
+        return new CoreAgeSelection(basePopulation + extraPopulation, labels.ToString());
+    }
+
+    public static string FormatCoreAgeDisplay()
+    {
+        string extras = PlayerPrefs.GetString(CoreExtraAgesKey, string.Empty);
+        return string.IsNullOrEmpty(extras)
+            ? CoreAgeBaseLabel
+            : $"{CoreAgeBaseLabel} + {extras}";
+    }
+
+    public static int SumAllAgeBands(AgeGenderData ageGender)
+    {
+        if (ageGender == null) return 0;
+        return GetAgeBandCount(ageGender, 0) + GetAgeBandCount(ageGender, 10) +
+               GetAgeBandCount(ageGender, 20) + GetAgeBandCount(ageGender, 30) +
+               GetAgeBandCount(ageGender, 40) + GetAgeBandCount(ageGender, 50) +
+               GetAgeBandCount(ageGender, 60) + GetAgeBandCount(ageGender, 70) +
+               GetAgeBandCount(ageGender, 80) + GetAgeBandCount(ageGender, 90) +
+               GetAgeBandCount(ageGender, 100);
+    }
+
+    public static int GetAgeBandCount(AgeGenderData ageGender, int band)
+    {
+        if (ageGender == null) return 0;
+        switch (band)
+        {
+            case 0: return Mathf.Max(0, ageGender.male0s + ageGender.female0s);
+            case 10: return Mathf.Max(0, ageGender.male10s + ageGender.female10s);
+            case 20: return Mathf.Max(0, ageGender.male20s + ageGender.female20s);
+            case 30: return Mathf.Max(0, ageGender.male30s + ageGender.female30s);
+            case 40: return Mathf.Max(0, ageGender.male40s + ageGender.female40s);
+            case 50: return Mathf.Max(0, ageGender.male50s + ageGender.female50s);
+            case 60: return Mathf.Max(0, ageGender.male60s + ageGender.female60s);
+            case 70: return Mathf.Max(0, ageGender.male70s + ageGender.female70s);
+            case 80: return Mathf.Max(0, ageGender.male80s + ageGender.female80s);
+            case 90: return Mathf.Max(0, ageGender.male90s + ageGender.female90s);
+            case 100: return Mathf.Max(0, ageGender.male100plus + ageGender.female100plus);
+            default: return 0;
+        }
+    }
+
+    public static string GetAgeBandLabel(int band)
+    {
+        if (band == 100) return "100세+";
+        return $"{band}대";
     }
 
     /// <summary>
-    /// populationBasis = 전체 인구 또는 핵심고객층(20~50) 인구.
+    /// populationBasis = 전체 인구 또는 핵심고객층 인구.
     /// 기본 손님수 = populationBasis ÷ 가맹점 수.
     /// </summary>
     public static PopulationGuestCalculation Calculate(int populationBasis,
