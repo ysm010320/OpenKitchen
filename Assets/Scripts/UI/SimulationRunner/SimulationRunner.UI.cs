@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.UI;
@@ -344,7 +344,7 @@ namespace Simulation
             Button button = simulationQuitButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(HandleSimulationQuit);
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+            AudioManager.BindButtonClick(button);
 
             Outline outline = simulationQuitButtonObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.4f, 0.04f, 0.04f, 0.9f);
@@ -439,7 +439,7 @@ namespace Simulation
             Button button = chefViewButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(HandleChefViewToggle);
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+            AudioManager.BindButtonClick(button);
 
             Outline outline = chefViewButtonObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.04f, 0.2f, 0.4f, 0.9f);

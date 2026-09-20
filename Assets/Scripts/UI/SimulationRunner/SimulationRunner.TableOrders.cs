@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -589,7 +589,7 @@ namespace Simulation
             Button button = canvasObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => PickupTableOrder(tableId, unit));
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+            AudioManager.BindButtonClick(button);
 
             BoxCollider collider = canvasObject.AddComponent<BoxCollider>();
             collider.isTrigger = true;

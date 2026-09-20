@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace NodeSystem
@@ -346,7 +346,7 @@ namespace NodeSystem
             button.onClick.AddListener(
                 spawner.SpawnRandomNode
             );
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+            AudioManager.BindButtonClick(button);
         }
 
         private static string GetKoreanBlockLabel(string blockType)
@@ -473,7 +473,7 @@ namespace NodeSystem
                 button.onClick.AddListener(
                     runButton.ExecuteSimulation
                 );
-                button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
+                AudioManager.BindButtonClick(button);
             }
 
             GameObject textObject =

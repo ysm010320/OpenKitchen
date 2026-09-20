@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using NodeSystem;
@@ -529,6 +529,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             minusButton.gameObject.SetActive(false);
             plusButton.gameObject.SetActive(false);
         }
+
+        AudioManager.BindButtonClick(minusButton);
+        AudioManager.BindButtonClick(plusButton);
+        AudioManager.BindButtonClick(valueButton);
     }
 
     [Serializable]
@@ -2164,6 +2168,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         button.targetGraphic = rect.GetComponent<Image>();
         ApplyBlockButtonStyle(rect.gameObject, color);
         if (action != null) button.onClick.AddListener(action);
+        AudioManager.BindButtonClick(button);
         CreateText("Text", rect, label, fontSize, Color.white,
             TextAlignmentOptions.Center, FontStyles.Normal);
         return button;
