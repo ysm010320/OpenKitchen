@@ -8,6 +8,24 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ## 진행 상황 (2026-09-20)
 
+### 원가 하한선 가격 추천 ↑ (완료, DemandCeiling·↓는 보류)
+
+참고: `ingred_guide.md` 단위(원/100g, 계란 원/개). `menu_price_recommendation_spec.md`의 **CostFloor만** 구현. 참가격·KOSIS·읍면동 소득은 쓰지 않음.
+
+| 영역 | 내용 |
+|------|------|
+| **재료 행 Add/Remove** | 각 `Ingred_Panel`에서 `Ingred_Inputs_Panel` 복제·삭제. 최소 1행·최대 10행. 복제 행에도 재료선택+115개. |
+| **그람** | `weight_inputField` `float` (`11`, `11.5`, `,`도 `.`로). 빈 칸·음수·파싱 실패는 그 행을 원가에서 제외. 계란은 같은 칸을 **개수**. |
+| **시세** | `IngredientApiClient.Get(..., region: "전국")`. 품목(`source`+`itemCd`)당 1회 캐시. 선택·그람 변경은 0.35초 디바운스. `IngredientPricePicker.TryPickNationwide` — 전국 줄 중 `상품(도매)` 우선. |
+| **합산·하한** | 그 메뉴 패널의 **유효 행 전부** `MenuCost`. `CostFloor = MenuCost / 0.30` (`TargetFoodCostRatio`). 카탈로그 115개만 넣으므로 **입력한 재료만**의 하한. |
+| **배지** | 메뉴 행 `Cost_Rec_Image`. `P < CostFloor` → `up.png` 표시. 적정·재료 없음·시세 실패 → 숨김. `down.png`는 에셋만 있음(미사용). |
+| **원가율 표시** | `RemoveIngred_Button` 왼쪽 런타임 TMP **"원가율 30%"** (입력 아님, 재료선택 캡션보다 작게). |
+| **저장** | `RestaurantMenuCatalog` 메뉴별 `ingredients[]` (`displayName`, `source`, `itemCd`, `grams`). 불러오면 행 수·선택·그람 복원. |
+
+코드: `MenuPriceRecommender.cs`, `IngredientPricePicker.cs`, `CostRecIcons` (`Resources/Ingredients/CostRecIcons.asset` → `up.png`/`down.png`). `BlockEditorRestaurantProfile`이 API 클라이언트 부착·행 바인딩.
+
+한계: 빠진 양념·기름만큼 실제 원가보다 낮게 나옴. 기타 재료비 칸·카테고리별 원가율 override 없음.
+
 ### 사운드 (완료)
 
 사용 중인 클립 정본은 `Assets/CaptoneUI/Sounds/`. `AudioManager`는 `Resources/CaptoneSfx.asset`으로만 클립을 읽는다 (`Resources/Sfx/DM-CGS-*` 직접 로드 없음).
@@ -36,9 +54,9 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 로드: `CaptoneSfx.cs` + `Assets/Resources/CaptoneSfx.asset` → `AudioManager`가 `Resources.Load<CaptoneSfx>("CaptoneSfx")`. BGM은 씬 `AudioSource`가 wav/mp3를 직접 참조.
 
-### 재료 드롭다운·시세 데이터 구조 (완료, 가격추천은 보류)
+### 재료 드롭다운·시세 데이터 구조 (완료)
 
-참고: `ingred_guide.md`(조회 경로·115품목·응답 JSON), `menu_price_recommendation_spec.md`(CostFloor/DemandCeiling 공식 — **미구현**).
+참고: `ingred_guide.md`(조회 경로·115품목·응답 JSON). 시세 실호출·CostFloor는 위 「원가 하한선 가격 추천」.
 
 | 영역 | 내용 |
 |------|------|
@@ -46,13 +64,16 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 | **조회 가능 재료 목록** | `ingred_inputField`에 **"재료선택"** + 가이드 조회 가능 **115개**(KAMIS 98 + LIVESTOCK 10 + LIVESTOCK_IMPORT 3 + POULTRY 4). 데이터 없음 17개(딸기·굴 등, 조회 시 500)는 제외. |
 | **동명 표시** | `삼겹살 (국내)`/`삼겹살 (수입)`. 브로콜리 `261`→**친환경**, `280`→**일반**. |
 | **로컬 카탈로그** | `Assets/Resources/Ingredients/ingredientCatalog.json` → `IngredientDatabase` (`TryLoad` / `GetDisplayNames`). 인구 `dongCodeMap`과 같은 방식. |
-| **시세 DTO·클라이언트** | 가이드 §8: `IngredientResponse` / `IngredientPriceRow`. `IngredientApiClient.Get` → `GET {baseUrl}/ingredients/{source}/{itemCd}`, 헤더 `x-api-key`. **UI에서 호출하지 않음.** |
+| **시세 DTO·클라이언트** | 가이드 §8: `IngredientResponse` / `IngredientPriceRow`. `IngredientApiClient.Get` → `GET {baseUrl}/ingredients/{source}/{itemCd}?region=전국`, 헤더 `x-api-key`. 위저드에서 재료+그람이 유효하면 호출. |
 
-단위: 가이드는 **원/100g**(계란은 원/개). 명세 kg 공식과 다름 — 변환·원가 합산은 보류.
+단위: 가이드는 **원/100g**(계란은 원/개). 명세 kg 공식은 쓰지 않음.
 
-### 알려진 문제 / 다음 (재료)
+### 알려진 문제 / 다음 (재료·가격)
 
-- 시세 GET 실호출, CostFloor/DemandCeiling·↑↓ 배지, 그람 연동, Add/Remove 행 바인딩, 재료 저장 포맷은 보류.
+- **DemandCeiling·↓** 보류. 이후 읍면동×연령대×소득. `down.png`는 그때 `Cost_Rec_Image`에 사용.
+- 메뉴 이름 칸 한글 IME+Backspace `ArgumentOutOfRangeException`: `Menu_InputField` 11자 제한이 원인이었음 → 제한 해제(`characterLimit=0`)·rich text 끔. 이름 입력 중에는 가격 추천을 돌리지 않고, 블록 메뉴 반영은 디바운스.
+- 카탈로그 115개로 요리 재료를 다 못 넣음 → CostFloor는 입력 재료 기준.
+- 원가율 0.30은 표시만. 유저 편집·카테고리 override 없음.
 
 ### 알려진 문제 / 다음 (사운드)
 
@@ -81,7 +102,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 ### 알려진 문제 / 다음
 
 - `AudioManager`는 복구됨 (`Assets/Scripts/Audio/AudioManager.cs`). 사운드 정본·로드는 위 「진행 상황 (2026-09-20)」.
-- 재료 드롭다운 옵션(115개)은 구현됨. **미구현:** 시세 GET 실호출, CostFloor/DemandCeiling·↑↓ 배지, 그람 연동, Add/Remove 행 바인딩, 재료 저장 포맷.
+- 재료 드롭다운(115개)·Add/Remove 행·그람·시세 GET·CostFloor↑는 구현됨. **미구현:** DemandCeiling·↓, 참가격/KOSIS, 읍면동 소득.
 - `BlockEditorWizardPanel`이 머지 시 UI_test 쪽으로 keepdestination 됨 — main 쪽 WizardPanel 단독 변경이 있으면 수동 재합칠 수 있음.
 
 ### 인구·핵심고객층 설계 합의 (미구현)
@@ -137,7 +158,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 | `Block-Block.slnx` | IDE 솔루션(여러 `.csproj` 묶음) |
 | `PROJECT_INFO.md` | 본 프로젝트 작업·구조 메모 |
 | `ingred_guide.md` | 원자재 시세 API 가이드(115품목·응답·지역) |
-| `menu_price_recommendation_spec.md` | 메뉴 가격 추천 공식 명세(미구현) |
+| `menu_price_recommendation_spec.md` | 메뉴 가격 추천 공식. CostFloor(↑) 구현됨. DemandCeiling(↓) 미구현 |
 
 루트에 두었던 `fix*.py`, `recovered*`, SRP CommandBuffer 생성 `.cs`는 삭제함(일회성 패치·복구·패키지 생성 잔여물).
 
@@ -315,7 +336,12 @@ Prefs 재배치(각 1회):
 - `Assets/Scripts/Data/Ingredients/IngredientModels.cs`
 - `Assets/Scripts/Data/Ingredients/IngredientDatabase.cs`
 - `Assets/Scripts/Data/Ingredients/IngredientApiClient.cs`
-- `Assets/Resources/Ingredients/ingredientCatalog.json``
+- `Assets/Scripts/Data/Ingredients/IngredientPricePicker.cs`
+- `Assets/Scripts/Data/Ingredients/MenuPriceRecommender.cs`
+- `Assets/Scripts/Data/Ingredients/CostRecIcons.cs`
+- `Assets/Resources/Ingredients/ingredientCatalog.json`
+- `Assets/Resources/Ingredients/CostRecIcons.asset`
+- `Assets/CaptoneUI/Pannels/up.png` / `down.png`
 
 ---
 
