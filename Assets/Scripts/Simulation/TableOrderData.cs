@@ -13,12 +13,15 @@ namespace Simulation
     {
         public string menuName;
         public float cookDuration;
+        [NonSerialized] public float reportCookSeconds;
+        [NonSerialized] public bool reportCookInMinutes;
         public float eatDuration;
         public float cookElapsed;
         public bool isCooking;
         public bool isReady;
         public bool isServed;
         [NonSerialized] public int guestSeatIndex = -1;
+        [NonSerialized] public int acceptedPrice;
         [NonSerialized] public int readyKitchenSlotIndex = -1;
         [NonSerialized] public GameObject foodObject;
         [NonSerialized] public GameObject servedFoodObject;
@@ -44,6 +47,7 @@ namespace Simulation
         [NonSerialized] public bool incidentSucceeded;
         [NonSerialized] public bool incidentFailed;
         [NonSerialized] public bool resultRecorded;
+        [NonSerialized] public bool acceptedRecorded;
         [NonSerialized] public bool delayDialogueShown;
 
         public bool isCooking =>

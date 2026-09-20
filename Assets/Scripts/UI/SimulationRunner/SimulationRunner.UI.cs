@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.UI;
@@ -316,64 +316,65 @@ namespace Simulation
             }
         }
 
-        private GameObject simulationQuitButtonObject;
+        private GameObject earlyStopButtonObject;
+        private bool earlyStopTriggered;
 
         /// <summary>
-        /// HMD 시야 오른쪽 위에 고정된 "종료" 버튼을 만듭니다.
-        /// 컨트롤러 검지 트리거로 조준해 누르는 다른 월드 스페이스 버튼들과
-        /// 동일하게 TrackedDeviceGraphicRaycaster로 클릭을 받습니다.
+        /// HMD 시야 오른쪽 아래에 고정된 "그만하기" 버튼을 만듭니다.
+        /// 누르면(또는 오른손 컨트롤러 A 버튼을 누르면) 시뮬레이션을 즉시
+        /// 중단하고, 그때까지 누적된 데이터만으로 결과 보고서를 만듭니다.
         /// </summary>
-        private void CreateSimulationQuitButton()
+        private void CreateEarlyStopButton()
         {
-            if (simulationQuitButtonObject != null) return;
+            if (earlyStopButtonObject != null) return;
 
-            simulationQuitButtonObject = new GameObject("SimulationQuitButton");
-            Canvas canvas = simulationQuitButtonObject.AddComponent<Canvas>();
+            earlyStopButtonObject = new GameObject("EarlyStopButton");
+            Canvas canvas = earlyStopButtonObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 600;
-            simulationQuitButtonObject.AddComponent<GraphicRaycaster>();
-            simulationQuitButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+            earlyStopButtonObject.AddComponent<GraphicRaycaster>();
+            earlyStopButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
 
             RectTransform canvasRect =
-                simulationQuitButtonObject.GetComponent<RectTransform>();
+                earlyStopButtonObject.GetComponent<RectTransform>();
             canvasRect.sizeDelta = new Vector2(180f, 64f);
 
-            Image image = simulationQuitButtonObject.AddComponent<Image>();
-            image.color = new Color(0.82f, 0.16f, 0.16f, 0.95f);
+            Image image = earlyStopButtonObject.AddComponent<Image>();
+            image.color = new Color(0.68f, 0.5f, 0.12f, 0.95f);
 
-            Button button = simulationQuitButtonObject.AddComponent<Button>();
+            Button button = earlyStopButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(HandleSimulationQuit);
-            AudioManager.BindButtonClick(button);
+            button.onClick.AddListener(HandleEarlyStop);
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
-            Outline outline = simulationQuitButtonObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.4f, 0.04f, 0.04f, 0.9f);
+            Outline outline = earlyStopButtonObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.32f, 0.22f, 0.02f, 0.9f);
             outline.effectDistance = new Vector2(2f, -2f);
 
             GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(simulationQuitButtonObject.transform, false);
+            textObject.transform.SetParent(earlyStopButtonObject.transform, false);
             RectTransform textRect = textObject.AddComponent<RectTransform>();
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
 
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
-            text.text = "종료";
-            text.fontSize = 36;
-            text.fontStyle = FontStyle.Bold;
-            text.color = Color.white;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
+            Text buttonText = textObject.AddComponent<Text>();
+            buttonText.font = GetKoreanUIFont();
+            buttonText.text = "그만하기 A";
+            buttonText.fontSize = 30;
+            buttonText.fontStyle = FontStyle.Bold;
+            buttonText.color = Color.white;
+            buttonText.alignment = TextAnchor.MiddleCenter;
+            buttonText.raycastTarget = false;
 
-            AttachQuitButtonToVrCamera();
+            AttachEarlyStopButtonToVrCamera();
         }
 
-        /// <summary>운영 현황 대시보드와 같은 방식으로 HMD 시야 오른쪽 위에 고정합니다.</summary>
-        private void AttachQuitButtonToVrCamera()
+        /// <summary>HMD 시야 오른쪽 아래에 고정합니다.</summary>
+        private void AttachEarlyStopButtonToVrCamera()
         {
-            if (simulationQuitButtonObject == null) return;
+            if (earlyStopButtonObject == null) return;
 
             XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
                 FindObjectsInactive.Exclude);
@@ -382,170 +383,40 @@ namespace Simulation
                 : Camera.main;
             if (vrCamera == null) return;
 
-            RectTransform quitButtonRect =
-                simulationQuitButtonObject.GetComponent<RectTransform>();
-            if (quitButtonRect.parent != vrCamera.transform)
+            RectTransform earlyStopButtonRect =
+                earlyStopButtonObject.GetComponent<RectTransform>();
+            if (earlyStopButtonRect.parent != vrCamera.transform)
             {
-                quitButtonRect.SetParent(vrCamera.transform, false);
+                earlyStopButtonRect.SetParent(vrCamera.transform, false);
             }
 
-            quitButtonRect.localPosition = new Vector3(0.44f, 0.31f, 1.25f);
-            quitButtonRect.localRotation = Quaternion.identity;
-            quitButtonRect.localScale = Vector3.one * 0.00135f;
+            earlyStopButtonRect.localPosition = new Vector3(0.44f, -0.35f, 1.25f);
+            earlyStopButtonRect.localRotation = Quaternion.identity;
+            earlyStopButtonRect.localScale = Vector3.one * 0.00135f;
         }
 
         /// <summary>
-        /// 시뮬레이션을 중단하고 메인 메뉴로 돌아갑니다.
-        /// 다음에 "이어서 진행"으로 다시 들어올 수 있도록 중단 여부를 기록합니다.
+        /// 시뮬레이션을 지금 상태 그대로 중단하고, 그때까지 누적된 주문/메뉴/
+        /// 돌발상황 데이터로 결과 보고서를 저장한 뒤 ResultScene으로 이동합니다.
         /// </summary>
-        private void HandleSimulationQuit()
+        private void HandleEarlyStop()
         {
-            Debug.Log("[SimulationRunner] 종료 버튼 클릭 - 메인 메뉴로 이동합니다.");
+            if (earlyStopTriggered) return;
+            earlyStopTriggered = true;
 
-            PlayerPrefs.SetInt("SimulationWasPaused", 1);
-            PlayerPrefs.Save();
+            Debug.Log("[SimulationRunner] 그만하기 - 현재까지 데이터로 결과 보고서를 만듭니다.");
 
-            SceneManager.LoadScene("MainMenu");
+            SaveSimulationResultReport();
+            SceneManager.LoadScene("ResultScene");
         }
 
-        private GameObject chefViewButtonObject;
-        private Text chefViewButtonText;
-        private PlayerLocomotion chefViewLocomotion;
-
-        /// <summary>
-        /// HMD 시야 오른쪽 아래에 고정된 "주방장 시점" 토글 버튼을 만듭니다.
-        /// 누르면 컨트롤러 스틱 이동을 끄고, 물리적으로 걷는 것만으로
-        /// (헤드셋 룸스케일 트래킹 1:1) 이동하게 됩니다. 바닥 충돌과
-        /// 카메라 높이 추적은 평소와 동일하게 유지됩니다.
-        /// </summary>
-        private void CreateChefViewButton()
-        {
-            if (chefViewButtonObject != null) return;
-
-            chefViewButtonObject = new GameObject("ChefViewButton");
-            Canvas canvas = chefViewButtonObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 600;
-            chefViewButtonObject.AddComponent<GraphicRaycaster>();
-            chefViewButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-
-            RectTransform canvasRect =
-                chefViewButtonObject.GetComponent<RectTransform>();
-            canvasRect.sizeDelta = new Vector2(180f, 64f);
-
-            Image image = chefViewButtonObject.AddComponent<Image>();
-            image.color = new Color(0.16f, 0.45f, 0.82f, 0.95f);
-
-            Button button = chefViewButtonObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(HandleChefViewToggle);
-            AudioManager.BindButtonClick(button);
-
-            Outline outline = chefViewButtonObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.04f, 0.2f, 0.4f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
-
-            GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(chefViewButtonObject.transform, false);
-            RectTransform textRect = textObject.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            chefViewButtonText = textObject.AddComponent<Text>();
-            chefViewButtonText.font = GetKoreanUIFont();
-            chefViewButtonText.text = "주방장 시점 A";
-            chefViewButtonText.fontSize = 30;
-            chefViewButtonText.fontStyle = FontStyle.Bold;
-            chefViewButtonText.color = Color.white;
-            chefViewButtonText.alignment = TextAnchor.MiddleCenter;
-            chefViewButtonText.raycastTarget = false;
-
-            AttachChefViewButtonToVrCamera();
-        }
-
-        /// <summary>종료 버튼과 같은 방식으로 HMD 시야 오른쪽 아래에 고정합니다.</summary>
-        private void AttachChefViewButtonToVrCamera()
-        {
-            if (chefViewButtonObject == null) return;
-
-            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Exclude);
-            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
-                ? xrOrigin.Camera
-                : Camera.main;
-            if (vrCamera == null) return;
-
-            RectTransform chefViewButtonRect =
-                chefViewButtonObject.GetComponent<RectTransform>();
-            if (chefViewButtonRect.parent != vrCamera.transform)
-            {
-                chefViewButtonRect.SetParent(vrCamera.transform, false);
-            }
-
-            chefViewButtonRect.localPosition = new Vector3(0.44f, -0.35f, 1.25f);
-            chefViewButtonRect.localRotation = Quaternion.identity;
-            chefViewButtonRect.localScale = Vector3.one * 0.00135f;
-        }
-
-        /// <summary>
-        /// 주방장 시점을 켜고 끕니다. 켜지면 PlayerLocomotion의 컨트롤러
-        /// 스틱 이동만 비활성화하고, 바닥 충돌/카메라 높이 추적은 그대로
-        /// 두어 물리적으로 걷는 만큼만 맵 안에서 이동하게 합니다.
-        /// </summary>
-        private void HandleChefViewToggle()
-        {
-            if (chefViewLocomotion == null)
-            {
-                XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                    FindObjectsInactive.Exclude);
-                Transform xrRoot = xrOrigin != null
-                    ? xrOrigin.transform
-                    : (Camera.main != null ? Camera.main.transform.root : null);
-
-                if (xrRoot != null)
-                {
-                    chefViewLocomotion = xrRoot.GetComponent<PlayerLocomotion>();
-                }
-            }
-
-            if (chefViewLocomotion == null) return;
-
-            chefViewLocomotion.controllerLocomotionEnabled =
-                !chefViewLocomotion.controllerLocomotionEnabled;
-
-            bool chefViewActive = !chefViewLocomotion.controllerLocomotionEnabled;
-
-            if (chefViewButtonText != null)
-            {
-                chefViewButtonText.text = chefViewActive ? "시점 복귀 A" : "주방장 시점 A";
-            }
-
-            Image buttonImage = chefViewButtonObject != null
-                ? chefViewButtonObject.GetComponent<Image>()
-                : null;
-
-            if (buttonImage != null)
-            {
-                buttonImage.color = chefViewActive
-                    ? new Color(0.16f, 0.68f, 0.32f, 0.95f)
-                    : new Color(0.16f, 0.45f, 0.82f, 0.95f);
-            }
-
-            Debug.Log(
-                "[SimulationRunner] 주방장 시점 토글: controllerLocomotionEnabled=" +
-                chefViewLocomotion.controllerLocomotionEnabled
-            );
-        }
-
-        private bool chefViewButtonWasPressed;
+        private bool earlyStopButtonWasPressed;
 
         /// <summary>
         /// 오른손 컨트롤러의 A 버튼(primaryButton)을 눌렀다 뗀 순간을 감지해
-        /// 레이로 UI 버튼을 조준하지 않아도 주방장 시점을 토글할 수 있게 합니다.
+        /// 레이로 UI 버튼을 조준하지 않아도 시뮬레이션을 그만할 수 있게 합니다.
         /// </summary>
-        private void UpdateChefViewInput()
+        private void UpdateEarlyStopInput()
         {
             UnityEngine.XR.InputDevice rightDevice =
                 UnityEngine.XR.InputDevices.GetDeviceAtXRNode(
@@ -558,12 +429,12 @@ namespace Simulation
                     out bool pressed) &&
                 pressed;
 
-            if (isPressed && !chefViewButtonWasPressed)
+            if (isPressed && !earlyStopButtonWasPressed)
             {
-                HandleChefViewToggle();
+                HandleEarlyStop();
             }
 
-            chefViewButtonWasPressed = isPressed;
+            earlyStopButtonWasPressed = isPressed;
         }
     }
 }

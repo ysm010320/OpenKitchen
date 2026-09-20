@@ -36,12 +36,6 @@ namespace Simulation
         [Header("이동 가능 여부")]
         public bool isInteractivePhase = false;
 
-        [Header("컨트롤러 이동 사용 여부")]
-        // 주방장 시점처럼 컨트롤러 스틱 없이 물리적으로 걷는 것만으로
-        // 이동하게 하고 싶을 때 false로 끕니다. false여도 바닥 충돌/카메라
-        // 높이 추적은 그대로 유지됩니다.
-        public bool controllerLocomotionEnabled = true;
-
         [Header("이동 기준 카메라")]
         public Transform xrCamera;
 
@@ -101,8 +95,6 @@ namespace Simulation
             // 충돌 캡슐이 못 따라가서 그 부분만 충돌이 안 되는 것처럼 보입니다.
             // 이동 여부와 상관없이 매 프레임 카메라 위치에 맞춰 갱신합니다.
             RefreshCharacterController();
-
-            if (!controllerLocomotionEnabled) return;
 
             float h = 0f;
             float v = 0f;

@@ -76,6 +76,7 @@ namespace Simulation.Compiler
         [Header("메뉴 및 테이블별 조리 값")]
         public string[] menuOptions;
         public float[] menuCookTimes;
+        public float[] menuCookReportSeconds;
         public float[] menuEatTimes;
         public float minCookTime;
         public float maxCookTime;
@@ -121,6 +122,7 @@ namespace Simulation.Compiler
             allowedTeamSizes = new int[] { 3, 4 };
             menuOptions = (string[])SimulationFoodMenus.Names.Clone();
             menuCookTimes = (float[])SimulationFoodMenus.RecommendedCookTimes.Clone();
+            menuCookReportSeconds = null;
             menuEatTimes = null;
             minCookTime = 5f;
             maxCookTime = 10f;

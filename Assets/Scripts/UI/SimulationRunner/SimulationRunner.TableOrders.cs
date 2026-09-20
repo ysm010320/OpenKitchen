@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -138,7 +138,20 @@ namespace Simulation
 
             if (mappedPrefab != null)
             {
-                food = Instantiate(mappedPrefab);
+                // SM_XXXDish_URP류 프리팹은 접시가 포함되어 있지 않은 요리 메시라서,
+                // 접시 위에 얹은 것처럼 보이도록 접시와 같은 위치에 함께 묶습니다.
+                food = new GameObject(menu);
+                if (readyPlatePrefab != null)
+                {
+                    GameObject plateVisual = Instantiate(readyPlatePrefab, food.transform);
+                    plateVisual.name = "PlateVisual";
+                    plateVisual.transform.localPosition = Vector3.zero;
+                    plateVisual.transform.localRotation = Quaternion.identity;
+                }
+
+                GameObject dish = Instantiate(mappedPrefab, food.transform);
+                dish.transform.localPosition = Vector3.zero;
+                dish.transform.localRotation = Quaternion.identity;
             }
             else
             {
@@ -219,7 +232,7 @@ namespace Simulation
                 PickupTableOrder(
                     pickupTableId,
                     unit,
-                    FindHandRoot(args.interactorObject.transform)));
+                    args.interactorObject.transform));
 
             unit.foodObject = food;
             unit.readyKitchenSlotIndex = kitchenSlot;
@@ -589,7 +602,7 @@ namespace Simulation
             Button button = canvasObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => PickupTableOrder(tableId, unit));
-            AudioManager.BindButtonClick(button);
+            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
             BoxCollider collider = canvasObject.AddComponent<BoxCollider>();
             collider.isTrigger = true;
@@ -949,15 +962,18 @@ namespace Simulation
             dashboardRect.localScale = Vector3.one * 0.00135f;
         }
 
-        /// <summary>주문이 접수될 때마다 등록된 메뉴 가격으로 실시간 매출을 누적합니다.</summary>
-        private void AddOrderRevenue(TableOrderData order)
+        /// <summary>
+        /// 주문이 접수될 때마다 주문된 요리 수만 누적합니다. 매출(liveRevenueTotal)은
+        /// 여기서 더하지 않습니다 - 손님이 도중에 먹지 않고 나가도 돈이 찍히는 문제가
+        /// 있었어서, 실제로 먹고 나갈 때(RecordOrderResult 성공 시)만 반영하도록 옮겼습니다.
+        /// </summary>
+        private void CountOrderedDishes(TableOrderData order)
         {
             if (order == null) return;
 
             foreach (FoodOrderUnit unit in order.units)
             {
                 if (unit == null || string.IsNullOrWhiteSpace(unit.menuName)) continue;
-                liveRevenueTotal += GetSavedMenuPrice(unit.menuName);
                 liveOrderedDishCount++;
             }
         }
@@ -1185,6 +1201,14 @@ namespace Simulation
             }
 
             HeldFoodSlot slot = ResolveFreeHandSlot(handOrigin);
+            Debug.Log(
+                "[Pickup] handOrigin=" + (handOrigin != null ? handOrigin.name : "NULL") +
+                " handRoot=" + (handOrigin != null ? FindHandRoot(handOrigin).name : "-") +
+                " rightHolding=" + rightHandFood.isHolding +
+                " leftHolding=" + leftHandFood.isHolding +
+                " chosenSlot=" + (slot == null ? "NULL"
+                    : slot == rightHandFood ? "RIGHT"
+                    : slot == leftHandFood ? "LEFT" : "?"));
             if (slot == null)
             {
                 // 양손이 이미 요리를 들고 있어 더 집을 수 없습니다.
@@ -1193,6 +1217,13 @@ namespace Simulation
 
             GameObject food = unit.foodObject;
             unit.readyKitchenSlotIndex = -1;
+
+            // 집기 안내 패널이 음식을 따라 손까지 붙어있지 않도록 집는 즉시 지웁니다.
+            Transform pickupButton = food.transform.Find("FoodPickupButton");
+            if (pickupButton != null)
+            {
+                Destroy(pickupButton.gameObject);
+            }
 
             slot.orderTableId = tableId;
             slot.unit = unit;
@@ -1234,7 +1265,9 @@ namespace Simulation
             bool? preferLeft = null;
             if (handOrigin != null)
             {
-                string handName = handOrigin.name;
+                // handOrigin은 실제로 닿은 콜라이더 자신일 수 있어 이름에 "Left"/"Right"가
+                // 없을 수 있습니다. 상위 트랜스폼까지 올라가며 손 루트를 찾습니다.
+                string handName = FindHandRoot(handOrigin).name;
                 if (handName.IndexOf("Left", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     preferLeft = true;
@@ -1271,7 +1304,11 @@ namespace Simulation
 
         private Transform FindFoodHoldAnchor(bool isLeftHand)
         {
-            string controllerName = isLeftHand ? "Left Controller" : "Right Controller";
+            // "Left/Right Controller"(XR Interaction Toolkit용 리그)는 이 씬에서
+            // 비활성 상태라 GameObject.Find가 항상 실패해 카메라(머리) 위치로
+            // 폴백되고, 그 결과 음식이 손이 아니라 머리 쪽에 생성됐습니다.
+            // 실제로 활성화되어 추적되는 Meta OVR 리그의 컨트롤러 앵커를 씁니다.
+            string controllerName = isLeftHand ? "LeftControllerAnchor" : "RightControllerAnchor";
             string anchorName = isLeftHand ? "Food Hold Anchor Left" : "Food Hold Anchor";
 
             GameObject controllerObject = GameObject.Find(controllerName);
@@ -1397,6 +1434,9 @@ namespace Simulation
             }
 
             yield return new WaitForSeconds(ResolveEatingDuration(order));
+            RecordOrderResult(order, !order.incidentFailed &&
+                tableGuests.Count > 0 && tableGuests.TrueForAll(guest =>
+                    guest != null && guest.State == GuestState.Eating));
             HideGuestSubtitle();
 
             if (order.incidentSucceeded && tableGuests.Count > 0)
@@ -1477,7 +1517,7 @@ namespace Simulation
             tableOrders.TryGetValue(tableId, out order);
             if (order != null)
             {
-                RecordOrderResult(order, !order.incidentFailed);
+                RecordOrderResult(order, false);
             }
 
             GameObject panel;

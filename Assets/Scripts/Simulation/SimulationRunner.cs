@@ -55,6 +55,9 @@ namespace Simulation
         public GameObject fishDishFoodPrefab;
         public GameObject octopusDishFoodPrefab;
         public GameObject basicChickenFoodPrefab;
+        // 위 프리팹들(SM_XXXDish_URP 등)은 접시가 포함되어 있지 않은 요리
+        // 메시라서, 손으로 집을 때 이 접시를 아래에 깔아 붙입니다.
+        public GameObject readyPlatePrefab;
 
         [Header("위치 직접 지정")]
         public Transform guestSpawnPoint;
@@ -237,7 +240,7 @@ namespace Simulation
             UpdateSimulationDashboard();
             UpdateRevenueDashboard();
             UpdateComplaintSystem();
-            UpdateChefViewInput();
+            UpdateEarlyStopInput();
         }
 
         /// <summary>
