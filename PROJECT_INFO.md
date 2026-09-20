@@ -8,9 +8,23 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ## 진행 상황 (2026-09-20)
 
+워크스페이스 tip은 `/main`. UI_test 작업은 **cs:116**에서 `/main`에 합쳐졌다.
+
+### UI_test → /main 반영 (완료, **cs:116**)
+
+`/main/debug_sumin/UI_test`(**cs:115**, 이미 main cs:108 머지 포함)를 `/main`에 합침. Ingred / CostFloor / Audio / Wizard + 시뮬(cs:114에서 들어온 TableOrders·UI)이 `/main`에 있다. `_Recovery`·플랜 md·빌드 잔여·로컬 위저드 스케일러 시도는 넣지 않음.
+
+### 메인메뉴 카메라 (완료, **cs:117**)
+
+`HybridVRUIBootstrap`: 메인메뉴에서 `XR Origin`을 끄고, World Space 캔버스의 `worldCamera` / 이름 `Main Camera`만 사용(XR 자식 제외). `stereoTargetEye = None`, URP `allowXRRendering = false`. 씬 좌표는 안 바꿈. Incoming Changes로 cs:116만 받으면 어긋나 보였던 이유 — 이 수정이 그때 체크인되지 않았음.
+
+### Ingred 패널 ↔ 메뉴 버튼 매핑 (완료)
+
+`OpenIngredPanel`이 연 패널을 `SetAsLastSibling`해서 `GetIngredPanels()` sibling 순서가 매번 바뀌었음. 같은 버튼을 반복해도 다른 패널이 열리고, 아무 버튼이나 1→2→3 순으로만 열림. 지금은 `Ingred_Panel_0`, `_1`, … 이름 고정, 조회는 이름 숫자 순. 클론/삭제 시 다시 붙임. 패널 `SetAsLastSibling` 제거(`Ingred_box`를 앞으로 올리는 건 유지).
+
 ### main 시뮬 → UI_test 머지 (완료, **cs:114**)
 
-브랜치: `/main/debug_sumin/UI_test`. UI_test CostFloor/Ingred/Audio/Wizard를 **cs:113**에 먼저 체크인한 뒤 `/main`(**cs:108**)을 합침.
+브랜치: `/main/debug_sumin/UI_test`. UI_test CostFloor/Ingred/Audio/Wizard를 **cs:113**에 먼저 체크인한 뒤 `/main`(**cs:108**)을 합침. 이후 `/main` 반영은 위 **cs:116**.
 
 | 영역 | 내용 |
 |------|------|
@@ -84,6 +98,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 - 메뉴 이름 칸 한글 IME+Backspace `ArgumentOutOfRangeException`: `Menu_InputField` 11자 제한이 원인이었음 → 제한 해제(`characterLimit=0`)·rich text 끔. 이름 입력 중에는 가격 추천을 돌리지 않고, 블록 메뉴 반영은 디바운스.
 - 카탈로그 115개로 요리 재료를 다 못 넣음 → CostFloor는 입력 재료 기준.
 - 원가율 0.30은 표시만. 유저 편집·카테고리 override 없음.
+- Windows exe에서 재료창 위치/클릭이 에디터와 다르게 보이던 건 **미해결**(스케일러·XR 레이캐스터 로컬 시도는 `/main`에 넣지 않음).
 
 ### 알려진 문제 / 다음 (사운드)
 
@@ -104,7 +119,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 |------|------|
 | **main → UI_test 머지** | UI_test 작업 먼저 체크인(cs:100–101) 후 `cm merge /main --keepdestination`. main cs:99(사운드·시뮬 등) 수용. 충돌 3건(`BlockEditorWizard.unity`, `BlockEditorWizardPanel.cs`, LiberationSans Fallback)은 UI_test 유지. |
 | **Ingred_Button** | 메뉴 행 `Inputs_Panel`에 `LayoutElement.ignoreLayout`, Scroll 마스크 안 배치. AddMenu 복제 시 버튼 유지. |
-| **메뉴↔Ingred_Panel 1:1** | `BlockEditorRestaurantProfile`: `Ingred_box` 아래 `Ingred_Panel`을 메뉴 행 수와 동기화. `Ingred_Button`→해당 패널 열기. `Ingred_Blocker`(풀스크린, ignoreLayout)로 뒤 UI 클릭 차단·바깥 클릭 닫기. |
+| **메뉴↔Ingred_Panel 1:1** | `BlockEditorRestaurantProfile`: `Ingred_box` 아래 패널을 메뉴 행 수와 동기화. 열 때 sibling을 바꾸면 버튼과 엇갈림 → 2026-09-20에 `Ingred_Panel_{index}` 이름으로 고정. `Ingred_Blocker`로 뒤 UI 클릭 차단·바깥 클릭 닫기. |
 | **AutoSave 정리** | `BlockEditorProjectStorage.DestroyRunnerIfExists` → `DestroyImmediate`. `BlockEditorEditModeUpdater` ExitingPlayMode/EnteredEditMode에서 잔여 호스트 정리. |
 | **Ingred_Panel UI** | `Menu_Panel` 구조를 `Ingred_Panel`(300×680)에 복제·축소. `Ingred_Scroll_*` / `Ingred_Inputs_Panel` / `AddIngred_Button`·`RemoveIngred_Button`(70×26). 행: `ingred_inputField`(TMP_Dropdown) · `weight_inputField` · `g_Text`. 메뉴 `Inputs_Panel` Find 충돌 방지용 이름 분리. |
 | **드롭다운 스타일** | `ingred_inputField` 비주얼을 `Location_sido_Dropdown` 복제 기준으로 맞춤. 크기(~162×56)·문구 **"재료선택"** 유지. |

@@ -806,6 +806,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         List<Transform> panels = new List<Transform>(GetIngredPanels());
         for (int i = panels.Count - 1; i >= targetCount; i--)
             DetachAndDestroyIngredPanel(panels[i]);
+
+        RelabelIngredPanels();
     }
 
     private void AddIngredPanelClone()
@@ -814,9 +816,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (ingredBox == null || ingredPanelTemplate == null)
             return;
 
-        Transform openPanel = GetOpenIngredPanel();
+        int index = CountIngredPanels();
         GameObject panel = Instantiate(ingredPanelTemplate, ingredBox);
-        panel.name = IngredPanelObjectName;
+        panel.name = IngredPanelObjectName + "_" + index;
         panel.SetActive(false);
         EnsureIngredRowCount(panel.transform, 1);
         foreach (Transform row in GetIngredRows(panel.transform))
@@ -824,8 +826,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         EnsureIngredPanelOutsideClickClose(panel.transform);
         FillIngredDropdownsOn(panel.transform);
         BindIngredPanelControls(panel.transform);
-        if (openPanel != null)
-            openPanel.SetAsLastSibling();
         if (isActiveAndEnabled && Application.isPlaying)
             StartCoroutine(WarmUpInactiveIngredPanels());
     }
@@ -860,6 +860,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 break;
             }
         }
+
+        RelabelIngredPanels();
     }
 
     private int CountIngredPanels()
@@ -879,13 +881,61 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         for (int i = 0; i < ingredBox.childCount; i++)
         {
             Transform child = ingredBox.GetChild(i);
-            if (child.name == IngredPanelObjectName)
+            if (IsIngredPanel(child))
                 panels.Add(child);
         }
 
-        panels.Sort((a, b) => a.GetSiblingIndex().CompareTo(b.GetSiblingIndex()));
+        panels.Sort((a, b) => GetIngredPanelSortKey(a).CompareTo(GetIngredPanelSortKey(b)));
         foreach (Transform panel in panels)
             yield return panel;
+    }
+
+    private static bool IsIngredPanel(Transform child)
+    {
+        if (child == null)
+            return false;
+
+        string name = child.name;
+        return name == IngredPanelObjectName ||
+               name.StartsWith(IngredPanelObjectName + "_", StringComparison.Ordinal);
+    }
+
+    private static int GetIngredPanelSortKey(Transform panel)
+    {
+        if (TryParseIngredPanelIndex(panel.name, out int index))
+            return index;
+        return panel.GetSiblingIndex() + 1000;
+    }
+
+    private static bool TryParseIngredPanelIndex(string name, out int index)
+    {
+        index = 0;
+        if (string.IsNullOrEmpty(name))
+            return false;
+
+        if (name == IngredPanelObjectName)
+            return true;
+
+        string prefix = IngredPanelObjectName + "_";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+            return false;
+
+        string suffix = name.Substring(prefix.Length);
+        int paren = suffix.IndexOf('(');
+        if (paren >= 0)
+            suffix = suffix.Substring(0, paren);
+
+        return int.TryParse(suffix.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out index);
+    }
+
+    private void RelabelIngredPanels()
+    {
+        List<Transform> panels = new List<Transform>(GetIngredPanels());
+        for (int i = 0; i < panels.Count; i++)
+        {
+            if (panels[i] != null)
+                panels[i].name = IngredPanelObjectName + "_" + i;
+        }
     }
 
     private int IndexOfMenuRow(Transform row)
@@ -960,7 +1010,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         Transform target = panels[index];
         target.gameObject.SetActive(true);
-        target.SetAsLastSibling();
         EnsureIngredPanelOutsideClickClose(target);
         BindIngredPanelControls(target);
         if (ingredBox != null)
