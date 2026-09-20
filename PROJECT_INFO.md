@@ -8,6 +8,16 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ## 진행 상황 (2026-09-20)
 
+### main 시뮬 → UI_test 머지 (완료, **cs:114**)
+
+브랜치: `/main/debug_sumin/UI_test`. UI_test CostFloor/Ingred/Audio/Wizard를 **cs:113**에 먼저 체크인한 뒤 `/main`(**cs:108**)을 합침.
+
+| 영역 | 내용 |
+|------|------|
+| **dst 유지** | `BlockEditorWizard.unity`(Ingred/Cost_Rec/메뉴 글자 제한 해제), LiberationSans Fallback |
+| **src 수용** | `SimulationRunner.TableOrders.cs`, `SimulationRunner.UI.cs` |
+| **충돌 없이 main** | `VRSimulationScene.unity`, ResultScene/`ResultSceneReportController`, `HybridVRUIBootstrap`(메인메뉴 XR 끄기), `EditorBuildSettings`(BlockEditor 빌드 제외), compiler·음식 prefab 등 |
+
 ### 원가 하한선 가격 추천 ↑ (완료, DemandCeiling·↓는 보류)
 
 참고: `ingred_guide.md` 단위(원/100g, 계란 원/개). `menu_price_recommendation_spec.md`의 **CostFloor만** 구현. 참가격·KOSIS·읍면동 소득은 쓰지 않음.
