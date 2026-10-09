@@ -92,6 +92,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private Button previousButton;
     private Button nextButton;
     private TMP_Text nextButtonText;
+    private TMP_Text sectionLabel;
+    private RectTransform noteBox;
+    private Image noteBarImage;
+    private Image[] stepperDots;
+    private Image[] stepperRings;
+    private Image[] stepperLinks;
+    private TMP_Text[] stepperNumbers;
+    private TMP_Text[] stepperLabels;
     private int currentStep;
 
     private void Awake()
@@ -141,61 +149,196 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RemoveLegacyChildren();
         EnsureButtonSprites();
 
-        wizardRoot = CreatePanel("WizardSettingsRoot", transform,
-            new Color32(112, 146, 176, 255));
+        // 오른쪽 패널 바탕은 페이지 색으로 깔고, 위저드는 흰 설문지 카드로 올린다.
+        Image panelBackground = GetComponent<Image>();
+        if (panelBackground != null)
+        {
+            panelBackground.sprite = null;
+            panelBackground.color = WizardSkin.Page;
+        }
+
+        wizardRoot = CreatePanel("WizardSettingsRoot", transform, WizardSkin.Surface);
         Stretch(wizardRoot, 22f, 22f, 22f, 22f);
+        WizardSkin.MakeRounded(wizardRoot.GetComponent<Image>(), 14);
+        WizardSkin.AddBorder(wizardRoot, WizardSkin.Line, 14);
 
-        RectTransform header = CreatePanel("WizardHeader", wizardRoot,
-            new Color32(183, 144, 67, 255));
-        SetRect(header, new Vector2(0.04f, 0.86f), new Vector2(0.96f, 0.96f));
-        CreateText("Title", header, "레스토랑 운영 설정", 50f,
-            Color.white, TextAlignmentOptions.Center, FontStyles.Normal);
+        // 머리말: 영문 아이브로 + 제목(왼쪽), 진행 단계(오른쪽), 아래 굵은 구분선
+        RectTransform header = CreateRect("WizardHeader", wizardRoot);
+        SetRect(header, new Vector2(0.04f, 0.865f), new Vector2(0.96f, 0.97f));
+        TMP_Text eyebrow = CreateText("Eyebrow", header, "RESTAURANT OPERATION SURVEY", 18f,
+            WizardSkin.Blue, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+        eyebrow.characterSpacing = 12f;
+        SetRect(eyebrow.rectTransform, new Vector2(0f, 0.60f), new Vector2(0.75f, 1f));
+        TMP_Text headerTitle = CreateText("Title", header, "레스토랑 운영 설정", 36f,
+            WizardSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(headerTitle.rectTransform, new Vector2(0f, 0f), new Vector2(0.75f, 0.62f));
 
-        stepCounter = CreateText("StepCounter", wizardRoot, "1 / 5", 30f,
-            new Color32(39, 62, 92, 255), TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(stepCounter.rectTransform, new Vector2(0.38f, 0.79f),
-            new Vector2(0.62f, 0.85f));
+        stepCounter = CreateText("StepCounter", header, "1 / 5", 30f,
+            WizardSkin.Ink, TextAlignmentOptions.BottomRight, FontStyles.Normal);
+        SetRect(stepCounter.rectTransform, new Vector2(0.70f, 0.05f), new Vector2(1f, 1f));
+        stepCounter.richText = true;
 
-        RectTransform card = CreatePanel("StepCard", wizardRoot,
-            new Color32(231, 233, 241, 255));
-        SetRect(card, new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.79f));
+        RectTransform headerLine = CreatePanel("HeaderLine", wizardRoot, WizardSkin.Ink);
+        SetRect(headerLine, new Vector2(0.04f, 0.855f), new Vector2(0.96f, 0.855f));
+        headerLine.offsetMin = new Vector2(0f, -1f);
+        headerLine.offsetMax = new Vector2(0f, 1f);
 
-        cardTitle = CreateText("StepTitle", card, string.Empty, 40f,
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(cardTitle.rectTransform, new Vector2(0.06f, 0.80f),
-            new Vector2(0.94f, 0.96f));
+        // 단계 표시줄(①~⑤)
+        BuildStepper(wizardRoot);
 
-        cardDescription = CreateText("StepDescription", card, string.Empty, 25f,
-            new Color32(70, 76, 91, 255), TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(cardDescription.rectTransform, new Vector2(0.06f, 0.69f),
-            new Vector2(0.94f, 0.81f));
+        // 설문지 본문 카드
+        RectTransform card = CreatePanel("StepCard", wizardRoot, WizardSkin.Surface);
+        SetRect(card, new Vector2(0.04f, 0.165f), new Vector2(0.96f, 0.75f));
+        WizardSkin.MakeRounded(card.GetComponent<Image>(), 8);
+        WizardSkin.AddBorder(card, WizardSkin.Line, 8);
 
-        populationResultText = CreateText("PopulationResult", card, string.Empty, 27f,
-            new Color32(202, 79, 71, 255), TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(populationResultText.rectTransform, new Vector2(0.06f, 0.61f),
-            new Vector2(0.94f, 0.70f));
+        sectionLabel = CreateText("SectionLabel", card, "SECTION 01", 19f,
+            WizardSkin.StepAccent(0), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        sectionLabel.characterSpacing = 10f;
+        SetRect(sectionLabel.rectTransform, new Vector2(0.05f, 0.885f), new Vector2(0.95f, 0.97f));
 
-        selectionHintText = CreateText("SelectionHint", card,
-            "▼ 가운데 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있어요.", 30f,
-            new Color32(48, 91, 130, 255), TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(selectionHintText.rectTransform, new Vector2(0.06f, 0.61f),
-            new Vector2(0.94f, 0.70f));
+        cardTitle = CreateText("StepTitle", card, string.Empty, 32f,
+            WizardSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(cardTitle.rectTransform, new Vector2(0.05f, 0.785f),
+            new Vector2(0.95f, 0.89f));
+
+        cardDescription = CreateText("StepDescription", card, string.Empty, 22f,
+            WizardSkin.InkSub, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(cardDescription.rectTransform, new Vector2(0.05f, 0.715f),
+            new Vector2(0.95f, 0.79f));
+
+        // 안내 박스(왼쪽 색 띠): 인구 결과 / 블록 설정 안내를 같은 자리에서 보여준다.
+        noteBox = CreatePanel("NoteBox", card, WizardSkin.BlueSoft);
+        SetRect(noteBox, new Vector2(0.05f, 0.585f), new Vector2(0.95f, 0.70f));
+        WizardSkin.MakeRounded(noteBox.GetComponent<Image>(), 4);
+        RectTransform noteBar = CreatePanel("NoteBar", noteBox, WizardSkin.Blue);
+        noteBar.anchorMin = new Vector2(0f, 0f);
+        noteBar.anchorMax = new Vector2(0f, 1f);
+        noteBar.offsetMin = Vector2.zero;
+        noteBar.offsetMax = new Vector2(4f, 0f);
+        noteBarImage = noteBar.GetComponent<Image>();
+
+        populationResultText = CreateText("PopulationResult", noteBox, string.Empty, 20f,
+            WizardSkin.Red, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        Stretch(populationResultText.rectTransform, 18f, 12f, 4f, 4f);
+        populationResultText.enableAutoSizing = true;
+        populationResultText.fontSizeMin = 11f;
+        populationResultText.fontSizeMax = 20f;
+
+        selectionHintText = CreateText("SelectionHint", noteBox,
+            "※ 각 항목의 선택 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있습니다.", 20f,
+            WizardSkin.BlueDeep, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        Stretch(selectionHintText.rectTransform, 18f, 12f, 4f, 4f);
+
+        RectTransform questionsLine = CreatePanel("QuestionsTopLine", card, WizardSkin.Ink);
+        SetRect(questionsLine, new Vector2(0.05f, 0.555f), new Vector2(0.95f, 0.555f));
+        questionsLine.offsetMin = new Vector2(0f, -0.5f);
+        questionsLine.offsetMax = new Vector2(0f, 0.5f);
 
         cardContent = CreateRect("Settings", card);
-        SetRect(cardContent, new Vector2(0.08f, 0.07f), new Vector2(0.92f, 0.61f));
+        SetRect(cardContent, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.55f));
 
-        previousButton = CreateButton("PreviousButton", wizardRoot, "이전",
-            new Color32(126, 135, 151, 255), PreviousStep);
+        previousButton = CreateButton("PreviousButton", wizardRoot, "‹  이전 단계",
+            WizardSkin.Surface, PreviousStep, 20f);
+        WizardSkin.AddBorder(previousButton.GetComponent<RectTransform>(),
+            WizardSkin.LineStrong, 8);
         SetRect(previousButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.07f), new Vector2(0.30f, 0.16f));
+            new Vector2(0.04f, 0.04f), new Vector2(0.27f, 0.13f));
 
-        nextButton = CreateButton("NextButton", wizardRoot, "다음",
-            new Color32(20, 199, 120, 255), NextStep);
+        nextButton = CreateButton("NextButton", wizardRoot, "다음 단계  ›",
+            WizardSkin.Blue, NextStep, 20f);
         nextButtonText = nextButton.GetComponentInChildren<TMP_Text>();
         SetRect(nextButton.GetComponent<RectTransform>(),
-            new Vector2(0.70f, 0.07f), new Vector2(0.92f, 0.16f));
+            new Vector2(0.73f, 0.04f), new Vector2(0.96f, 0.13f));
 
         ShowStep(0);
+    }
+
+    private static readonly string[] StepperNames =
+    {
+        "전체 손님", "자동 착석", "메뉴 주문", "서빙 · 식사", "돌발상황"
+    };
+
+    private void BuildStepper(RectTransform parent)
+    {
+        RectTransform stepper = CreateRect("Stepper", parent);
+        SetRect(stepper, new Vector2(0.06f, 0.762f), new Vector2(0.94f, 0.848f));
+
+        int count = StepperNames.Length;
+        stepperDots = new Image[count];
+        stepperRings = new Image[count];
+        stepperNumbers = new TMP_Text[count];
+        stepperLabels = new TMP_Text[count];
+        stepperLinks = new Image[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            float center = (i + 0.5f) / count;
+
+            if (i > 0)
+            {
+                // 이전 단계 원과 현재 원을 잇는 선
+                RectTransform link = CreatePanel($"Link_{i}", stepper, WizardSkin.Line);
+                link.anchorMin = new Vector2((i - 0.5f) / count, 0.70f);
+                link.anchorMax = new Vector2(center, 0.70f);
+                // 원(지름 32) 가장자리에서 4px 떨어진 곳까지만 그려 원을 침범하지 않게 한다.
+                link.offsetMin = new Vector2(20f, -1f);
+                link.offsetMax = new Vector2(-20f, 1f);
+                link.SetAsFirstSibling();
+                stepperLinks[i] = link.GetComponent<Image>();
+            }
+
+            RectTransform dot = CreatePanel($"Step_{i + 1}", stepper, WizardSkin.Surface);
+            dot.anchorMin = dot.anchorMax = new Vector2(center, 0.70f);
+            dot.sizeDelta = new Vector2(32f, 32f);
+            Image dotImage = dot.GetComponent<Image>();
+            dotImage.sprite = WizardSkin.Circle();
+            dotImage.type = Image.Type.Sliced;
+            stepperDots[i] = dotImage;
+
+            Image ring = WizardSkin.AddBorder(dot, WizardSkin.LineStrong, 32, 2);
+            ring.sprite = WizardSkin.CircleRing(2);
+            stepperRings[i] = ring;
+
+            stepperNumbers[i] = CreateText("Number", dot, (i + 1).ToString(), 18f,
+                WizardSkin.InkSub, TextAlignmentOptions.Center, FontStyles.Bold);
+
+            TMP_Text label = CreateText($"Label_{i + 1}", stepper, StepperNames[i], 18f,
+                WizardSkin.InkSub, TextAlignmentOptions.Center, FontStyles.Normal);
+            label.rectTransform.anchorMin = new Vector2(center - 0.5f / count, 0f);
+            label.rectTransform.anchorMax = new Vector2(center + 0.5f / count, 0.36f);
+            label.rectTransform.offsetMin = Vector2.zero;
+            label.rectTransform.offsetMax = Vector2.zero;
+            stepperLabels[i] = label;
+        }
+    }
+
+    private void UpdateStepper(int step)
+    {
+        if (stepperDots == null) return;
+        for (int i = 0; i < stepperDots.Length; i++)
+        {
+            bool done = i < step;
+            bool current = i == step;
+            stepperDots[i].color = done ? WizardSkin.Blue : WizardSkin.Surface;
+            stepperRings[i].color = done || current ? WizardSkin.Blue : WizardSkin.LineStrong;
+            stepperNumbers[i].text = done ? "✓" : (i + 1).ToString();
+            stepperNumbers[i].color = done ? WizardSkin.Surface
+                : current ? WizardSkin.Blue : WizardSkin.InkSub;
+            stepperLabels[i].color = current ? WizardSkin.Ink : WizardSkin.InkSub;
+            stepperLabels[i].fontStyle = current ? FontStyles.Bold : FontStyles.Normal;
+            if (stepperLinks[i] != null)
+                stepperLinks[i].color = i <= step ? WizardSkin.Blue : WizardSkin.Line;
+        }
+    }
+
+    private void SetNoteTone(bool error)
+    {
+        if (noteBox == null) return;
+        noteBox.GetComponent<Image>().color = error ? WizardSkin.RedSoft : WizardSkin.BlueSoft;
+        if (noteBarImage != null) noteBarImage.color = error ? WizardSkin.Red : WizardSkin.Blue;
+        if (populationResultText != null)
+            populationResultText.color = error ? WizardSkin.Red : WizardSkin.BlueDeep;
     }
 
     private void HideLegacyBlockEditorObjects(Transform wizard)
@@ -302,15 +445,24 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void ShowStep(int index)
     {
         currentStep = Mathf.Clamp(index, 0, StepTitles.Length - 1);
-        stepCounter.text = $"{currentStep + 1} / {StepTitles.Length}";
+        stepCounter.text =
+            $"<size=55%><color=#48484A>진행 단계</color></size>\n" +
+            $"<b>{currentStep + 1}</b><size=60%><color=#48484A> / {StepTitles.Length}</color></size>";
         cardTitle.text = StepTitles[currentStep];
         cardDescription.text = StepDescriptions[currentStep];
+        if (sectionLabel != null)
+        {
+            sectionLabel.text = $"SECTION {currentStep + 1:00}";
+            sectionLabel.color = WizardSkin.StepAccent(currentStep);
+        }
+        UpdateStepper(currentStep);
         previousButton.gameObject.SetActive(currentStep > 0);
         nextButtonText.text = currentStep == StepTitles.Length - 1
-            ? "시뮬레이션 테스트"
-            : "다음";
+            ? "시뮬레이션 테스트  ›"
+            : "다음 단계  ›";
         populationResultText.gameObject.SetActive(currentStep == 0);
         selectionHintText.gameObject.SetActive(currentStep != 0);
+        if (currentStep != 0) SetNoteTone(false);
 
         EnsureButtonSprites();
         if (currentStep == 0) UpdatePopulationCalculation();
@@ -389,34 +541,64 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             : new[] { "설정 없음" };
         float rowHeight = 1f / Mathf.Max(1, count);
         float top = 1f - index * rowHeight;
+        // 설문 문항 한 줄: 투명 바탕 + 아래 구분선
         RectTransform row = CreatePanel($"SettingRow_{index}", parent,
-            new Color32(204, 213, 225, 255));
-        SetRect(row, new Vector2(0f, top - rowHeight + 0.025f),
-            new Vector2(1f, top - 0.025f));
+            new Color(1f, 1f, 1f, 0f));
+        SetRect(row, new Vector2(0f, top - rowHeight), new Vector2(1f, top));
+        RectTransform rowLine = CreatePanel("RowLine", row, WizardSkin.Line);
+        rowLine.anchorMin = new Vector2(0f, 0f);
+        rowLine.anchorMax = new Vector2(1f, 0f);
+        rowLine.offsetMin = Vector2.zero;
+        rowLine.offsetMax = new Vector2(0f, 1f);
 
-        TMP_Text labelText = CreateText("Setting_Label", row, label, 21f,
-            new Color32(20, 50, 88, 255), TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-        SetRect(labelText.rectTransform, new Vector2(0.05f, 0.12f),
+        Color stepColor = WizardSkin.StepAccent(currentStep);
+        TMP_Text numberText = CreateText("Setting_Number", row,
+            $"Q{currentStep + 1}-{index + 1}", 19f, stepColor,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(numberText.rectTransform, new Vector2(0.01f, 0.12f),
+            new Vector2(0.10f, 0.88f));
+
+        TMP_Text labelText = CreateText("Setting_Label", row, label, 23f,
+            WizardSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(labelText.rectTransform, new Vector2(0.11f, 0.12f),
             new Vector2(0.45f, 0.88f));
+
+        float controlHeight = Mathf.Min(0.70f, 46f / Mathf.Max(1f, RowPixelHeight(parent, rowHeight)));
+        float controlBottom = 0.5f - controlHeight * 0.5f;
+        float controlTop = 0.5f + controlHeight * 0.5f;
 
         Button minusButton = CreateSpriteSwapButton(
             "Minus", row, "−", minusNormalSprite, minusPressedSprite);
         SetRect(minusButton.GetComponent<RectTransform>(),
-            new Vector2(0.47f, 0.17f), new Vector2(0.55f, 0.83f));
+            new Vector2(0.47f, controlBottom), new Vector2(0.55f, controlTop));
 
-        Color stepColor = GetStepColor(currentStep);
-        RectTransform valueBox = CreatePanel("ValueBox", row, stepColor);
-        SetRect(valueBox, new Vector2(0.56f, 0.15f), new Vector2(0.86f, 0.85f));
+        // 선택 상자: 흰 바탕 + 회색 테두리 + 단계 색 왼쪽 띠
+        RectTransform valueBox = CreatePanel("ValueBox", row, WizardSkin.Surface);
+        bool tallValue = rowHeight >= 0.45f;
+        SetRect(valueBox,
+            new Vector2(0.56f, tallValue ? 0.15f : controlBottom),
+            new Vector2(0.86f, tallValue ? 0.85f : controlTop));
         Button valueButton = valueBox.gameObject.AddComponent<Button>();
         valueButton.targetGraphic = valueBox.GetComponent<Image>();
-        ApplyBlockButtonStyle(valueBox.gameObject, stepColor);
-        TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 20f,
-            Color.white, TextAlignmentOptions.Center, FontStyles.Normal);
+        ApplyBlockButtonStyle(valueBox.gameObject, WizardSkin.Surface);
+        WizardSkin.AddBorder(valueBox, WizardSkin.LineStrong, 6);
+        RectTransform valueAccent = CreatePanel("Accent", valueBox, stepColor);
+        valueAccent.anchorMin = new Vector2(0f, 0f);
+        valueAccent.anchorMax = new Vector2(0f, 1f);
+        valueAccent.offsetMin = new Vector2(1f, 1f);
+        valueAccent.offsetMax = new Vector2(4f, -1f);
+        valueAccent.GetComponent<Image>().raycastTarget = false;
+        TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 21f,
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
+        valueText.margin = new Vector4(14f, 0f, 10f, 0f);
+        valueText.enableAutoSizing = true;
+        valueText.fontSizeMin = 11f;
+        valueText.fontSizeMax = 21f;
 
         Button plusButton = CreateSpriteSwapButton(
             "Plus", row, "+", plusNormalSprite, plusPressedSprite);
         SetRect(plusButton.GetComponent<RectTransform>(),
-            new Vector2(0.87f, 0.17f), new Vector2(0.95f, 0.83f));
+            new Vector2(0.87f, controlBottom), new Vector2(0.95f, controlTop));
 
         string key = $"RestaurantWizard_S{currentStep}_R{index}";
         string valueKey = key + "_Value";
@@ -645,21 +827,21 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("RegisteredMenuPopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f));
 
         TMP_Text title = CreateText("Title", popup, "등록 메뉴 선택", OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
 
         if (allMenus.Length == 0)
         {
             TMP_Text empty = CreateText("Empty", popup, "메뉴판에 메뉴를 추가해주세요!",
-                OverlayFontSize(18f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(18f), WizardSkin.InkSub,
                 TextAlignmentOptions.Center, FontStyles.Normal);
             SetRect(empty.rectTransform, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.70f));
             Button closeEmpty = CreateButton("Close", popup, "확인",
-                new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+                WizardSkin.Blue, () => Destroy(overlay.gameObject),
                 OverlayFontSize(18f));
             SetRect(closeEmpty.GetComponent<RectTransform>(),
                 new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.20f));
@@ -675,8 +857,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             allButton.GetComponentInChildren<TMP_Text>().text =
                 (isAll ? "* " : string.Empty) + "전체";
             allButton.GetComponent<Image>().color = isAll
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(69, 116, 154, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             foreach (KeyValuePair<string, Button> pair in menuButtons)
             {
@@ -684,8 +866,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 pair.Value.GetComponentInChildren<TMP_Text>().text =
                     (on ? "* " : string.Empty) + pair.Key;
                 pair.Value.GetComponent<Image>().color = on
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(69, 116, 154, 255);
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
             }
 
             valueText.text = FormatSelectedMenusLabel() + "  ▼";
@@ -698,7 +880,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         allButton = CreateButton("AllMenus", popup, "전체",
-            new Color32(69, 116, 154, 255), () =>
+            WizardSkin.Option, () =>
             {
                 allSelected = true;
                 selected.Clear();
@@ -716,7 +898,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float top = listTop - i * rowH;
             float bottom = top - rowH;
             Button option = CreateButton($"Menu_{i}", popup, menuName,
-                new Color32(69, 116, 154, 255), () =>
+                WizardSkin.Option, () =>
                 {
                     if (allSelected)
                     {
@@ -742,7 +924,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Blue, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.18f));
@@ -762,22 +944,22 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("MenuCookTimePopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.16f, 0.12f), new Vector2(0.84f, 0.88f));
 
         TMP_Text title = CreateText("Title", popup, "메뉴별 조리시간", OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
 
         if (menuNames.Length == 0)
         {
             TMP_Text empty = CreateText("Empty", popup, "메뉴판에 메뉴를 추가해주세요!",
-                OverlayFontSize(18f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(18f), WizardSkin.InkSub,
                 TextAlignmentOptions.Center, FontStyles.Normal);
             SetRect(empty.rectTransform, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.70f));
 
             Button closeEmpty = CreateButton("Close", popup, "확인",
-                new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+                WizardSkin.Blue, () => Destroy(overlay.gameObject),
                 OverlayFontSize(18f));
             SetRect(closeEmpty.GetComponent<RectTransform>(),
                 new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.20f));
@@ -791,7 +973,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         TMP_Text unitHint = CreateText("UnitHint", popup,
             $"조리시간 (분, {MinCookMinutes}~{MaxCookMinutes})",
-            OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(unitHint.rectTransform, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.87f));
 
@@ -811,7 +993,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float mid = (top + bottom) * 0.5f;
 
             TMP_Text nameText = CreateText($"Menu_{i}", popup, menuName,
-                OverlayFontSize(16f), new Color32(14, 42, 83, 255),
+                OverlayFontSize(16f), WizardSkin.Ink,
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(nameText.rectTransform,
                 new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
@@ -831,7 +1013,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             inputs.Add(input);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
-                OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(14f), WizardSkin.InkSub,
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(unitText.rectTransform,
                 new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
@@ -843,12 +1025,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             compressButton.GetComponentInChildren<TMP_Text>().text =
                 compress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
             compressButton.GetComponent<Image>().color = compress
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(112, 146, 176, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
         }
 
         compressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
-            new Color32(112, 146, 176, 255), () =>
+            WizardSkin.Option, () =>
             {
                 compress = !compress;
                 RefreshCompressVisual();
@@ -858,13 +1040,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RefreshCompressVisual();
 
         Button cancel = CreateButton("Cancel", popup, "취소",
-            new Color32(126, 135, 151, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Mute, () => Destroy(overlay.gameObject),
             OverlayFontSize(17f));
         SetRect(cancel.GetComponent<RectTransform>(),
             new Vector2(0.12f, 0.04f), new Vector2(0.43f, 0.14f));
 
         Button confirm = CreateButton("Confirm", popup, "적용",
-            new Color32(20, 199, 120, 255), () =>
+            WizardSkin.Blue, () =>
             {
                 MenuCookTimeCatalog catalog = new MenuCookTimeCatalog();
                 Dictionary<string, int> existing = LoadMenuCookMinutes();
@@ -914,22 +1096,22 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("MenuEatTimePopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.16f, 0.12f), new Vector2(0.84f, 0.88f));
 
         TMP_Text title = CreateText("Title", popup, "메뉴별 식사시간", OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
 
         if (menuNames.Length == 0)
         {
             TMP_Text empty = CreateText("Empty", popup, "메뉴판에 메뉴를 추가해주세요!",
-                OverlayFontSize(18f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(18f), WizardSkin.InkSub,
                 TextAlignmentOptions.Center, FontStyles.Normal);
             SetRect(empty.rectTransform, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.70f));
 
             Button closeEmpty = CreateButton("Close", popup, "확인",
-                new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+                WizardSkin.Blue, () => Destroy(overlay.gameObject),
                 OverlayFontSize(18f));
             SetRect(closeEmpty.GetComponent<RectTransform>(),
                 new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.20f));
@@ -943,7 +1125,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         TMP_Text unitHint = CreateText("UnitHint", popup,
             $"식사시간 (분, {MinEatSeconds}~{MaxEatSeconds})",
-            OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(unitHint.rectTransform, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.87f));
 
@@ -963,7 +1145,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float mid = (top + bottom) * 0.5f;
 
             TMP_Text nameText = CreateText($"Menu_{i}", popup, menuName,
-                OverlayFontSize(16f), new Color32(14, 42, 83, 255),
+                OverlayFontSize(16f), WizardSkin.Ink,
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(nameText.rectTransform,
                 new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
@@ -983,7 +1165,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             inputs.Add(input);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
-                OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(14f), WizardSkin.InkSub,
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(unitText.rectTransform,
                 new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
@@ -995,12 +1177,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             compressButton.GetComponentInChildren<TMP_Text>().text =
                 compress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
             compressButton.GetComponent<Image>().color = compress
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(112, 146, 176, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
         }
 
         compressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
-            new Color32(112, 146, 176, 255), () =>
+            WizardSkin.Option, () =>
             {
                 compress = !compress;
                 RefreshCompressVisual();
@@ -1010,13 +1192,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RefreshCompressVisual();
 
         Button cancel = CreateButton("Cancel", popup, "취소",
-            new Color32(126, 135, 151, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Mute, () => Destroy(overlay.gameObject),
             OverlayFontSize(17f));
         SetRect(cancel.GetComponent<RectTransform>(),
             new Vector2(0.12f, 0.04f), new Vector2(0.43f, 0.14f));
 
         Button confirm = CreateButton("Confirm", popup, "적용",
-            new Color32(20, 199, 120, 255), () =>
+            WizardSkin.Blue, () =>
             {
                 MenuEatTimeCatalog catalog = new MenuEatTimeCatalog();
                 Dictionary<string, int> existing = LoadMenuEatSeconds();
@@ -1102,15 +1284,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("BaseGuestSourcePopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.18f, 0.10f), new Vector2(0.82f, 0.90f));
 
         TMP_Text title = CreateText("Title", popup, "기본 손님수 설정", OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
 
         TMP_Text modeHint = CreateText("ModeHint", popup, "모드 (하나만 선택)",
-            OverlayFontSize(15f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(15f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.89f));
 
@@ -1139,18 +1321,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
             baseModeText.text = (isBase ? "* " : string.Empty) + "기본";
             baseModeImage.color = isBase
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(69, 116, 154, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             coreModeText.text = (isCore ? "* " : string.Empty) + "핵심고객층";
             coreModeImage.color = isCore
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(69, 116, 154, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             manualModeText.text = (isManual ? "* " : string.Empty) + "직접선택";
             manualModeImage.color = isManual
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(69, 116, 154, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             for (int i = 0; i < PopulationGuestCorrections.DayOfWeekFlags.Length; i++)
             {
@@ -1159,8 +1341,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 string label = PopulationGuestCorrections.GetDayOfWeekLabel(flag);
                 dayTexts[i].text = (selected ? "* " : string.Empty) + label;
                 dayImages[i].color = selected
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(112, 146, 176, 255);
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
             }
 
             for (int i = 0; i < PopulationGuestCorrections.WeatherBaseFlags.Length; i++)
@@ -1170,19 +1352,19 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 string label = PopulationGuestCorrections.GetWeatherLabel(flag);
                 weatherTexts[i].text = (selected ? "* " : string.Empty) + label;
                 weatherImages[i].color = selected
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(112, 146, 176, 255);
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
             }
 
             heatwaveText.text = (heatwave ? "* " : string.Empty) + "폭염";
             heatwaveImage.color = heatwave
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(112, 146, 176, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             diningOutText.text = (diningOut ? "* " : string.Empty) + "외식률";
             diningOutImage.color = diningOut
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(112, 146, 176, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             UpdatePopulationCalculation();
             valueText.text = FormatBaseGuestValueLabel() + "  ▼";
@@ -1235,7 +1417,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button baseModeButton = CreateButton("Mode_Base", popup, "기본",
-            new Color32(69, 116, 154, 255), () =>
+            WizardSkin.Option, () =>
             {
                 mode = PopulationGuestCalculator.SourceModeBase;
                 Persist();
@@ -1246,7 +1428,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         baseModeImage = baseModeButton.GetComponent<Image>();
 
         Button coreModeButton = CreateButton("Mode_Core", popup, "핵심고객층",
-            new Color32(69, 116, 154, 255), () =>
+            WizardSkin.Option, () =>
             {
                 mode = PopulationGuestCalculator.SourceModeCore;
                 Persist();
@@ -1257,7 +1439,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         coreModeImage = coreModeButton.GetComponent<Image>();
 
         Button manualModeButton = CreateButton("Mode_Manual", popup, "직접선택",
-            new Color32(69, 116, 154, 255), () =>
+            WizardSkin.Option, () =>
             {
                 mode = PopulationGuestCalculator.SourceModeManual;
                 PlayerPrefs.SetString(GuestSourceModeKey, mode);
@@ -1273,13 +1455,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         TMP_Text coreHint = CreateText("CoreHint", popup,
             "핵심고객층: 20~60대 기본, 전국 대비 3%p 이상인 0·10·70대 이상을 포함합니다",
-            OverlayFontSize(13f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(13f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(coreHint.rectTransform,
             new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.73f));
 
         TMP_Text dayHint = CreateText("DayHint", popup, "요일 (하나만)",
-            OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(dayHint.rectTransform,
             new Vector2(0.08f, 0.62f), new Vector2(0.92f, 0.67f));
@@ -1295,7 +1477,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             string flag = dayFlags[i];
             string label = PopulationGuestCorrections.GetDayOfWeekLabel(flag);
             Button dayButton = CreateButton("Day_" + flag, popup, label,
-                new Color32(112, 146, 176, 255),
+                WizardSkin.Option,
                 () => ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags),
                 OverlayFontSize(16f));
             SetRect(dayButton.GetComponent<RectTransform>(),
@@ -1306,7 +1488,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         TMP_Text weatherHint = CreateText("WeatherHint", popup,
             "날씨 (하나만 · 폭염은 폭설 제외 병행)",
-            OverlayFontSize(13f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(13f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(weatherHint.rectTransform,
             new Vector2(0.08f, 0.46f), new Vector2(0.92f, 0.51f));
@@ -1361,7 +1543,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float top = 1f - weatherRowGap - i * (weatherRowHeight + weatherRowGap);
             float bottom = top - weatherRowHeight;
             Button weatherButton = CreateButton("Weather_" + flag, weatherContent, label,
-                new Color32(112, 146, 176, 255),
+                WizardSkin.Option,
                 () => ToggleWeatherBaseFlag(flag),
                 OverlayFontSize(15f));
             SetRect(weatherButton.GetComponent<RectTransform>(),
@@ -1372,14 +1554,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button heatwaveButton = CreateButton("Weather_Heatwave", popup, "폭염",
-            new Color32(112, 146, 176, 255), ToggleHeatwaveFlag, OverlayFontSize(16f));
+            WizardSkin.Option, ToggleHeatwaveFlag, OverlayFontSize(16f));
         SetRect(heatwaveButton.GetComponent<RectTransform>(),
             new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.26f));
         heatwaveText = heatwaveButton.GetComponentInChildren<TMP_Text>();
         heatwaveImage = heatwaveButton.GetComponent<Image>();
 
         Button diningOutButton = CreateButton("Correction_DiningOut", popup, "외식률",
-            new Color32(112, 146, 176, 255), () =>
+            WizardSkin.Option, () =>
             {
                 if (!corrections.Add(PopulationGuestCorrections.DiningOutFlag))
                     corrections.Remove(PopulationGuestCorrections.DiningOutFlag);
@@ -1391,7 +1573,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         diningOutImage = diningOutButton.GetComponent<Image>();
 
         Button close = CreateButton("Close", popup, "확인",
-            new Color32(20, 199, 120, 255), () =>
+            WizardSkin.Blue, () =>
             {
                 Destroy(overlay.gameObject);
                 if (currentStep == 0) RefreshCurrentStep();
@@ -1421,12 +1603,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("GuestCountInputPopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.24f, 0.28f), new Vector2(0.76f, 0.72f));
 
         TMP_Text title = CreateText("Title", popup,
             $"손님수 직접 입력 ({PopulationGuestCalculator.MinimumGuests}~{PopulationGuestCalculator.MaxGuestsUpperBound}명)",
-            OverlayFontSize(20f), new Color32(14, 42, 83, 255),
+            OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
 
@@ -1443,7 +1625,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             TMP_InputField.ContentType.IntegerNumber);
 
         Button cancel = CreateButton("Cancel", popup, "취소",
-            new Color32(126, 135, 151, 255), () =>
+            WizardSkin.Mute, () =>
             {
                 Destroy(overlay.gameObject);
                 ShowBaseGuestSourcePanel(valueText);
@@ -1452,7 +1634,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(0.12f, 0.10f), new Vector2(0.43f, 0.30f));
 
         Button confirm = CreateButton("Confirm", popup, "적용",
-            new Color32(20, 199, 120, 255), () =>
+            WizardSkin.Blue, () =>
             {
                 int guests = Mathf.Clamp(
                     ParseNumber(input.text, current),
@@ -1514,16 +1696,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("TimeSlotPopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.22f, 0.18f), new Vector2(0.78f, 0.82f));
 
         TMP_Text title = CreateText("Title", popup, "시간대 선택", OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
 
         TMP_Text hint = CreateText("Hint", popup,
             "종일은 단독 · 아침/점심/저녁/심야는 최대 3개",
-            OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+            OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(hint.rectTransform, new Vector2(0.08f, 0.78f), new Vector2(0.92f, 0.86f));
 
@@ -1541,8 +1723,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             allDayButton.GetComponentInChildren<TMP_Text>().text =
                 (isAll ? "* " : string.Empty) + "종일";
             allDayButton.GetComponent<Image>().color = isAll
-                ? new Color32(20, 199, 120, 255)
-                : new Color32(69, 116, 154, 255);
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
 
             for (int i = 0; i < PopulationGuestCorrections.TimePartialFlags.Length; i++)
             {
@@ -1553,8 +1735,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     (on ? "* " : string.Empty) +
                     PopulationGuestCorrections.GetTimeSlotLabel(flag);
                 button.GetComponent<Image>().color = on
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(112, 146, 176, 255);
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
             }
         }
 
@@ -1565,7 +1747,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         allDayButton = CreateButton("Time_All", popup, "종일",
-            new Color32(69, 116, 154, 255), () =>
+            WizardSkin.Option, () =>
             {
                 ClearTimeFlags();
                 flags.Add(PopulationGuestCorrections.TimeAllFlag);
@@ -1585,7 +1767,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float top = listTop - i * rowH;
             float bottom = top - rowH;
             Button option = CreateButton("Time_" + flag, popup, label,
-                new Color32(112, 146, 176, 255), () =>
+                WizardSkin.Option, () =>
                 {
                     const int maxPartialSlots = 3;
                     int CountPartial()
@@ -1622,7 +1804,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            new Color32(20, 199, 120, 255), () =>
+            WizardSkin.Blue, () =>
             {
                 Destroy(overlay.gameObject);
                 if (currentStep == 0) RefreshCurrentStep();
@@ -1766,11 +1948,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("TeamSizePopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.25f, 0.18f), new Vector2(0.75f, 0.82f));
         TMP_Text title = CreateText("Title", popup, "팀 크기 복수 선택 (1~6명)",
             OverlayFontSize(22f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
 
         for (int i = 1; i <= 6; i++)
@@ -1778,8 +1960,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             int size = i;
             Button option = CreateButton($"Team_{size}", popup,
                 (selected.Contains(size) ? "* " : string.Empty) + size + "명",
-                selected.Contains(size) ? new Color32(20, 199, 120, 255) :
-                    new Color32(69, 116, 154, 255), null, OverlayFontSize(18f));
+                selected.Contains(size) ? WizardSkin.Blue :
+                    WizardSkin.Option, null, OverlayFontSize(18f));
             TMP_Text optionText = option.GetComponentInChildren<TMP_Text>();
             Image optionImage = option.GetComponent<Image>();
             int column = (i - 1) % 3;
@@ -1796,13 +1978,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 bool isSelected = selected.Contains(size);
                 optionText.text = (isSelected ? "* " : string.Empty) + size + "명";
                 optionImage.color = isSelected
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(69, 116, 154, 255);
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
             });
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            new Color32(20, 199, 120, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Blue, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
@@ -1827,17 +2009,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("SelectionPopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f));
 
         RectTransform popupHeader = CreatePanel("Header", popup,
-            new Color32(183, 144, 67, 255));
+            WizardSkin.Blue);
         SetRect(popupHeader, new Vector2(0f, 0.84f), Vector2.one);
         CreateText("Title", popupHeader, title + " 선택", OverlayFontSize(22f), Color.white,
             TextAlignmentOptions.Center, FontStyles.Normal);
 
         Button close = CreateButton("Close", popupHeader, "×",
-            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Red, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.90f, 0.18f), new Vector2(0.98f, 0.82f));
@@ -1846,7 +2028,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         if (hasDescription)
         {
             TMP_Text hint = CreateText("SelectionDescription", popup, description,
-                OverlayFontSize(14f), new Color32(70, 76, 91, 255),
+                OverlayFontSize(14f), WizardSkin.InkSub,
                 TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
             SetRect(hint.rectTransform, new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.83f));
         }
@@ -1867,8 +2049,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 list,
                 (selected ? "*  " : string.Empty) + options[i],
                 selected
-                    ? new Color32(20, 199, 120, 255)
-                    : new Color32(112, 146, 176, 255),
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option,
                 () =>
                 {
                     onSelected(optionIndex);
@@ -1895,24 +2077,24 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         overlay.SetAsLastSibling();
 
         RectTransform popup = CreatePanel("NoticePopup", overlay,
-            new Color32(232, 234, 241, 255));
+            WizardSkin.Surface);
         SetRect(popup, new Vector2(0.10f, 0.46f), new Vector2(0.90f, 0.54f));
 
         RectTransform popupHeader = CreatePanel("Header", popup,
-            new Color32(183, 144, 67, 255));
+            WizardSkin.Blue);
         SetRect(popupHeader, new Vector2(0f, 0.50f), Vector2.one);
 
         CreateText("NoticeTitle", popupHeader, "알림", OverlayFontSize(16f), Color.white,
             TextAlignmentOptions.Center, FontStyles.Normal);
 
         Button close = CreateButton("Close", popupHeader, "×",
-            new Color32(231, 76, 105, 255), () => Destroy(overlay.gameObject),
+            WizardSkin.Red, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.92f, 0.12f), new Vector2(0.985f, 0.88f));
 
         TMP_Text body = CreateText("NoticeMessage", popup, message, OverlayFontSize(17f),
-            new Color32(14, 42, 83, 255), TextAlignmentOptions.Center, FontStyles.Normal);
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(body.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.48f));
     }
 
@@ -1964,8 +2146,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         string region = PlayerPrefs.GetString(
             BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
-        if (databasePopulation <= 0 &&
-            sourceMode != PopulationGuestCalculator.SourceModeManual)
+        bool populationMissing = databasePopulation <= 0 &&
+            sourceMode != PopulationGuestCalculator.SourceModeManual;
+        // 불러오는 중에는 안내(파랑), 실패했을 때만 경고(빨강)로 보여준다.
+        bool populationLoading = PlayerPrefs.GetString(
+            BlockEditorPopulationConnector.PopulationStatusKey, string.Empty).Contains("불러오는 중");
+        if (currentStep == 0) SetNoteTone(populationMissing && !populationLoading);
+        if (populationMissing)
         {
             populationResultText.text = PlayerPrefs.GetString(
                 BlockEditorPopulationConnector.PopulationStatusKey,
@@ -2021,6 +2208,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RectTransform rect = CreateRect(name, parent);
         Image image = rect.gameObject.AddComponent<Image>();
         image.color = color;
+        // 팝업 창과 그 머리말도 설문지 스킨처럼 둥근 카드로 보여준다.
+        if (name.EndsWith("Popup") || (name == "Header" && parent != null &&
+                                       parent.name.EndsWith("Popup")))
+        {
+            WizardSkin.MakeRounded(image, 10);
+            if (name.EndsWith("Popup")) WizardSkin.SoftShadow(rect.gameObject, 0.25f, 6f);
+        }
         return rect;
     }
 
@@ -2122,24 +2316,28 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private Button CreateSpriteSwapButton(
         string name, Transform parent, string label, Sprite normal, Sprite pressed)
     {
+        // 설문지 스킨: 흰 바탕 + 빨강(−)/파랑(+) 외곽선 버튼. 예전 스프라이트 인자는 쓰지 않는다.
+        Color accent = label == "−" ? (Color)WizardSkin.Red : WizardSkin.Blue;
         RectTransform rect = CreateRect(name, parent);
         Image image = rect.gameObject.AddComponent<Image>();
-        image.sprite = normal;
         image.color = Color.white;
         image.raycastTarget = true;
-        image.type = Image.Type.Sliced;
-        image.fillCenter = true;
+        WizardSkin.MakeRounded(image, 6);
 
         Button button = rect.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
-        button.transition = Selectable.Transition.SpriteSwap;
-        SpriteState spriteState = button.spriteState;
-        spriteState.pressedSprite = pressed;
-        button.spriteState = spriteState;
+        WizardSkin.TintTransition(button);
+        WizardSkin.AddBorder(rect, accent, 6, 2);
 
-        CreateText("Text", rect, label, 20f, Color.white,
-            TextAlignmentOptions.Center, FontStyles.Normal);
+        CreateText("Text", rect, label, 24f, accent,
+            TextAlignmentOptions.Center, FontStyles.Bold);
         return button;
+    }
+
+    private static float RowPixelHeight(RectTransform parent, float rowHeight)
+    {
+        float height = parent != null ? parent.rect.height * rowHeight : 0f;
+        return height > 1f ? height : 66f;
     }
 
     private void EnsureButtonSprites()
@@ -2169,48 +2367,31 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         ApplyBlockButtonStyle(rect.gameObject, color);
         if (action != null) button.onClick.AddListener(action);
         AudioManager.BindButtonClick(button);
-        CreateText("Text", rect, label, fontSize, Color.white,
-            TextAlignmentOptions.Center, FontStyles.Normal);
+        // 밝은 바탕 버튼(이전 단계 등)은 진한 글자, 그 외는 흰 글자
+        Color textColor = color.grayscale > 0.75f ? (Color)WizardSkin.Ink : Color.white;
+        CreateText("Text", rect, label, fontSize, textColor,
+            TextAlignmentOptions.Center, FontStyles.Bold);
         return button;
     }
 
-    private static Color GetStepColor(int step)
-    {
-        Color32[] colors =
-        {
-            new Color32(69, 116, 154, 255),
-            new Color32(66, 128, 111, 255),
-            new Color32(166, 128, 54, 255),
-            new Color32(87, 91, 112, 255),
-            new Color32(139, 82, 132, 255),
-            new Color32(183, 90, 90, 255)
-        };
-        return colors[Mathf.Clamp(step, 0, colors.Length - 1)];
-    }
-
+    /// <summary>
+    /// 버튼/선택 상자의 공통 모양: 둥근 모서리 + 은은한 그림자 + 밝기 틴트.
+    /// (예전의 두꺼운 블록 테두리/그림자 대신 설문지 스킨을 입힌다.)
+    /// </summary>
     private static void ApplyBlockButtonStyle(GameObject target, Color color)
     {
         Image image = target.GetComponent<Image>();
-        if (image != null) image.color = color;
+        if (image != null)
+        {
+            image.color = color;
+            WizardSkin.MakeRounded(image, 8);
+        }
 
-        Color borderColor = new Color(
-            color.r * 0.42f,
-            color.g * 0.42f,
-            color.b * 0.42f,
-            1f);
+        bool lightSurface = color.grayscale > 0.75f;
+        WizardSkin.SoftShadow(target, lightSurface ? 0.06f : 0.18f, lightSurface ? 1f : 3f);
 
-        Outline outline = target.GetComponent<Outline>();
-        if (outline == null) outline = target.AddComponent<Outline>();
-        outline.effectColor = borderColor;
-        outline.effectDistance = new Vector2(3f, -3f);
-        outline.useGraphicAlpha = true;
-
-        Shadow shadow = target.GetComponents<Shadow>()
-            .FirstOrDefault(component => component.GetType() == typeof(Shadow));
-        if (shadow == null) shadow = target.AddComponent<Shadow>();
-        shadow.effectColor = new Color(0.06f, 0.09f, 0.14f, 0.48f);
-        shadow.effectDistance = new Vector2(0f, -5f);
-        shadow.useGraphicAlpha = true;
+        Button button = target.GetComponent<Button>();
+        if (button != null) WizardSkin.TintTransition(button);
     }
 
     private static void SetRect(RectTransform rect, Vector2 min, Vector2 max)

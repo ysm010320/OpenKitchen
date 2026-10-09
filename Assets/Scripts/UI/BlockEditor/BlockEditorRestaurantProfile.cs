@@ -1577,13 +1577,13 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         rect.anchorMax = new Vector2(0.5f, 1f);
         rect.pivot = new Vector2(1f, 1f);
         rect.anchoredPosition = new Vector2(-40f, -5f);
-        rect.sizeDelta = new Vector2(120f, 24f);
+        rect.sizeDelta = new Vector2(150f, 28f);
 
         TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
         label.text = "원가율 30%";
-        label.fontSize = 13f;
+        label.fontSize = 17f;
         label.alignment = TextAlignmentOptions.MidlineRight;
-        label.color = new Color(0.2f, 0.24f, 0.3f, 0.9f);
+        label.color = new Color(0.2f, 0.26f, 0.35f, 1f);
         label.raycastTarget = false;
 
         TextMeshProUGUI caption = FindNamedChild(panel, IngredInputFieldObjectName)
@@ -1594,7 +1594,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             if (caption.fontSharedMaterial != null)
                 label.fontSharedMaterial = caption.fontSharedMaterial;
             if (caption.fontSize > 0f)
-                label.fontSize = Mathf.Max(10f, caption.fontSize - 6f);
+                label.fontSize = Mathf.Max(15f, caption.fontSize - 2f);
         }
     }
 

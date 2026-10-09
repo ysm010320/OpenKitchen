@@ -12,6 +12,28 @@ public static class BlockEditorProjectStorage
     public const string SnapshotKey = "BlockEditorProjectSnapshot";
     public const string PendingLoadKey = "BlockEditorProjectLoadPending";
 
+    // 여러 식당(프로젝트) 저장: 목록(이름·지역·저장 시각·순서)과 식당별 스냅샷.
+    // SnapshotKey는 "지금 열려 있는 식당"의 스냅샷으로 계속 쓰고, 저장할 때 식당별 칸에도 복사한다.
+    public const string ProjectIndexKey = "BlockEditorProjectIndex";
+    public const string ActiveProjectIdKey = "BlockEditorActiveProjectId";
+    private const string ProjectSnapshotPrefix = "BlockEditorProjectSnapshot_";
+    private const string ProjectNameKey = "ProjectName";
+
+    [Serializable]
+    public class ProjectInfo
+    {
+        public string id;
+        public string name;
+        public string region;
+        public string updatedAt;
+    }
+
+    [Serializable]
+    private class ProjectIndex
+    {
+        public List<ProjectInfo> projects = new List<ProjectInfo>();
+    }
+
     private const float AutoSaveDelaySeconds = 0.4f;
     private static readonly int[] WizardStepRowCounts = { 4, 1, 2, 1, 5 };
 
@@ -337,7 +359,216 @@ public static class BlockEditorProjectStorage
     private static void WriteSnapshot(List<SnapshotEntry> entries)
     {
         SnapshotData data = new SnapshotData { entries = entries };
-        PlayerPrefs.SetString(SnapshotKey, JsonUtility.ToJson(data));
+        string json = JsonUtility.ToJson(data);
+        PlayerPrefs.SetString(SnapshotKey, json);
+        WriteActiveProjectSnapshot(json);
+    }
+
+    // ---------------- 여러 식당 저장 ----------------
+
+    /// <summary>저장된 식당 목록(사용자가 정한 순서). 예전 단일 저장 데이터는 첫 식당으로 옮긴다.</summary>
+    public static List<ProjectInfo> GetProjects()
+    {
+        MigrateLegacySnapshotIfNeeded();
+        return LoadIndex().projects;
+    }
+
+    public static string GetActiveProjectId() =>
+        PlayerPrefs.GetString(ActiveProjectIdKey, string.Empty);
+
+    /// <summary>새 식당을 목록 맨 위에 추가하고 지금 작업할 식당으로 정한다. 다른 식당 저장은 지우지 않는다.</summary>
+    public static ProjectInfo CreateProject(string name)
+    {
+        MigrateLegacySnapshotIfNeeded();
+        ClearProjectData();
+
+        ProjectInfo info = new ProjectInfo
+        {
+            id = Guid.NewGuid().ToString("N"),
+            name = string.IsNullOrWhiteSpace(name) ? "새 식당" : name.Trim(),
+            region = string.Empty,
+            updatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
+        };
+
+        ProjectIndex index = LoadIndex();
+        index.projects.Insert(0, info);
+        SaveIndex(index);
+
+        PlayerPrefs.SetString(ActiveProjectIdKey, info.id);
+        PlayerPrefs.SetString(ProjectNameKey, info.name);
+        PlayerPrefs.Save();
+        return info;
+    }
+
+    /// <summary>선택한 식당의 저장 내용을 "지금 열린 식당"으로 꺼내고, 위저드에서 불러오도록 표시한다.</summary>
+    public static bool OpenProject(string id)
+    {
+        ProjectInfo info = LoadIndex().projects.Find(p => p.id == id);
+        if (info == null)
+            return false;
+
+        string json = PlayerPrefs.GetString(ProjectSnapshotPrefix + id, string.Empty);
+        if (string.IsNullOrWhiteSpace(json))
+            PlayerPrefs.DeleteKey(SnapshotKey);
+        else
+            PlayerPrefs.SetString(SnapshotKey, json);
+
+        PlayerPrefs.SetString(ActiveProjectIdKey, id);
+        PlayerPrefs.SetString(ProjectNameKey, info.name);
+        PlayerPrefs.SetInt(PendingLoadKey, 1);
+        ResetPendingLoadGate();
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    /// <summary>목록에서 식당 순서를 위(-1)/아래(+1)로 옮긴다.</summary>
+    public static bool MoveProject(string id, int delta)
+    {
+        ProjectIndex index = LoadIndex();
+        int from = index.projects.FindIndex(p => p.id == id);
+        int to = from + delta;
+        if (from < 0 || to < 0 || to >= index.projects.Count)
+            return false;
+
+        ProjectInfo moving = index.projects[from];
+        index.projects.RemoveAt(from);
+        index.projects.Insert(to, moving);
+        SaveIndex(index);
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    /// <summary>끌어서 바꾼 목록 순서(id 순서)를 저장한다. 목록에 없는 id는 무시하고, 빠진 식당은 뒤에 붙인다.</summary>
+    public static void SetProjectOrder(List<string> orderedIds)
+    {
+        if (orderedIds == null) return;
+        ProjectIndex index = LoadIndex();
+        var reordered = new List<ProjectInfo>();
+        foreach (string id in orderedIds)
+        {
+            ProjectInfo info = index.projects.Find(p => p.id == id);
+            if (info != null && !reordered.Contains(info)) reordered.Add(info);
+        }
+        foreach (ProjectInfo info in index.projects)
+            if (!reordered.Contains(info)) reordered.Add(info);
+
+        index.projects = reordered;
+        SaveIndex(index);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// 식당을 목록과 저장소에서 지운다. 지금 작업 중인 식당이면 작업용 설정도 비운다.
+    /// (마지막 시뮬레이션 실행 기록인 SimulationData는 건드리지 않는다.)
+    /// </summary>
+    public static bool DeleteProject(string id)
+    {
+        ProjectIndex index = LoadIndex();
+        int removed = index.projects.RemoveAll(p => p.id == id);
+        if (removed == 0)
+            return false;
+
+        SaveIndex(index);
+        PlayerPrefs.DeleteKey(ProjectSnapshotPrefix + id);
+
+        if (GetActiveProjectId() == id)
+        {
+            ClearProjectData();
+            PlayerPrefs.DeleteKey(ActiveProjectIdKey);
+            PlayerPrefs.DeleteKey(ProjectNameKey);
+        }
+
+        PlayerPrefs.Save();
+        return true;
+    }
+
+    private static void WriteActiveProjectSnapshot(string json)
+    {
+        string id = GetActiveProjectId();
+        if (string.IsNullOrEmpty(id))
+        {
+            MigrateLegacySnapshotIfNeeded();
+            id = GetActiveProjectId();
+            if (string.IsNullOrEmpty(id))
+                return;
+        }
+
+        PlayerPrefs.SetString(ProjectSnapshotPrefix + id, json);
+
+        ProjectIndex index = LoadIndex();
+        ProjectInfo info = index.projects.Find(p => p.id == id);
+        if (info == null)
+        {
+            info = new ProjectInfo { id = id, name = PlayerPrefs.GetString(ProjectNameKey, "내 식당") };
+            index.projects.Insert(0, info);
+        }
+        info.updatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        string region = CurrentRegionLabel();
+        if (!string.IsNullOrEmpty(region))
+            info.region = region;
+        SaveIndex(index);
+    }
+
+    /// <summary>예전(식당 1개) 저장 데이터가 있으면 목록의 첫 식당으로 옮긴다.</summary>
+    private static void MigrateLegacySnapshotIfNeeded()
+    {
+        ProjectIndex index = LoadIndex();
+        if (index.projects.Count > 0)
+            return;
+        if (!HasSavedSnapshot() && string.IsNullOrWhiteSpace(PlayerPrefs.GetString(ProjectNameKey, string.Empty)))
+            return;
+
+        ProjectInfo info = new ProjectInfo
+        {
+            id = Guid.NewGuid().ToString("N"),
+            name = PlayerPrefs.GetString(ProjectNameKey, "내 식당"),
+            region = CurrentRegionLabel(),
+            updatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
+        };
+        index.projects.Add(info);
+        SaveIndex(index);
+
+        string json = PlayerPrefs.GetString(SnapshotKey, string.Empty);
+        if (!string.IsNullOrWhiteSpace(json))
+            PlayerPrefs.SetString(ProjectSnapshotPrefix + info.id, json);
+        PlayerPrefs.SetString(ActiveProjectIdKey, info.id);
+        PlayerPrefs.Save();
+    }
+
+    private static string CurrentRegionLabel()
+    {
+        string region = PlayerPrefs.GetString(BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
+        if (!string.IsNullOrWhiteSpace(region))
+            return region;
+
+        var parts = new List<string>();
+        foreach (string key in new[]
+                 {
+                     BlockEditorRestaurantProfile.LocationSidoKey,
+                     BlockEditorRestaurantProfile.LocationSigunguKey,
+                     BlockEditorRestaurantProfile.LocationDetailKey
+                 })
+        {
+            string value = PlayerPrefs.GetString(key, string.Empty);
+            if (!string.IsNullOrWhiteSpace(value) && !BlockEditorPopulationConnector.IsPlaceholderOption(value))
+                parts.Add(value);
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static ProjectIndex LoadIndex()
+    {
+        string json = PlayerPrefs.GetString(ProjectIndexKey, string.Empty);
+        ProjectIndex index = string.IsNullOrWhiteSpace(json) ? null : JsonUtility.FromJson<ProjectIndex>(json);
+        if (index == null) index = new ProjectIndex();
+        if (index.projects == null) index.projects = new List<ProjectInfo>();
+        index.projects.RemoveAll(p => p == null || string.IsNullOrEmpty(p.id));
+        return index;
+    }
+
+    private static void SaveIndex(ProjectIndex index)
+    {
+        PlayerPrefs.SetString(ProjectIndexKey, JsonUtility.ToJson(index));
     }
 
     private static void RestoreSnapshot(string json)

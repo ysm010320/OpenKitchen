@@ -21,7 +21,7 @@ public class AccordionController : MonoBehaviour
     private bool isCustomOpen = false;
     private bool isPresetOpen = false;
     private readonly float targetHeight = 250f;
-    private readonly float animDuration = 0.3f;
+    private readonly float animDuration = 0.28f;
     private Coroutine customCoroutine;
     private Coroutine presetCoroutine;
 
@@ -44,6 +44,8 @@ public class AccordionController : MonoBehaviour
         var layoutElement = target.GetComponent<LayoutElement>() ?? target.gameObject.AddComponent<LayoutElement>();
         layoutElement.preferredHeight = 0f;
         target.sizeDelta = new Vector2(target.sizeDelta.x, 0f);
+        layoutElement.minHeight = 0f;
+        EnsureSmoothParts(target).alpha = 0f;
         target.gameObject.SetActive(false);
     }
 
@@ -88,31 +90,79 @@ public class AccordionController : MonoBehaviour
         if (target == null) yield break;
 
         var layoutElement = target.GetComponent<LayoutElement>() ?? target.gameObject.AddComponent<LayoutElement>();
+        CanvasGroup fade = EnsureSmoothParts(target);
+        // 안쪽 줄들의 최소 높이가 합쳐져 접힘을 막지 않도록 이 칸 자체의 최소 높이는 0으로 둔다.
+        layoutElement.minHeight = 0f;
+        RectTransform container = target.parent as RectTransform;
 
         if (to > 0f)
+        {
             target.gameObject.SetActive(true);
+            // 펼칠 높이는 안쪽 내용에 맞춘다(내용이 없으면 기존 높이).
+            to = MeasureContentHeight(target);
+        }
 
+        // 도중에 다시 눌러도 튀지 않게 지금 높이에서 이어서 움직인다.
+        if (target.gameObject.activeSelf && layoutElement.preferredHeight >= 0f)
+            from = layoutElement.preferredHeight;
+
+        float startAlpha = fade.alpha;
+        float endAlpha = to > 0f ? 1f : 0f;
         float elapsed = 0f;
 
         while (elapsed < animDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(elapsed / animDuration);
-            float currentHeight = Mathf.Lerp(from, to, t);
+            float eased = 1f - Mathf.Pow(1f - t, 3f); // 끝으로 갈수록 부드럽게 멈춤(ease-out)
 
-            target.sizeDelta = new Vector2(target.sizeDelta.x, currentHeight);
-            layoutElement.preferredHeight = currentHeight;
+            layoutElement.preferredHeight = Mathf.Lerp(from, to, eased);
+            fade.alpha = Mathf.Lerp(startAlpha, endAlpha, eased);
+            // 같은 프레임에 부모 크기까지 다시 계산해 한 프레임 늦게 따라오는 떨림을 없앤다.
+            if (container != null) LayoutRebuilder.ForceRebuildLayoutImmediate(container);
 
             yield return null;
         }
-        // 애니메이션 끝난 뒤 한 번만
-        LayoutRebuilder.MarkLayoutForRebuild(target.parent as RectTransform);
 
         layoutElement.preferredHeight = to;
-        target.sizeDelta = new Vector2(target.sizeDelta.x, to);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(target.parent as RectTransform);
+        fade.alpha = endAlpha;
+        if (container != null) LayoutRebuilder.ForceRebuildLayoutImmediate(container);
 
         if (Mathf.Approximately(to, 0f))
             target.gameObject.SetActive(false);
+    }
+
+    /// <summary>펼치는 동안 내용이 밖으로 삐져나오지 않게 자르고, 서서히 나타나게 한다.</summary>
+    private static CanvasGroup EnsureSmoothParts(RectTransform target)
+    {
+        if (target.GetComponent<RectMask2D>() == null)
+            target.gameObject.AddComponent<RectMask2D>();
+        CanvasGroup group = target.GetComponent<CanvasGroup>();
+        if (group == null)
+        {
+            group = target.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = target.gameObject.activeSelf ? 1f : 0f;
+        }
+        return group;
+    }
+
+    /// <summary>세로 레이아웃 그룹 기준으로 안쪽 내용이 필요로 하는 높이를 잰다.</summary>
+    private float MeasureContentHeight(RectTransform target)
+    {
+        VerticalLayoutGroup group = target.GetComponent<VerticalLayoutGroup>();
+        if (group == null) return targetHeight;
+
+        float height = group.padding.top + group.padding.bottom;
+        int count = 0;
+        foreach (RectTransform child in target)
+        {
+            if (!child.gameObject.activeSelf) continue;
+            LayoutElement element = child.GetComponent<LayoutElement>();
+            if (element != null && element.ignoreLayout) continue;
+            height += LayoutUtility.GetPreferredHeight(child);
+            count++;
+        }
+        if (count > 1) height += group.spacing * (count - 1);
+        return count > 0 && height > 1f ? height : targetHeight;
     }
 }
