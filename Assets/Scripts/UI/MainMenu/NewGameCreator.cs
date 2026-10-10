@@ -52,20 +52,12 @@ public class NewGameCreator : MonoBehaviour
         if (canvas == null || canvas.transform.Find("GeneratedRestaurantBackground") != null)
             return;
 
-        Texture2D texture = Resources.Load<Texture2D>(
-            "UI/MainMenuRestaurantBackground"
-        );
-        if (texture == null)
-        {
-            Debug.LogWarning("메인 메뉴 생성 배경 이미지를 불러오지 못했습니다.");
-            return;
-        }
-
+        // 블록 에디터 위저드 톤의 설문지 배경(MainMenuSurveyBackground)을 깐다. 없으면 #F5F5F5 단색.
         GameObject backgroundObject = new GameObject(
             "GeneratedRestaurantBackground",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(RawImage)
+            typeof(Image)
         );
         backgroundObject.transform.SetParent(canvas.transform, false);
         backgroundObject.transform.SetAsFirstSibling();
@@ -77,19 +69,20 @@ public class NewGameCreator : MonoBehaviour
         backgroundRect.offsetMin = Vector2.zero;
         backgroundRect.offsetMax = Vector2.zero;
 
-        RawImage background = backgroundObject.GetComponent<RawImage>();
-        background.texture = texture;
-        background.color = Color.white;
+        Image background = backgroundObject.GetComponent<Image>();
+        background.sprite = Resources.Load<Sprite>("UI/MainMenuSurveyBackground");
+        background.color = background.sprite != null ? Color.white : (Color)WizardSkin.Page;
         background.raycastTarget = false;
     }
 
     private void ApplyBlockEditorTheme()
     {
-        Color pageColor = new Color32(162, 161, 174, 255);
-        Color panelColor = new Color32(113, 148, 179, 255);
-        Color goldColor = new Color32(255, 192, 0, 255);
-        Color inputColor = new Color32(126, 126, 126, 255);
-        Color greenColor = new Color32(18, 198, 119, 255);
+        // 설문지 스킨 팔레트(WizardSkin)와 맞춘 색. 변수 이름은 예전 테마 그대로 둔다.
+        Color pageColor = WizardSkin.Surface;
+        Color panelColor = WizardSkin.Surface;
+        Color goldColor = WizardSkin.SubSurface;
+        Color inputColor = WizardSkin.Surface;
+        Color greenColor = WizardSkin.Blue;
 
         Transform panelRoot = FindCommonAncestor(
             restaurantNameInput.transform,
@@ -114,7 +107,7 @@ public class NewGameCreator : MonoBehaviour
                 if (value == "Custom")
                 {
                     label.text = "새 식당 만들기";
-                    label.color = new Color32(119, 88, 0, 255);
+                    label.color = WizardSkin.Ink;
                     Image header = label.transform.parent != null
                         ? label.transform.parent.GetComponent<Image>()
                         : null;
@@ -122,7 +115,7 @@ public class NewGameCreator : MonoBehaviour
                 }
                 else if (value.Contains("식당 이름"))
                 {
-                    label.color = new Color32(13, 39, 86, 255);
+                    label.color = WizardSkin.Ink;
                 }
             }
         }
@@ -133,7 +126,7 @@ public class NewGameCreator : MonoBehaviour
         {
             if (label.text.Trim() != "Custom") continue;
             label.text = "새 식당 만들기";
-            label.color = new Color32(119, 88, 0, 255);
+            label.color = WizardSkin.Ink;
             Image header = label.transform.parent != null
                 ? label.transform.parent.GetComponent<Image>()
                 : null;
@@ -143,20 +136,20 @@ public class NewGameCreator : MonoBehaviour
         Image inputImage = restaurantNameInput.GetComponent<Image>();
         if (inputImage != null) inputImage.color = inputColor;
         if (restaurantNameInput.textComponent != null)
-            restaurantNameInput.textComponent.color = Color.white;
+            restaurantNameInput.textComponent.color = WizardSkin.Ink;
         if (restaurantNameInput.placeholder is TMP_Text placeholder)
-            placeholder.color = new Color(1f, 1f, 1f, 0.55f);
-        AddOutline(restaurantNameInput.gameObject, goldColor, 2f);
+            placeholder.color = WizardSkin.Mute;
+        AddOutline(restaurantNameInput.gameObject, Color.clear, 0f); // 테두리는 씬의 SkinBorder가 담당
 
         Image buttonImage = saveButton.GetComponent<Image>();
         if (buttonImage != null) buttonImage.color = greenColor;
         TMP_Text buttonLabel = saveButton.GetComponentInChildren<TMP_Text>(true);
         if (buttonLabel != null)
         {
-            buttonLabel.color = new Color32(0, 75, 49, 255);
+            buttonLabel.color = Color.white;
             buttonLabel.fontStyle = FontStyles.Bold;
         }
-        AddOutline(saveButton.gameObject, new Color32(0, 121, 78, 255), 2f);
+        AddOutline(saveButton.gameObject, Color.clear, 0f);
     }
 
     private static Transform FindCommonAncestor(Transform first, Transform second)
@@ -201,9 +194,8 @@ public class NewGameCreator : MonoBehaviour
         }
 
         // ������Ʈ�� ����
-        PlayerPrefs.SetString("ProjectName", projectName);
-
-        BlockEditorProjectStorage.ClearProjectData();
+        // 기존 식당들은 그대로 두고, 새 식당을 목록에 추가한 뒤 그 식당으로 작업한다.
+        BlockEditorProjectStorage.CreateProject(projectName);
 
         Debug.Log("���� �Ϸ� : " + projectName);
 

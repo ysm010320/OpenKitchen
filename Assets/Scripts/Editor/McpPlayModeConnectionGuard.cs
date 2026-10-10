@@ -1,4 +1,6 @@
-#if UNITY_EDITOR
+// MCP 패키지 어셈블리는 아래 심볼이 모두 정의돼 있을 때만 컴파일되므로 같은 조건으로 감쌉니다.
+// (패키지 업데이트 직후 의존성 복원 전에는 심볼이 없어 이 스크립트가 컴파일 에러를 내는 것을 방지)
+#if UNITY_EDITOR && UNITY_MCP_READY && UNITY_MCP_DEPS_6
 using UnityEditor;
 using com.IvanMurzak.Unity.MCP;
 
