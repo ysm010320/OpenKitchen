@@ -81,7 +81,7 @@ public class NewGameCreator : MonoBehaviour
         Color pageColor = WizardSkin.Surface;
         Color panelColor = WizardSkin.Surface;
         Color goldColor = WizardSkin.SubSurface;
-        Color inputColor = WizardSkin.Surface;
+        Color inputColor = WizardSkin.Field;
         Color greenColor = WizardSkin.Blue;
 
         Transform panelRoot = FindCommonAncestor(
@@ -113,6 +113,15 @@ public class NewGameCreator : MonoBehaviour
                         : null;
                     if (header != null) header.color = goldColor;
                 }
+                else if (value == "Preset")
+                {
+                    label.text = "프리셋";
+                    label.color = WizardSkin.Ink;
+                    Image header = label.transform.parent != null
+                        ? label.transform.parent.GetComponent<Image>()
+                        : null;
+                    if (header != null) header.color = goldColor;
+                }
                 else if (value.Contains("식당 이름"))
                 {
                     label.color = WizardSkin.Ink;
@@ -124,8 +133,9 @@ public class NewGameCreator : MonoBehaviour
             FindObjectsInactive.Include,
             FindObjectsSortMode.None))
         {
-            if (label.text.Trim() != "Custom") continue;
-            label.text = "새 식당 만들기";
+            string value = label.text.Trim();
+            if (value != "Custom" && value != "Preset") continue;
+            label.text = value == "Custom" ? "새 식당 만들기" : "프리셋";
             label.color = WizardSkin.Ink;
             Image header = label.transform.parent != null
                 ? label.transform.parent.GetComponent<Image>()

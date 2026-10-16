@@ -30,6 +30,15 @@ public class AccordionController : MonoBehaviour
         buttonCustom.onClick.AddListener(ToggleCustom);
         buttonPreset.onClick.AddListener(TogglePreset);
         buttonClose.onClick.AddListener(() => newGamePanel.SetActive(false));
+    }
+
+    private void OnEnable()
+    {
+        // 새로 만들기를 다시 열 때마다 이전에 펼쳐 둔 칸이 남지 않게 바로 접는다.
+        if (customCoroutine != null) StopCoroutine(customCoroutine);
+        if (presetCoroutine != null) StopCoroutine(presetCoroutine);
+        customCoroutine = null;
+        presetCoroutine = null;
 
         InitializeClosed(customFields);
         InitializeClosed(presetFields);

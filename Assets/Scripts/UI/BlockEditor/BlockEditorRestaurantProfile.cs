@@ -42,6 +42,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         public string name;
         public int price;
+        public float foodCostRatio;
         public List<MenuIngredientEntry> ingredients = new List<MenuIngredientEntry>();
     }
 
@@ -49,6 +50,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private class MenuCatalog
     {
         public List<MenuEntry> items = new List<MenuEntry>();
+        public List<MenuEntry> archived = new List<MenuEntry>();
     }
 
     private TMP_InputField restaurantNameInput;
@@ -56,6 +58,12 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private readonly List<TMP_InputField> menuPriceInputs = new List<TMP_InputField>();
     private Transform menuRowsParent;
     private GameObject menuRowTemplate;
+    private readonly List<MenuEntry> archivedMenus = new List<MenuEntry>();
+    private Transform menuArchiveContent;
+    private GameObject menuArchiveEmpty;
+    private GameObject menuArchiveViewport;
+    private TMP_FontAsset menuFont;
+    private Material menuFontMaterial;
     private Transform ingredBox;
     private GameObject ingredPanelTemplate;
     private GameObject ingredBlocker;
@@ -89,6 +97,31 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private const string WeightInputName = "weight_inputField";
     private const string CostRecImageName = "Cost_Rec_Image";
     private const string FoodCostRatioLabelName = "FoodCostRatioLabel";
+    private const string IngredScrollPanelName = "Ingred_Scroll_Panel";
+    private const string IngredTabBarName = "IngredTabBar";
+    private const string IngredMaterialsTabName = "IngredMaterialsTab";
+    private const string IngredCostTabName = "IngredCostTab";
+    private const string IngredCostPageName = "IngredCostPage";
+    private const string FoodCostRatioSliderName = "FoodCostRatioSlider";
+    private const string FoodCostRatioValueName = "FoodCostRatioValue";
+    private const string IngredAlertListName = "IngredAlertList";
+    private const string PriceAlertRowName = "PriceAlertRow";
+    private const string FoodCostRatioAlertRowName = "FoodCostRatioAlertRow";
+    private const float IngredTabBarTop = 10f;
+    private const float IngredTabBarHeight = 36f;
+    private const string HiddenMenuRowTemplateName = "MenuRowTemplateHidden";
+    private const string HiddenIngredPanelTemplateName = "IngredPanelTemplateHidden";
+    private const string MenuTabBarName = "MenuTabBar";
+    private const string MenuListTabName = "MenuListTab";
+    private const string MenuArchiveTabName = "MenuArchiveTab";
+    private const string MenuArchivePageName = "MenuArchivePage";
+    private const string MenuArchiveClearButtonName = "MenuArchiveClearButton";
+    private const string MenuPanelName = "Menu_Panel";
+    private const float MenuTabBarTop = 8f;
+    private const float MenuTabBarHeight = 32f;
+    private const float MenuDeleteButtonTop = 44f;
+    private const float MenuListTopInset = 78f;
+    private const float MenuArchiveSideInset = 16f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallInBlockEditor()
@@ -188,6 +221,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         FindAndBindMenuInputs();
         BindMenuRowButtons();
         EnsureMenuLimitLabel();
+        EnsureMenuArchiveUi();
 
         if (restaurantNameInput != null)
             restaurantNameInput.onValueChanged.AddListener(_ => OnProfileFieldChanged());
@@ -345,10 +379,13 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             {
                 name = menuName,
                 price = Mathf.Max(0, price),
+                foodCostRatio = ReadFoodCostRatio(GetIngredPanelAt(rowIndex)),
                 ingredients = CollectIngredients(GetIngredPanelAt(rowIndex))
             });
             rowIndex++;
         }
+
+        catalog.archived = new List<MenuEntry>(archivedMenus);
         return catalog;
     }
 
@@ -361,11 +398,20 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 PlayerPrefs.GetString(RestaurantNameKey, restaurantNameInput.text));
 
         string json = PlayerPrefs.GetString(MenuCatalogKey, string.Empty);
-        if (string.IsNullOrWhiteSpace(json)) return;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            ApplyBuiltinMenus();
+            return;
+        }
         MenuCatalog catalog = JsonUtility.FromJson<MenuCatalog>(json);
-        if (catalog == null || catalog.items == null) return;
+        if (catalog == null)
+            return;
+        if (catalog.items == null)
+            catalog.items = new List<MenuEntry>();
 
-        int targetRows = Mathf.Clamp(Mathf.Max(1, catalog.items.Count), 1, MaxMenuRows);
+        ReplaceArchivedMenus(catalog.archived);
+
+        int targetRows = Mathf.Clamp(catalog.items.Count, 0, MaxMenuRows);
         EnsureMenuRowCount(targetRows);
         FindAndBindMenuInputs();
 
@@ -379,12 +425,14 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 nameInput?.SetTextWithoutNotify(catalog.items[rowIndex].name ?? string.Empty);
                 priceInput?.SetTextWithoutNotify(catalog.items[rowIndex].price.ToString());
                 ApplyIngredientsToPanel(ingredPanel, catalog.items[rowIndex].ingredients);
+                ApplyFoodCostRatio(ingredPanel, catalog.items[rowIndex].foodCostRatio);
             }
             else
             {
                 nameInput?.SetTextWithoutNotify(string.Empty);
                 priceInput?.SetTextWithoutNotify(string.Empty);
                 ApplyIngredientsToPanel(ingredPanel, null);
+                ApplyFoodCostRatio(ingredPanel, 0f);
             }
             rowIndex++;
         }
@@ -394,6 +442,82 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             StartCoroutine(WarmUpInactiveIngredPanels());
             SchedulePriceRecommend();
         }
+
+        EnsureMenuArchiveUi();
+        ShowMenuArchive(false);
+        RefreshMenuArchiveList();
+    }
+
+    private void ApplyBuiltinMenus()
+    {
+        ReplaceArchivedMenus(null);
+        EnsureMenuRowCount(2);
+        EnsureIngredPanelCount(2);
+        FindAndBindMenuInputs();
+        FillIngredDropdowns();
+
+        List<Transform> rows = new List<Transform>(GetMenuRows());
+        ApplyBuiltinMenu(rows, 0, "갈비김치찌개", 10000, BuiltinStewIngredients());
+        ApplyBuiltinMenu(rows, 1, "공기밥", 1000, null);
+
+        if (isActiveAndEnabled && Application.isPlaying)
+        {
+            StartCoroutine(WarmUpInactiveIngredPanels());
+            SchedulePriceRecommend();
+        }
+
+        EnsureMenuArchiveUi();
+        ShowMenuArchive(false);
+        RefreshMenuArchiveList();
+    }
+
+    private void ApplyBuiltinMenu(
+        List<Transform> rows, int index, string menuName, int price, List<MenuIngredientEntry> ingredients)
+    {
+        if (index < 0 || index >= rows.Count)
+            return;
+
+        TryGetRowInputs(rows[index], out TMP_InputField nameInput, out TMP_InputField priceInput);
+        nameInput?.SetTextWithoutNotify(menuName);
+        priceInput?.SetTextWithoutNotify(price.ToString());
+        Transform panel = GetIngredPanelAt(index);
+        ApplyIngredientsToPanel(panel, ingredients);
+        ApplyFoodCostRatio(panel, 0.30f);
+    }
+
+    private static List<MenuIngredientEntry> BuiltinStewIngredients()
+    {
+        return new List<MenuIngredientEntry>
+        {
+            new MenuIngredientEntry
+            {
+                displayName = "돼지 갈비",
+                source = "LIVESTOCK",
+                itemCd = "28",
+                grams = 200f
+            },
+            new MenuIngredientEntry
+            {
+                displayName = "배추",
+                source = "KAMIS",
+                itemCd = "211",
+                grams = 130f
+            },
+            new MenuIngredientEntry
+            {
+                displayName = "양파",
+                source = "KAMIS",
+                itemCd = "245",
+                grams = 30f
+            },
+            new MenuIngredientEntry
+            {
+                displayName = "파",
+                source = "KAMIS",
+                itemCd = "246",
+                grams = 20f
+            }
+        };
     }
 
     private void BindSaveAndRunButtons()
@@ -417,14 +541,49 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void ResolveMenuRowsParent()
     {
-        if (menuRowsParent != null && menuRowTemplate != null) return;
-
-        Transform template = FindTransformByName(MenuRowObjectName);
-        if (template != null)
+        if (menuRowsParent == null || menuRowTemplate == null)
         {
-            menuRowTemplate = template.gameObject;
-            menuRowsParent = template.parent;
+            Transform template = FindTransformByName(MenuRowObjectName);
+            if (template != null)
+            {
+                menuRowTemplate = template.gameObject;
+                menuRowsParent = template.parent;
+            }
         }
+
+        EnsureHiddenMenuRowTemplate();
+    }
+
+    // 보이는 줄을 모두 지우면 복제 원본까지 사라지므로, 시작 때 원본을 숨겨 둔다.
+    private void EnsureHiddenMenuRowTemplate()
+    {
+        if (menuRowsParent == null)
+            return;
+
+        Transform existing = menuRowsParent.Find(HiddenMenuRowTemplateName);
+        if (existing == null)
+        {
+            Transform visible = null;
+            foreach (Transform row in GetMenuRows())
+            {
+                visible = row;
+                break;
+            }
+
+            if (visible == null)
+                return;
+
+            bool wasActive = visible.gameObject.activeSelf;
+            visible.gameObject.SetActive(false);
+            GameObject hidden = Instantiate(visible.gameObject, menuRowsParent);
+            hidden.name = HiddenMenuRowTemplateName;
+            hidden.SetActive(false);
+            visible.gameObject.SetActive(wasActive);
+            existing = hidden.transform;
+        }
+
+        menuRowTemplate = existing.gameObject;
+        menuRowTemplate.SetActive(false);
     }
 
     private void BindMenuRowButtons()
@@ -454,6 +613,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void AddMenuRow()
     {
+        EnsureMenuRowsParentResolved();
+        ResolveIngredRefs();
         if (CountMenuRows() >= MaxMenuRows)
         {
             Debug.Log("[식당 메뉴] 메뉴는 최대 5개까지 추가할 수 있습니다.");
@@ -467,18 +628,107 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void RemoveMenuRow()
     {
-        if (CountMenuRows() <= 1) return;
+        EnsureMenuRowsParentResolved();
+        ResolveIngredRefs();
+        if (CountMenuRows() <= 0)
+            return;
+
         CloseIngredPanel();
+        ArchiveLastMenuRow();
         RemoveLastMenuRowInternal();
+        RefreshMenuArchiveList();
         Invoke(nameof(RefreshAfterRowRemoved), 0f);
+    }
+
+    private void ArchiveLastMenuRow()
+    {
+        List<Transform> rows = new List<Transform>(GetMenuRows());
+        if (rows.Count == 0)
+            return;
+
+        int index = rows.Count - 1;
+        TryGetRowInputs(rows[index], out TMP_InputField nameInput, out TMP_InputField priceInput);
+        int price = 0;
+        if (priceInput != null)
+            int.TryParse(priceInput.text.Trim(), out price);
+
+        Transform panel = GetIngredPanelAt(index);
+        archivedMenus.Insert(0, new MenuEntry
+        {
+            name = nameInput != null ? nameInput.text.Trim() : string.Empty,
+            price = Mathf.Max(0, price),
+            foodCostRatio = ReadFoodCostRatio(panel),
+            ingredients = CollectIngredients(panel)
+        });
+    }
+
+    private void RestoreArchivedMenu(int index)
+    {
+        if (index < 0 || index >= archivedMenus.Count)
+            return;
+        if (CountMenuRows() >= MaxMenuRows)
+        {
+            Debug.Log("[식당 메뉴] 메뉴는 최대 5개까지 추가할 수 있습니다.");
+            RefreshMenuArchiveList();
+            return;
+        }
+
+        MenuEntry entry = archivedMenus[index];
+        archivedMenus.RemoveAt(index);
+
+        int before = CountMenuRows();
+        AddMenuRowInternal(clearInputs: true);
+        if (CountMenuRows() == before)
+        {
+            archivedMenus.Insert(index, entry);
+            RefreshMenuArchiveList();
+            return;
+        }
+
+        FindAndBindMenuInputs();
+        ApplyMenuEntry(CountMenuRows() - 1, entry);
+        ShowMenuArchive(false);
+        RefreshAfterRowRemoved();
+        RefreshMenuArchiveList();
+    }
+
+    private void ApplyMenuEntry(int rowIndex, MenuEntry entry)
+    {
+        if (entry == null)
+            return;
+
+        List<Transform> rows = new List<Transform>(GetMenuRows());
+        if (rowIndex < 0 || rowIndex >= rows.Count)
+            return;
+
+        TryGetRowInputs(rows[rowIndex], out TMP_InputField nameInput, out TMP_InputField priceInput);
+        nameInput?.SetTextWithoutNotify(entry.name ?? string.Empty);
+        priceInput?.SetTextWithoutNotify(Mathf.Max(0, entry.price).ToString());
+        Transform panel = GetIngredPanelAt(rowIndex);
+        ApplyIngredientsToPanel(panel, entry.ingredients);
+        ApplyFoodCostRatio(panel, entry.foodCostRatio);
+    }
+
+    private void ReplaceArchivedMenus(List<MenuEntry> source)
+    {
+        archivedMenus.Clear();
+        if (source == null)
+            return;
+
+        foreach (MenuEntry entry in source)
+        {
+            if (entry != null)
+                archivedMenus.Add(entry);
+        }
     }
 
     private void EnsureMenuRowCount(int targetCount)
     {
         EnsureMenuRowsParentResolved();
+        ResolveIngredRefs();
         if (menuRowTemplate == null || menuRowsParent == null) return;
 
-        targetCount = Mathf.Clamp(targetCount, 1, MaxMenuRows);
+        targetCount = Mathf.Clamp(targetCount, 0, MaxMenuRows);
 
         // Destroy()는 실제 자식 제거를 프레임 종료 시점까지 지연시키므로,
         // CountMenuRows()를 조건으로 사용하는 while 루프는 같은 프레임 안에서
@@ -504,6 +754,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         GameObject row = Instantiate(menuRowTemplate, menuRowsParent);
         row.name = MenuRowObjectName;
+        row.SetActive(true);
+        row.transform.SetAsLastSibling();
         if (clearInputs)
         {
             foreach (TMP_InputField input in row.GetComponentsInChildren<TMP_InputField>(true))
@@ -626,6 +878,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             }
         }
 
+        EnsureHiddenIngredTemplate();
         EnsureIngredBlocker();
 
         foreach (Transform panel in GetIngredPanels())
@@ -711,6 +964,37 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         }
 
         return null;
+    }
+
+    private void EnsureHiddenIngredTemplate()
+    {
+        if (ingredBox == null)
+            return;
+
+        Transform existing = ingredBox.Find(HiddenIngredPanelTemplateName);
+        if (existing == null)
+        {
+            Transform visible = null;
+            foreach (Transform panel in GetIngredPanels())
+            {
+                visible = panel;
+                break;
+            }
+
+            if (visible == null)
+                return;
+
+            bool wasActive = visible.gameObject.activeSelf;
+            visible.gameObject.SetActive(false);
+            GameObject hidden = Instantiate(visible.gameObject, ingredBox);
+            hidden.name = HiddenIngredPanelTemplateName;
+            hidden.SetActive(false);
+            visible.gameObject.SetActive(wasActive);
+            existing = hidden.transform;
+        }
+
+        ingredPanelTemplate = existing.gameObject;
+        ingredPanelTemplate.SetActive(false);
     }
 
     private void EnsureIngredBlocker()
@@ -1012,6 +1296,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         target.gameObject.SetActive(true);
         EnsureIngredPanelOutsideClickClose(target);
         BindIngredPanelControls(target);
+        ShowIngredTab(target, true);
         if (ingredBox != null)
             ingredBox.SetAsLastSibling();
     }
@@ -1297,7 +1582,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (panel == null)
             return;
 
-        EnsureFoodCostRatioLabel(panel);
+        EnsureIngredTabs(panel);
         EnsureIngredRowCount(panel, Mathf.Max(1, CountIngredRows(panel)));
 
         Button addButton = FindNamedChild(panel, AddIngredButtonName)?.GetComponent<Button>();
@@ -1560,31 +1845,501 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         return true;
     }
 
-    private void EnsureFoodCostRatioLabel(Transform panel)
+    private void EnsureIngredTabs(Transform panel)
     {
-        if (panel == null || panel.Find(FoodCostRatioLabelName) != null)
+        if (panel == null)
             return;
 
-        Transform remove = FindNamedChild(panel, RemoveIngredButtonName);
-        if (remove == null)
-            return;
+        Transform leftover = panel.Find(FoodCostRatioLabelName);
+        if (leftover != null)
+            DestroyUiObject(leftover.gameObject);
 
-        GameObject labelObject = new GameObject(FoodCostRatioLabelName);
-        labelObject.transform.SetParent(panel, false);
+        bool created = panel.Find(IngredTabBarName) == null;
+        if (created)
+        {
+            ReserveSpaceBelowIngredTabs(panel);
+            CreateIngredTabBar(panel);
+            CreateIngredCostPage(panel);
+            ShowIngredTab(panel, true);
+        }
 
-        RectTransform rect = labelObject.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 1f);
-        rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-40f, -5f);
-        rect.sizeDelta = new Vector2(150f, 28f);
+        WireIngredTabs(panel);
+
+        Transform border = panel.Find("SkinBorder");
+        if (border != null)
+            border.SetAsLastSibling();
+    }
+
+    private static void ReserveSpaceBelowIngredTabs(Transform panel)
+    {
+        float tabBlock = IngredTabBarTop + IngredTabBarHeight + 8f;
+
+        if (FindNamedChild(panel, RemoveIngredButtonName) is RectTransform remove)
+        {
+            Vector2 pos = remove.anchoredPosition;
+            remove.anchoredPosition = new Vector2(pos.x, pos.y - tabBlock);
+        }
+
+        if (FindNamedChild(panel, IngredScrollPanelName) is RectTransform scroll &&
+            scroll.anchorMin.y <= 0.01f && scroll.anchorMax.y >= 0.99f)
+        {
+            Vector2 size = scroll.sizeDelta;
+            Vector2 pos = scroll.anchoredPosition;
+            scroll.sizeDelta = new Vector2(size.x, size.y - tabBlock);
+            scroll.anchoredPosition = new Vector2(pos.x, pos.y - tabBlock * 0.5f);
+        }
+    }
+
+    private void CreateIngredTabBar(Transform panel)
+    {
+        GameObject bar = new GameObject(IngredTabBarName, typeof(RectTransform));
+        bar.transform.SetParent(panel, false);
+        RectTransform rect = bar.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -IngredTabBarTop);
+        rect.sizeDelta = new Vector2(-24f, IngredTabBarHeight);
+        IgnoreUiLayout(bar);
+
+        CreateIngredTabButton(bar.transform, IngredMaterialsTabName, "재료", 0f, 0.5f);
+        CreateIngredTabButton(bar.transform, IngredCostTabName, "원가율", 0.5f, 1f);
+    }
+
+    private Button CreateIngredTabButton(
+        Transform bar, string objectName, string caption, float anchorMinX, float anchorMaxX)
+    {
+        GameObject obj = new GameObject(
+            objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        obj.transform.SetParent(bar, false);
+
+        RectTransform rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(anchorMinX, 0f);
+        rect.anchorMax = new Vector2(anchorMaxX, 1f);
+        rect.offsetMin = new Vector2(anchorMinX <= 0f ? 0f : 4f, 0f);
+        rect.offsetMax = new Vector2(anchorMaxX >= 1f ? 0f : -4f, 0f);
+
+        Image image = obj.GetComponent<Image>();
+        image.color = WizardSkin.Field;
+        WizardSkin.MakeRounded(image, 8);
+
+        Button button = obj.GetComponent<Button>();
+        WizardSkin.TintTransition(button);
+
+        GameObject labelObject = new GameObject("Label", typeof(RectTransform));
+        labelObject.transform.SetParent(obj.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
 
         TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
-        label.text = "원가율 30%";
-        label.fontSize = 17f;
-        label.alignment = TextAlignmentOptions.MidlineRight;
-        label.color = new Color(0.2f, 0.26f, 0.35f, 1f);
+        label.text = caption;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = WizardSkin.Ink;
         label.raycastTarget = false;
+        ApplyPanelFont(bar.parent, label, 16f);
+        return button;
+    }
+
+    private void CreateIngredCostPage(Transform panel)
+    {
+        GameObject page = new GameObject(IngredCostPageName, typeof(RectTransform));
+        page.transform.SetParent(panel, false);
+        RectTransform rect = page.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        float top = IngredTabBarTop + IngredTabBarHeight + 16f;
+        rect.offsetMin = new Vector2(16f, 20f);
+        rect.offsetMax = new Vector2(-16f, -top);
+        IgnoreUiLayout(page);
+
+        TextMeshProUGUI title = CreateIngredPageText(panel, page.transform, "FoodCostRatioTitle", "원가율");
+        PlaceTop(title.rectTransform, 0f, 22f);
+        title.fontSize = 15f;
+        title.color = WizardSkin.InkSub;
+        title.alignment = TextAlignmentOptions.Center;
+
+        TextMeshProUGUI value = CreateIngredPageText(panel, page.transform, FoodCostRatioValueName, "30%");
+        PlaceTop(value.rectTransform, 26f, 36f);
+        value.fontSize = 28f;
+        value.fontStyle = FontStyles.Bold;
+        value.color = WizardSkin.Ink;
+        value.alignment = TextAlignmentOptions.Center;
+
+        CreateFoodCostRatioSlider(page.transform);
+
+        TextMeshProUGUI reasonHeading = CreateIngredPageText(panel, page.transform, "FoodCostRatioReasonHeading", "알림");
+        PlaceTop(reasonHeading.rectTransform, 112f, 22f);
+        reasonHeading.fontSize = 15f;
+        reasonHeading.color = WizardSkin.InkSub;
+        reasonHeading.alignment = TextAlignmentOptions.MidlineLeft;
+
+        CreateIngredAlertList(page.transform);
+
+        page.SetActive(false);
+    }
+
+    private void CreateFoodCostRatioSlider(Transform page)
+    {
+        GameObject sliderObject = new GameObject(
+            FoodCostRatioSliderName, typeof(RectTransform), typeof(Slider));
+        sliderObject.transform.SetParent(page, false);
+        RectTransform sliderRect = sliderObject.GetComponent<RectTransform>();
+        PlaceTop(sliderRect, 72f, 28f);
+
+        Image background = CreateSliderGraphic(sliderObject.transform, "Background", WizardSkin.Field, 6);
+        Stretch(background.rectTransform, 0f, 0f, 8f, 8f);
+
+        GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
+        fillArea.transform.SetParent(sliderObject.transform, false);
+        Stretch(fillArea.GetComponent<RectTransform>(), 0f, 0f, 8f, 8f);
+
+        Image fill = CreateSliderGraphic(fillArea.transform, "Fill", WizardSkin.Blue, 6);
+        RectTransform fillRect = fill.rectTransform;
+        fillRect.anchorMin = Vector2.zero;
+        fillRect.anchorMax = new Vector2(0f, 1f);
+        fillRect.offsetMin = Vector2.zero;
+        fillRect.offsetMax = Vector2.zero;
+
+        GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+        handleArea.transform.SetParent(sliderObject.transform, false);
+        Stretch(handleArea.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+
+        Image handle = CreateSliderGraphic(handleArea.transform, "Handle", Color.white, 10);
+        RectTransform handleRect = handle.rectTransform;
+        handleRect.anchorMin = new Vector2(0f, 0.5f);
+        handleRect.anchorMax = new Vector2(0f, 0.5f);
+        handleRect.sizeDelta = new Vector2(18f, 18f);
+        handleRect.anchoredPosition = Vector2.zero;
+
+        Slider slider = sliderObject.GetComponent<Slider>();
+        slider.fillRect = fillRect;
+        slider.handleRect = handleRect;
+        slider.targetGraphic = handle;
+        slider.direction = Slider.Direction.LeftToRight;
+        slider.minValue = 10f;
+        slider.maxValue = 60f;
+        slider.wholeNumbers = true;
+        slider.SetValueWithoutNotify(30f);
+        fill.raycastTarget = false;
+    }
+
+    private static Image CreateSliderGraphic(Transform parent, string objectName, Color color, int radius)
+    {
+        GameObject obj = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        obj.transform.SetParent(parent, false);
+        Image image = obj.GetComponent<Image>();
+        image.color = color;
+        WizardSkin.MakeRounded(image, radius);
+        return image;
+    }
+
+    private void WireIngredTabs(Transform panel)
+    {
+        Button materials = FindNamedChild(panel, IngredMaterialsTabName)?.GetComponent<Button>();
+        if (materials != null)
+        {
+            materials.onClick.RemoveAllListeners();
+            Transform captured = panel;
+            materials.onClick.AddListener(() => ShowIngredTab(captured, true));
+            AudioManager.BindButtonClick(materials);
+        }
+
+        Button cost = FindNamedChild(panel, IngredCostTabName)?.GetComponent<Button>();
+        if (cost != null)
+        {
+            cost.onClick.RemoveAllListeners();
+            Transform captured = panel;
+            cost.onClick.AddListener(() => ShowIngredTab(captured, false));
+            AudioManager.BindButtonClick(cost);
+        }
+
+        Slider slider = FindNamedChild(panel, FoodCostRatioSliderName)?.GetComponent<Slider>();
+        if (slider != null)
+        {
+            slider.onValueChanged.RemoveAllListeners();
+            Transform captured = panel;
+            slider.onValueChanged.AddListener(value =>
+            {
+                SetFoodCostRatioValueText(captured, value);
+                OnIngredDataChanged();
+            });
+        }
+    }
+
+    private void ShowIngredTab(Transform panel, bool materials)
+    {
+        if (panel == null)
+            return;
+
+        if (!materials)
+            HideOpenIngredDropdowns();
+
+        SetDirectChildActive(panel, IngredScrollPanelName, materials);
+        SetDirectChildActive(panel, AddIngredButtonName, materials);
+        SetDirectChildActive(panel, RemoveIngredButtonName, materials);
+        SetDirectChildActive(panel, IngredCostPageName, !materials);
+        StyleIngredTab(panel, IngredMaterialsTabName, materials);
+        StyleIngredTab(panel, IngredCostTabName, !materials);
+    }
+
+    public void SetFoodCostRatioReasons(Transform panel, IEnumerable<string> texts)
+    {
+        if (panel == null)
+            return;
+
+        EnsureIngredTabs(panel);
+        Transform list = FindNamedChild(panel, IngredAlertListName);
+        if (list == null)
+            return;
+
+        RemoveAlertRows(list, FoodCostRatioAlertRowName);
+        if (texts != null)
+        {
+            foreach (string text in texts)
+            {
+                if (string.IsNullOrWhiteSpace(text))
+                    continue;
+                CreateAlertRow(panel, list, FoodCostRatioAlertRowName, WizardSkin.Blue, text.Trim());
+            }
+        }
+
+        RebuildAlertList(list);
+    }
+
+    private void SetPriceAdjustAlert(Transform panel, float menuCost, float foodCostRatio)
+    {
+        if (panel == null)
+            return;
+
+        EnsureIngredTabs(panel);
+        Transform list = FindNamedChild(panel, IngredAlertListName);
+        if (list == null)
+            return;
+
+        RemoveAlertRows(list, PriceAlertRowName);
+        float floor = MenuPriceRecommender.CostFloor(menuCost, foodCostRatio);
+        if (menuCost > 0f && floor > 0f)
+        {
+            int recommended = Mathf.CeilToInt(floor);
+            int costWon = Mathf.Max(1, Mathf.RoundToInt(menuCost));
+            int percent = Mathf.RoundToInt(NormalizeFoodCostRatio(foodCostRatio) * 100f);
+            string costText = FormatWon(costWon);
+            string recommendedText = FormatWon(recommended);
+            string text = "<b>" + costText + " ÷ " + percent + "% = " + recommendedText + "</b>\n" +
+                "현재 계산된 값은 " + recommendedText + "입니다. " + recommendedText + " 이상을 추천합니다.";
+            Transform row = CreateAlertRow(panel, list, PriceAlertRowName, WizardSkin.Red, text);
+            row.SetAsFirstSibling();
+        }
+
+        RebuildAlertList(list);
+    }
+
+    private void SetRecommendedFoodCostRatioAlert(
+        Transform panel, float ratio, string dominantSource, string dominantItemCd)
+    {
+        if (panel == null)
+            return;
+
+        if (ratio <= 0f)
+        {
+            SetFoodCostRatioReasons(panel, null);
+            return;
+        }
+
+        int percent = Mathf.RoundToInt(ratio * 100f);
+        int groupPercent = Mathf.RoundToInt(
+            IngredientDatabase.RecommendedFoodCostRatio(dominantSource, dominantItemCd) * 100f);
+        string text = IngredientDatabase.RecommendedFoodCostReason(dominantSource, dominantItemCd);
+        if (percent != groupPercent)
+            text += " 다른 재료까지 반영하면 " + percent + "%를 추천해요.";
+        SetFoodCostRatioReasons(panel, new[] { text });
+    }
+
+    private void CreateIngredAlertList(Transform page)
+    {
+        GameObject listObject = new GameObject(IngredAlertListName, typeof(RectTransform));
+        listObject.transform.SetParent(page, false);
+        RectTransform rect = listObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = new Vector2(0f, -140f);
+
+        VerticalLayoutGroup layout = listObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 12f;
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+    }
+
+    private Transform CreateAlertRow(
+        Transform panel, Transform list, string rowName, Color iconColor, string text)
+    {
+        GameObject row = new GameObject(rowName, typeof(RectTransform));
+        row.transform.SetParent(list, false);
+
+        float textWidth = 220f;
+        TextMeshProUGUI measure = CreateIngredPageText(panel, row.transform, "Text", text);
+        measure.fontSize = 15f;
+        Vector2 preferred = measure.GetPreferredValues(text, textWidth, 0f);
+        float rowHeight = Mathf.Max(22f, preferred.y);
+
+        LayoutElement rowElement = row.AddComponent<LayoutElement>();
+        rowElement.preferredHeight = rowHeight;
+        rowElement.flexibleWidth = 1f;
+
+        HorizontalLayoutGroup rowLayout = row.AddComponent<HorizontalLayoutGroup>();
+        rowLayout.spacing = 8f;
+        rowLayout.childAlignment = TextAnchor.UpperLeft;
+        rowLayout.childControlWidth = true;
+        rowLayout.childControlHeight = true;
+        rowLayout.childForceExpandWidth = false;
+        rowLayout.childForceExpandHeight = false;
+
+        GameObject iconSlot = new GameObject("Icon", typeof(RectTransform), typeof(LayoutElement));
+        iconSlot.transform.SetParent(row.transform, false);
+        iconSlot.transform.SetAsFirstSibling();
+        LayoutElement iconLayout = iconSlot.GetComponent<LayoutElement>();
+        iconLayout.preferredWidth = 22f;
+        iconLayout.minWidth = 22f;
+        iconLayout.flexibleWidth = 0f;
+
+        GameObject icon = new GameObject("Circle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        icon.transform.SetParent(iconSlot.transform, false);
+        RectTransform iconRect = icon.GetComponent<RectTransform>();
+        iconRect.anchorMin = new Vector2(0f, 1f);
+        iconRect.anchorMax = new Vector2(0f, 1f);
+        iconRect.pivot = new Vector2(0f, 1f);
+        iconRect.anchoredPosition = Vector2.zero;
+        iconRect.sizeDelta = new Vector2(22f, 22f);
+        Image iconImage = icon.GetComponent<Image>();
+        iconImage.sprite = WizardSkin.Circle();
+        iconImage.type = Image.Type.Simple;
+        iconImage.preserveAspect = true;
+        iconImage.color = iconColor;
+        iconImage.raycastTarget = false;
+
+        GameObject markObject = new GameObject("Mark", typeof(RectTransform));
+        markObject.transform.SetParent(icon.transform, false);
+        Stretch(markObject.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+        TextMeshProUGUI mark = markObject.AddComponent<TextMeshProUGUI>();
+        mark.text = "i";
+        mark.alignment = TextAlignmentOptions.Center;
+        mark.color = Color.white;
+        mark.raycastTarget = false;
+        ApplyPanelFont(panel, mark, 14f);
+        mark.fontStyle = FontStyles.Bold;
+
+        measure.color = WizardSkin.Ink;
+        measure.alignment = TextAlignmentOptions.TopLeft;
+        measure.textWrappingMode = TextWrappingModes.Normal;
+        measure.overflowMode = TextOverflowModes.Overflow;
+        LayoutElement textLayout = measure.gameObject.AddComponent<LayoutElement>();
+        textLayout.flexibleWidth = 1f;
+        textLayout.minWidth = 120f;
+        textLayout.preferredWidth = textWidth;
+        textLayout.preferredHeight = rowHeight;
+
+        return row.transform;
+    }
+
+    private static void RemoveAlertRows(Transform list, string rowName)
+    {
+        if (list == null)
+            return;
+
+        for (int i = list.childCount - 1; i >= 0; i--)
+        {
+            Transform child = list.GetChild(i);
+            if (child.name != rowName)
+                continue;
+            child.SetParent(null, false);
+            DestroyUiObject(child.gameObject);
+        }
+    }
+
+    private static void RebuildAlertList(Transform list)
+    {
+        if (list is RectTransform rect)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
+    }
+
+    private static string FormatWon(int won)
+    {
+        return won.ToString("N0", CultureInfo.GetCultureInfo("ko-KR")) + "원";
+    }
+
+    private void ApplyFoodCostRatio(Transform panel, float ratio)
+    {
+        if (panel == null)
+            return;
+
+        EnsureIngredTabs(panel);
+        float percent = Mathf.Round(NormalizeFoodCostRatio(ratio) * 100f);
+        Slider slider = FindNamedChild(panel, FoodCostRatioSliderName)?.GetComponent<Slider>();
+        if (slider != null)
+            slider.SetValueWithoutNotify(percent);
+        SetFoodCostRatioValueText(panel, percent);
+    }
+
+    private static float ReadFoodCostRatio(Transform panel)
+    {
+        Slider slider = FindNamedChild(panel, FoodCostRatioSliderName)?.GetComponent<Slider>();
+        if (slider == null)
+            return MenuPriceRecommender.TargetFoodCostRatio;
+        return NormalizeFoodCostRatio(slider.value / 100f);
+    }
+
+    private static float NormalizeFoodCostRatio(float ratio)
+    {
+        if (ratio <= 0f)
+            return MenuPriceRecommender.TargetFoodCostRatio;
+        return Mathf.Clamp(ratio, 0.10f, 0.60f);
+    }
+
+    private static void SetFoodCostRatioValueText(Transform panel, float percent)
+    {
+        TextMeshProUGUI value = FindNamedChild(panel, FoodCostRatioValueName)?.GetComponent<TextMeshProUGUI>();
+        if (value != null)
+            value.text = Mathf.RoundToInt(percent) + "%";
+    }
+
+    private static void StyleIngredTab(Transform panel, string tabName, bool selected)
+    {
+        Transform tab = FindNamedChild(panel, tabName);
+        if (tab == null)
+            return;
+
+        Image image = tab.GetComponent<Image>();
+        if (image != null)
+            image.color = selected ? WizardSkin.Blue : WizardSkin.Field;
+
+        TextMeshProUGUI label = tab.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null)
+            label.color = selected ? Color.white : WizardSkin.Ink;
+    }
+
+    private static TextMeshProUGUI CreateIngredPageText(
+        Transform panel, Transform parent, string objectName, string text)
+    {
+        GameObject obj = new GameObject(objectName, typeof(RectTransform));
+        obj.transform.SetParent(parent, false);
+        TextMeshProUGUI label = obj.AddComponent<TextMeshProUGUI>();
+        label.text = text;
+        label.raycastTarget = false;
+        ApplyPanelFont(panel, label, 16f);
+        return label;
+    }
+
+    private static void ApplyPanelFont(Transform panel, TextMeshProUGUI label, float size)
+    {
+        if (label == null)
+            return;
 
         TextMeshProUGUI caption = FindNamedChild(panel, IngredInputFieldObjectName)
             ?.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -1593,9 +2348,51 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             label.font = caption.font;
             if (caption.fontSharedMaterial != null)
                 label.fontSharedMaterial = caption.fontSharedMaterial;
-            if (caption.fontSize > 0f)
-                label.fontSize = Mathf.Max(15f, caption.fontSize - 2f);
         }
+
+        label.fontSize = size;
+    }
+
+    private static void PlaceTop(RectTransform rect, float top, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -top);
+        rect.sizeDelta = new Vector2(0f, height);
+    }
+
+    private static void Stretch(RectTransform rect, float left, float right, float bottom, float top)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(left, bottom);
+        rect.offsetMax = new Vector2(-right, -top);
+    }
+
+    private static void SetDirectChildActive(Transform panel, string objectName, bool active)
+    {
+        Transform child = panel != null ? panel.Find(objectName) : null;
+        if (child != null)
+            child.gameObject.SetActive(active);
+    }
+
+    private static void IgnoreUiLayout(GameObject obj)
+    {
+        LayoutElement layout = obj.GetComponent<LayoutElement>();
+        if (layout == null)
+            layout = obj.AddComponent<LayoutElement>();
+        layout.ignoreLayout = true;
+    }
+
+    private static void DestroyUiObject(GameObject obj)
+    {
+        if (obj == null)
+            return;
+        if (Application.isPlaying)
+            Destroy(obj);
+        else
+            DestroyImmediate(obj);
     }
 
     private static void RebuildIngredLayout(Transform content)
@@ -1866,6 +2663,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 int.TryParse(priceInput.text.Trim(), out salePrice);
 
             float menuCost = 0f;
+            float weightedRatio = 0f;
+            float dominantCost = 0f;
+            string dominantSource = null;
+            string dominantItemCd = null;
             bool anyValid = false;
             foreach (PendingIngredCost pending in CollectPendingCosts(GetIngredPanelAt(menuIndex)))
             {
@@ -1878,11 +2679,25 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 if (lineCost <= 0f)
                     continue;
                 menuCost += lineCost;
+                weightedRatio += lineCost * IngredientDatabase.RecommendedFoodCostRatio(
+                    pending.source, pending.itemCd);
+                if (lineCost > dominantCost)
+                {
+                    dominantCost = lineCost;
+                    dominantSource = pending.source;
+                    dominantItemCd = pending.itemCd;
+                }
                 anyValid = true;
             }
 
-            bool showUp = anyValid && MenuPriceRecommender.ShouldRecommendUp(salePrice, menuCost);
+            Transform panel = GetIngredPanelAt(menuIndex);
+            float foodCostRatio = ReadFoodCostRatio(panel);
+            bool showUp = anyValid &&
+                MenuPriceRecommender.ShouldRecommendUp(salePrice, menuCost, foodCostRatio);
             SetCostRecVisible(row, showUp);
+            SetPriceAdjustAlert(panel, anyValid ? menuCost : 0f, foodCostRatio);
+            SetRecommendedFoodCostRatioAlert(
+                panel, anyValid ? weightedRatio / menuCost : 0f, dominantSource, dominantItemCd);
             menuIndex++;
         }
     }
@@ -1938,6 +2753,381 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         public string itemCd;
         public float amount;
         public string cacheKey;
+    }
+
+    private void EnsureMenuArchiveUi()
+    {
+        Transform panel = FindTransformByName(MenuPanelName);
+        if (panel == null)
+            return;
+
+        if (panel.Find(MenuTabBarName) == null)
+        {
+            CaptureMenuFont(panel);
+            CreateMenuTabBar(panel);
+            CreateMenuArchivePage(panel);
+            WireMenuTabs(panel);
+            ShowMenuArchive(false);
+
+            Transform border = panel.Find("SkinBorder");
+            if (border != null)
+                border.SetAsLastSibling();
+        }
+
+        if (panel.Find(MenuArchiveClearButtonName) == null)
+        {
+            CaptureMenuFont(panel);
+            CreateMenuArchiveClearButton(panel);
+            Transform border = panel.Find("SkinBorder");
+            if (border != null)
+                border.SetAsLastSibling();
+        }
+
+        LayoutMenuArchiveChrome(panel);
+    }
+
+    private static void LayoutMenuArchiveChrome(Transform panel)
+    {
+        if (panel.Find(MenuTabBarName) is RectTransform bar)
+        {
+            bar.anchorMin = new Vector2(0f, 1f);
+            bar.anchorMax = new Vector2(1f, 1f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.anchoredPosition = new Vector2(0f, -MenuTabBarTop);
+            bar.sizeDelta = new Vector2(-28f, MenuTabBarHeight);
+        }
+
+        if (panel.Find("RemoveMenu_Button") is RectTransform remove)
+            PlaceMenuHeaderButton(remove);
+        if (panel.Find(MenuArchiveClearButtonName) is RectTransform clear)
+            PlaceMenuHeaderButton(clear);
+
+        RectTransform scroll = panel.Find("Scroll_Panel") as RectTransform;
+        if (scroll != null)
+            scroll.offsetMax = new Vector2(scroll.offsetMax.x, -MenuListTopInset);
+
+        if (panel.Find(MenuArchivePageName) is RectTransform page)
+        {
+            float bottom = scroll != null ? scroll.offsetMin.y : 48f;
+            page.anchorMin = Vector2.zero;
+            page.anchorMax = Vector2.one;
+            page.offsetMin = new Vector2(MenuArchiveSideInset, bottom);
+            page.offsetMax = new Vector2(-MenuArchiveSideInset, -MenuListTopInset);
+        }
+    }
+
+    private static void PlaceMenuHeaderButton(RectTransform rect)
+    {
+        if (rect == null)
+            return;
+
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -MenuDeleteButtonTop);
+        rect.sizeDelta = new Vector2(100f, 30f);
+    }
+
+    private void CaptureMenuFont(Transform panel)
+    {
+        if (menuFont != null || panel == null)
+            return;
+
+        TextMeshProUGUI sample = panel.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (sample == null)
+            return;
+
+        menuFont = sample.font;
+        menuFontMaterial = sample.fontSharedMaterial;
+    }
+
+    private void ApplyMenuFont(TextMeshProUGUI label, float size)
+    {
+        if (label == null)
+            return;
+
+        if (menuFont != null)
+        {
+            label.font = menuFont;
+            if (menuFontMaterial != null)
+                label.fontSharedMaterial = menuFontMaterial;
+        }
+
+        label.fontSize = size;
+    }
+
+    private void CreateMenuTabBar(Transform panel)
+    {
+        GameObject bar = new GameObject(MenuTabBarName, typeof(RectTransform));
+        bar.transform.SetParent(panel, false);
+        RectTransform rect = bar.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -MenuTabBarTop);
+        rect.sizeDelta = new Vector2(-28f, MenuTabBarHeight);
+        IgnoreUiLayout(bar);
+
+        CreateIngredTabButton(bar.transform, MenuListTabName, "메뉴", 0f, 0.5f);
+        CreateIngredTabButton(bar.transform, MenuArchiveTabName, "기록", 0.5f, 1f);
+        foreach (TextMeshProUGUI label in bar.GetComponentsInChildren<TextMeshProUGUI>(true))
+            ApplyMenuFont(label, 16f);
+    }
+
+    private void CreateMenuArchiveClearButton(Transform panel)
+    {
+        GameObject obj = new GameObject(
+            MenuArchiveClearButtonName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        obj.transform.SetParent(panel, false);
+        obj.SetActive(false);
+        IgnoreUiLayout(obj);
+
+        Image image = obj.GetComponent<Image>();
+        image.color = WizardSkin.Field;
+        WizardSkin.MakeRounded(image, 8);
+
+        Button button = obj.GetComponent<Button>();
+        WizardSkin.TintTransition(button);
+        button.onClick.AddListener(ClearArchivedMenus);
+        AudioManager.BindButtonClick(button);
+
+        TextMeshProUGUI caption = CreateArchiveLabel(
+            obj.transform, "Label", "비우기", TextAlignmentOptions.Center);
+        RectTransform captionRect = caption.rectTransform;
+        captionRect.anchorMin = Vector2.zero;
+        captionRect.anchorMax = Vector2.one;
+        captionRect.offsetMin = Vector2.zero;
+        captionRect.offsetMax = Vector2.zero;
+        caption.raycastTarget = false;
+    }
+
+    private void ClearArchivedMenus()
+    {
+        if (archivedMenus.Count == 0)
+            return;
+
+        archivedMenus.Clear();
+        RefreshMenuArchiveList();
+        SaveProfile();
+        BlockEditorProjectStorage.ScheduleAutoSave();
+    }
+
+    private void CreateMenuArchivePage(Transform panel)
+    {
+        RectTransform listArea = panel.Find("Scroll_Panel") as RectTransform;
+
+        GameObject page = new GameObject(MenuArchivePageName, typeof(RectTransform));
+        page.transform.SetParent(panel, false);
+        RectTransform pageRect = page.GetComponent<RectTransform>();
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        float bottom = listArea != null ? listArea.offsetMin.y : 48f;
+        pageRect.offsetMin = new Vector2(MenuArchiveSideInset, bottom);
+        pageRect.offsetMax = new Vector2(-MenuArchiveSideInset, -MenuListTopInset);
+        IgnoreUiLayout(page);
+
+        GameObject emptyObject = new GameObject("MenuArchiveEmpty", typeof(RectTransform));
+        emptyObject.transform.SetParent(page.transform, false);
+        RectTransform emptyRect = emptyObject.GetComponent<RectTransform>();
+        emptyRect.anchorMin = Vector2.zero;
+        emptyRect.anchorMax = Vector2.one;
+        emptyRect.offsetMin = Vector2.zero;
+        emptyRect.offsetMax = Vector2.zero;
+        TextMeshProUGUI emptyLabel = emptyObject.AddComponent<TextMeshProUGUI>();
+        emptyLabel.text = "지운 메뉴가 없어요.";
+        emptyLabel.alignment = TextAlignmentOptions.Center;
+        emptyLabel.color = WizardSkin.InkSub;
+        emptyLabel.raycastTarget = false;
+        ApplyMenuFont(emptyLabel, 16f);
+        menuArchiveEmpty = emptyObject;
+
+        GameObject viewport = new GameObject(
+            "Viewport", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(RectMask2D));
+        viewport.transform.SetParent(page.transform, false);
+        RectTransform viewportRect = viewport.GetComponent<RectTransform>();
+        viewportRect.anchorMin = Vector2.zero;
+        viewportRect.anchorMax = Vector2.one;
+        viewportRect.offsetMin = Vector2.zero;
+        viewportRect.offsetMax = Vector2.zero;
+        Image viewportImage = viewport.GetComponent<Image>();
+        viewportImage.color = new Color(0f, 0f, 0f, 0.01f);
+        viewportImage.raycastTarget = true;
+        menuArchiveViewport = viewport;
+
+        GameObject content = new GameObject(
+            "Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+        content.transform.SetParent(viewport.transform, false);
+        RectTransform contentRect = content.GetComponent<RectTransform>();
+        contentRect.anchorMin = new Vector2(0f, 1f);
+        contentRect.anchorMax = new Vector2(1f, 1f);
+        contentRect.pivot = new Vector2(0.5f, 1f);
+        contentRect.anchoredPosition = Vector2.zero;
+        contentRect.sizeDelta = new Vector2(0f, 0f);
+
+        VerticalLayoutGroup layout = content.GetComponent<VerticalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.padding = new RectOffset(4, 4, 4, 4);
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        ContentSizeFitter fitter = content.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        ScrollRect scroll = page.AddComponent<ScrollRect>();
+        scroll.viewport = viewportRect;
+        scroll.content = contentRect;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 24f;
+        menuArchiveContent = content.transform;
+    }
+
+    private void WireMenuTabs(Transform panel)
+    {
+        Button listTab = FindNamedChild(panel, MenuListTabName)?.GetComponent<Button>();
+        if (listTab != null)
+        {
+            listTab.onClick.RemoveAllListeners();
+            listTab.onClick.AddListener(() => ShowMenuArchive(false));
+            AudioManager.BindButtonClick(listTab);
+        }
+
+        Button archiveTab = FindNamedChild(panel, MenuArchiveTabName)?.GetComponent<Button>();
+        if (archiveTab != null)
+        {
+            archiveTab.onClick.RemoveAllListeners();
+            archiveTab.onClick.AddListener(() => ShowMenuArchive(true));
+            AudioManager.BindButtonClick(archiveTab);
+        }
+    }
+
+    private void ShowMenuArchive(bool archive)
+    {
+        Transform panel = FindTransformByName(MenuPanelName);
+        if (panel == null)
+            return;
+
+        SetDirectChildActive(panel, "Scroll_Panel", !archive);
+        SetDirectChildActive(panel, "AddMenu_Button", !archive);
+        SetDirectChildActive(panel, "RemoveMenu_Button", !archive);
+        SetDirectChildActive(panel, MenuArchiveClearButtonName, archive);
+        SetDirectChildActive(panel, "MenuLimitLabel", !archive);
+        SetDirectChildActive(panel, MenuArchivePageName, archive);
+        StyleIngredTab(panel, MenuListTabName, !archive);
+        StyleIngredTab(panel, MenuArchiveTabName, archive);
+
+        if (archive)
+            RefreshMenuArchiveList();
+    }
+
+    private void RefreshMenuArchiveList()
+    {
+        if (menuArchiveContent == null)
+            return;
+
+        for (int i = menuArchiveContent.childCount - 1; i >= 0; i--)
+        {
+            Transform child = menuArchiveContent.GetChild(i);
+            child.SetParent(null, false);
+            DestroyUiObject(child.gameObject);
+        }
+
+        bool empty = archivedMenus.Count == 0;
+        if (menuArchiveEmpty != null)
+            menuArchiveEmpty.SetActive(empty);
+        if (menuArchiveViewport != null)
+            menuArchiveViewport.SetActive(!empty);
+
+        bool canRestore = CountMenuRows() < MaxMenuRows;
+        for (int i = 0; i < archivedMenus.Count; i++)
+            CreateArchiveRow(i, archivedMenus[i], canRestore);
+
+        if (menuArchiveContent is RectTransform contentRect)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
+    }
+
+    private void CreateArchiveRow(int index, MenuEntry entry, bool canRestore)
+    {
+        GameObject row = new GameObject(
+            "ArchiveRow", typeof(RectTransform), typeof(LayoutElement), typeof(HorizontalLayoutGroup));
+        row.transform.SetParent(menuArchiveContent, false);
+
+        LayoutElement rowLayout = row.GetComponent<LayoutElement>();
+        rowLayout.minHeight = 40f;
+        rowLayout.preferredHeight = 40f;
+
+        HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
+        layout.spacing = 8f;
+        layout.padding = new RectOffset(8, 4, 0, 0);
+        layout.childAlignment = TextAnchor.MiddleLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = true;
+
+        string menuName = entry != null ? (entry.name ?? string.Empty).Trim() : string.Empty;
+        int price = entry != null ? Mathf.Max(0, entry.price) : 0;
+
+        TextMeshProUGUI nameLabel = CreateArchiveLabel(row.transform, "Name", menuName, TextAlignmentOptions.MidlineLeft);
+        LayoutElement nameElement = nameLabel.gameObject.AddComponent<LayoutElement>();
+        nameElement.flexibleWidth = 1f;
+        nameElement.minWidth = 40f;
+        nameLabel.overflowMode = TextOverflowModes.Ellipsis;
+        nameLabel.enableWordWrapping = false;
+
+        TextMeshProUGUI priceLabel = CreateArchiveLabel(
+            row.transform, "Price", price.ToString("N0") + "원", TextAlignmentOptions.MidlineRight);
+        LayoutElement priceElement = priceLabel.gameObject.AddComponent<LayoutElement>();
+        priceElement.preferredWidth = 96f;
+        priceElement.minWidth = 72f;
+        priceLabel.enableWordWrapping = false;
+
+        GameObject buttonObject = new GameObject(
+            "RestoreButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(LayoutElement));
+        buttonObject.transform.SetParent(row.transform, false);
+        LayoutElement buttonLayout = buttonObject.GetComponent<LayoutElement>();
+        buttonLayout.preferredWidth = 64f;
+        buttonLayout.minWidth = 64f;
+
+        Image image = buttonObject.GetComponent<Image>();
+        image.color = WizardSkin.Field;
+        WizardSkin.MakeRounded(image, 8);
+
+        Button button = buttonObject.GetComponent<Button>();
+        WizardSkin.TintTransition(button);
+        button.interactable = canRestore;
+        int captured = index;
+        button.onClick.AddListener(() => RestoreArchivedMenu(captured));
+        AudioManager.BindButtonClick(button);
+
+        TextMeshProUGUI caption = CreateArchiveLabel(
+            buttonObject.transform, "Label", "복구", TextAlignmentOptions.Center);
+        RectTransform captionRect = caption.rectTransform;
+        captionRect.anchorMin = Vector2.zero;
+        captionRect.anchorMax = Vector2.one;
+        captionRect.offsetMin = Vector2.zero;
+        captionRect.offsetMax = Vector2.zero;
+        caption.raycastTarget = false;
+    }
+
+    private TextMeshProUGUI CreateArchiveLabel(
+        Transform parent, string objectName, string text, TextAlignmentOptions alignment)
+    {
+        GameObject obj = new GameObject(objectName, typeof(RectTransform));
+        obj.transform.SetParent(parent, false);
+        TextMeshProUGUI label = obj.AddComponent<TextMeshProUGUI>();
+        label.text = text;
+        label.alignment = alignment;
+        label.color = WizardSkin.Ink;
+        label.raycastTarget = false;
+        ApplyMenuFont(label, 16f);
+        return label;
     }
 
     private void EnsureMenuLimitLabel()

@@ -6,6 +6,207 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-10-17)
+
+메인 메뉴 버튼을 한 줄로 세웠다. 위쪽 모서리에 있던 사용법·종료도 같은 줄에 넣었다.
+
+### 메인 메뉴 버튼 (완료)
+
+`PF_Screen_MainMenuPanel`의 `Footer`. 세로 배치, 간격 16, 화면 가운데에서 80px 아래.
+
+| 순서 | 버튼 | 동작 |
+|------|------|------|
+| 1 | 새로 만들기 | 새 식당 패널 |
+| 2 | 불러오기 | 저장된 식당 목록 |
+| 3 | 이어서 진행 | 마지막 시뮬레이션 다시 실행 |
+| 4 | 사용법 | 사용법 창 |
+| 5 | 설정 | 제목만 있는 빈 창. 닫기만 있음 |
+| 6 | 종료 | 종료 |
+
+버튼은 175×56. 예전 250×80의 70%다. 글자는 전부 24. 설정 버튼 `Button_Settings`는 프리팹에 있다. 플레이 중에 다른 버튼을 복제하지 않는다.
+
+코드: `MainMenuManager.cs`.
+
+---
+
+## 진행 상황 (2026-10-16)
+
+기본 손님수 팝업에 지원 지역 요일을 넣었다. 선택만 저장하고 손님 수 배율은 바꾸지 않는다. 시간대는 아침·점심 패널과 운영시간 슬라이더 중 하나만 고른다. 원가율 파란 알림에는 이유 문구를 붙였다. 메뉴판은 마지막 메뉴까지 지울 수 있고, 지운 메뉴는 기록 탭에 남긴다. 기록 탭의 비우기는 그 목록만 지운다. 저장본이 없는 새 식당은 갈비김치찌개와 공기밥으로 시작한다. 메인 메뉴 사용법은 그 흐름에 맞게 9쪽이다.
+
+### 지원 지역 요일 (완료)
+
+평일/주말(`요일 (하나만)`) 아래에 제목 **요일 (지원 지역: 대전)**과 월·화·수·목·금·토·일 한 줄. 그 아래 날씨는 맑음·비·폭우·폭설과 세로선·폭염을 한 줄로 둔다.
+
+| 영역 | 내용 |
+|------|------|
+| **플래그** | `DaejeonDayMon`–`DaejeonDaySun`. `WizardGuestCorrectionFlags`에 평일/주말과 같이 저장. `DayOfWeekFlags`에는 없어서 배율에 안 들어감. |
+| **지원 지역** | `FloatingWeekdayRegions`. 지금은 `대전광역시`만. 현재 시도와 `RestaurantLocationSido`를 비교. 데이터가 늘면 이 목록만 추가. |
+| **선택** | 하나만 저장. 선택은 `WizardSkin.Blue`. 다시 누르면 해제. 손님 수 요약에 고른 요일(월·화…)을 붙임. |
+| **그 외 지역** | 저장하지 않음. 누른 버튼만 잠깐 빨간색 후 선택 안 된 색. 예전에 대전에서 저장한 요일도 이 화면에서는 파란 선택으로 안 보임. |
+
+유동인구 API(`/sales`)는 아직 호출하지 않음.
+
+### 시간대 패널·운영시간 (완료)
+
+시간대 팝업은 둥근 패널 둘 중 하나만 고른다. 모서리 반지름 10. 안 고른 패널은 `Surface`. 고른 패널은 `Field`이고 그림자는 그보다 진하다(`SoftShadow` 알파 0.32). 안 고른 패널에 마우스를 올리면 이전 단계 버튼·지역 드롭다운과 같이 바탕에 `(0.94, 0.96, 1)`을 곱해 0.08초 동안 바뀐다.
+
+| 영역 | 내용 |
+|------|------|
+| **위 패널** | 종일, 그리고 아침·점심·저녁·심야 한 줄. 종일은 단독. 개별은 최대 3개·최소 1개. 이 패널을 고르면 기존 시간 배율이 손님 수에 들어간다. |
+| **아래 패널** | 운영시간 슬라이더. 00:00–24:00, 15분(96칸), 핸들 둘. 시작이 끝보다 뒤면 자정을 넘긴 구간. 모양은 원가율 슬라이더와 같은 얇은 바와 세로 캡슐 핸들. |
+| **모드** | `WizardTimeInputMode`. `Slots` 또는 `Range`. 지원 지역 기본값은 `Range`. |
+| **Range** | 종일·아침·점심·저녁·심야 플래그는 `FromFlags` 전에 빼서 시간 배율은 1. 구간은 `WizardDaejeonOpenQuarter` / `CloseQuarter`(0–95)에 저장만 하고 손님 수 식에는 넣지 않음. 칸 문구는 `11:00–17:15`처럼 구간만. 저장 전이면 `11:00–21:00`. |
+| **그 외 지역** | 슬라이더 패널은 고를 수 없음. 누르면 잠깐 빨간색 후 `Slots` 유지. 칸 문구는 종일·아침 등만. |
+
+지원 지역 목록은 요일과 같은 `FloatingWeekdayRegions`다. 지역을 추가하면 요일 선택과 운영시간 슬라이더가 함께 켜진다.
+
+코드: `BlockEditorWizardPanel.cs`, `WizardSimulationCompiler.cs`, `BlockEditorProjectStorage.cs`.
+
+### 원가율 알림 문구·슬라이더 (완료)
+
+파란 i는 줄 원가가 가장 큰 재료의 그룹 이유를 해요체로 보여 준다. 섞은 추천%가 그 그룹과 다르면 「다른 재료까지 반영하면 N%를 추천해요.」를 붙인다. 슬라이더는 그대로다.
+
+| 그룹 | 문구 |
+|------|------|
+| 42% | 소고기 구이는 보통 원가율이 42% 정도예요. |
+| 40% | 단가 높은 해산물은 보통 원가율이 40% 정도예요. |
+| 36% | 국거리 소고기는 보통 원가율이 36% 정도예요. |
+| 35% | 돼지고기나 생선 메뉴는 보통 원가율이 35% 정도예요. |
+| 34% | 수입 삼겹살은 국내보다 단가가 낮아, 원가율을 34% 정도로 봐요. |
+| 32% | 닭이나 오리 메뉴는 보통 원가율이 32% 정도예요. |
+| 28% | 밥이나 과일, 계란·우유는 보통 원가율이 28% 정도예요. |
+| 30% | 채소나 양념이 중심이면 보통 원가율이 30% 정도예요. |
+
+원가율 슬라이더 채움은 트랙 왼쪽부터 시작한다. Fill Area 좌우 여백 8px를 없앰. 위아래 8px는 유지. 범위 10–60%는 업종 통계 상한이 아니라, 추천 28–42%가 안에 들어오게 잡아 둔 값이다.
+
+코드: `PopulationGuestCalculator.cs`, `BlockEditorWizardPanel.cs`, `IngredientDatabase.cs`, `BlockEditorRestaurantProfile.cs`.
+
+### 기본 메뉴·재료 창 (완료)
+
+`RestaurantMenuCatalog`가 비어 있는 새 식당만 아래 두 줄로 시작한다. 저장본이 있으면 그 목록을 그대로 연다. 원가율은 둘 다 30%.
+
+| 메뉴 | 가격 | 재료 |
+|------|------|------|
+| 갈비김치찌개 | 10,000원 | 돼지 갈비 `LIVESTOCK/28` 200g, 배추 `KAMIS/211` 130g, 양파 `KAMIS/245` 30g, 파 `KAMIS/246` 20g |
+| 공기밥 | 1,000원 | 없음 |
+
+씬 `BlockEditorWizard`의 메뉴 두 줄도 같은 이름·가격이다. 둘째 줄 재료 칸에 남아 있던 10000g은 비웠다.
+
+### 메뉴판·재료 창 배치 (완료)
+
+기본 손님수·시간대 팝업의 줄 배치와 색은 위 절. 메뉴판과 재료 창에서 바꾼 화면은 아래다.
+
+| 대상 | 배치 |
+|------|------|
+| **메뉴 / 기록 탭** | 메뉴 패널 맨 위. 위쪽 8px, 높이 32, 좌우 14px. 재료 탭과 같은 둥근 버튼. 고른 탭은 파랑, 글자는 흰색. |
+| **삭제 버튼** | 탭 바로 아래, 위쪽 가운데 44px. 크기 100×30. 메뉴 탭에서만 보인다. |
+| **비우기 버튼** | 삭제 버튼과 같은 자리·크기. 기록 탭에서만 보인다. 복구 버튼과 같은 둥근 버튼(`WizardSkin.Field`, 반지름 8), 글자는 「비우기」. |
+| **메뉴 목록** | 위 여백 78로 고정해서 탭·삭제 버튼과 겹치지 않음. 아래 여백은 그대로라 추가 버튼 자리는 유지. 여러 번 잡아도 더 줄지 않게 위 여백을 78로 둔다. |
+| **기록 목록** | `Scroll_Panel` 사각형을 복사하지 않음. 그 스크롤은 패널보다 가로로 넓고 오른쪽로 밀려 있다(`sizeDelta.x` 49, `anchoredPosition.x` 25.5). 메뉴 줄은 스크롤의 `RectMask2D` 때문에 잘려 보이지만, 기록 페이지는 스크롤 밖이라 복구 버튼이 패널 밖으로 나갔다. 지금은 패널 좌우 16px, 세로는 메뉴 목록과 같은 구간. |
+| **재료 패널** | `340×680`, 위치 `x 639`, `y 540`(가로 300, `x 619`에서 늘림). 재료 행 가로 316. 드롭다운 `preferredWidth` 200. 「브로콜리 (친환경)」이 줄바꿈되지 않는 너비. |
+
+### 메뉴 기록 탭 (완료)
+
+메뉴판 맨 위에 탭 **메뉴** / **기록**이 있고, 삭제 버튼은 그 아래다. 자리와 크기는 위 「메뉴판·재료 창 배치」.
+
+| 영역 | 내용 |
+|------|------|
+| **삭제** | 마지막 메뉴의 이름·가격·원가율·재료를 기록으로 옮긴 뒤 줄을 지운다. 0개까지 가능. |
+| **기록** | 이름과 가격, **복구**. 메뉴가 이미 5개면 복구하지 않음. 비어 있으면 「지운 메뉴가 없어요.」 |
+| **비우기** | 기록만 모두 지운다. 보이는 메뉴는 그대로. 빈 `archived`가 `RestaurantMenuCatalog`에 저장된다. |
+| **저장** | `RestaurantMenuCatalog`의 `archived`. 식당 저장에 같이 남음. 예전 저장본에 필드가 없으면 빈 기록. |
+| **추가** | 보이는 줄을 다 지워도 줄을 만들 수 있게, 시작 때 메뉴 줄과 재료 패널 원본을 숨겨 둔다. |
+
+### 사용법 (완료)
+
+메인 메뉴 사용법은 9쪽. `Tools/Block Editor/사용법 설명서 만들기 (MainMenu)`가 `MainMenu`의 `HelpPages`를 다시 만든다. 사진은 `Assets/CaptoneUI/Help/help_1.png`–`help_9.png`. 쪽마다 한 장.
+
+순서: 시작하기, 식당 위치, 메뉴·재료, 알림, 기본 손님수, 시간대, 시뮬레이션, 저장·이어서 진행, 불러오기·식당 관리.
+
+알림 쪽은 재료 창의 메뉴 가격·원가율 안내. 시간대 쪽은 시뮬레이션에서 실제로 체험하는 시간이니 신중히 고르라고 안내하고, 대전의 15분 운영시간과 아침–심야는 같이 쓰지 않는다고 적는다.
+
+코드: `BlockEditorRestaurantProfile.cs`, `BlockEditorHelpContentSetup.cs`.
+
+---
+
+## 진행 상황 (2026-10-15)
+
+위저드·재료 패널을 설문지 스킨에 맞추고, 메뉴마다 원가율을 조절할 수 있게 했다. 추천 원가율은 재료 맵과 줄 원가 비중으로 계산해 알림만 띄운다. 슬라이더는 유저 값을 유지한다.
+
+### 메인 메뉴·위저드 스킨 (완료)
+
+| 영역 | 내용 |
+|------|------|
+| **새 식당 아코디언** | `AccordionController.OnEnable`에서 「새 식당 만들기」「프리셋」을 매번 접음. 클릭하면 다시 펼쳐짐. 라벨 `Preset` → `프리셋` (`NewGameCreator`, `PF_Screen_NewGamePanel`). |
+| **색** | `WizardSkin`: 화면 `#EEEFF2`, 카드 `#F4F5F7`, 입력·닫힌 드롭다운·이전/돌아가기 `#E4E6EA`. 파란 주요 버튼과 그 위 흰 글자는 유지. 왼쪽 패널 색은 `Tools/Block Editor/설문지 스킨 적용`으로 씬에 굽는다. |
+| **재료 버튼** | `Ingred_Button` 스프라이트만 `Assets/CaptoneUI/Buttons/ingred_button_survey.png`. 크기·위치·클릭은 그대로. |
+| **인구 로딩** | 상태가 「불러오는 중」일 때 안내 칸·기본 손님수 칸에 파란 호 스피너 (`PopulationSpinner`, `GuestSpinner`). |
+| **시간 입력** | 조리(분)·식사(초) 칸만 반지름 6 둥근 모서리 + 테두리. 손님수 직접입력 칸은 그대로. |
+
+### 재료 패널 탭·원가율 (완료)
+
+예전 고정 문구 「원가율 30%」는 제거. 패널을 열면 **재료** 탭이 먼저 보이고, **원가율** 탭에서 그 메뉴만 조절한다.
+
+| 영역 | 내용 |
+|------|------|
+| **탭** | 런타임 생성. 재료 탭은 기존 스크롤·`+ 재료`·`− 삭제`. 원가율 탭은 슬라이더 10–60%, 1% 단위, 기본 30%. |
+| **저장** | `RestaurantMenuCatalog` 메뉴별 `foodCostRatio`. 예전 저장본에 필드가 없거나 0이면 30%. |
+| **가격 하한** | `CostFloor = MenuCost / 그 메뉴 슬라이더 원가율`. `P < CostFloor`일 때만 `up.png`. |
+| **알림** | 제목 「알림」. 줄 수 제한 없음. 왼쪽 22px 원 안 흰 `i`, 오른쪽에 문구. |
+| **빨간 i** | 시세가 잡힌 메뉴만. `재료원가 ÷ 슬라이더% = 올림 원`과 「N원 이상을 추천합니다.」 |
+| **파란 i** | 시세가 잡힌 재료만. `합(줄원가 × 재료 추천원가율) / 합(줄원가)`를 1%로 반올림. 슬라이더는 바꾸지 않음. 시세가 없으면 이 알림 없음. 이유 문구는 위 「진행 상황 (2026-10-16)」. |
+
+### 재료별 추천 원가율 맵 (완료)
+
+`IngredientDatabase.RecommendedFoodCostRatio(source, itemCd)`. 키는 `source/itemCd`. 없는 재료는 `0.30`. 30% 그룹(채소·버섯·양념·콩류)은 맵에 없음.
+
+| 비율 | 재료 |
+|------|------|
+| 28% | 곡물·서류(쌀·찹쌀·혼합곡·기장·보리쌀·보리·귀리·수수·율무·메밀·고구마·감자), 과일, 계란, 흰우유 |
+| 32% | 호두, 아몬드, 육계(닭), 토종닭, 오리 |
+| 34% | 삼겹살 (수입) `LIVESTOCK_IMPORT/27` |
+| 35% | 일반 생선·마른오징어, 돼지 앞다리·삼겹살(국내)·갈비·목심 |
+| 36% | 소 설도, 소 양지 |
+| 40% | 전복, 새우, 꽃게, 홍합, 바지락 |
+| 42% | 소 안심·등심·갈비, 수입 갈비·갈비살 |
+
+이 숫자는 시세 API 값이 아니다. 그 재료가 메뉴의 주재료일 때 쓸 목표를 코드에 넣어 둔 것이다. 여러 재료는 그램이 아니라 줄 원가 비중으로 섞는다.
+
+코드: `WizardSkin.cs`, `BlockEditorSkinSetup.cs`, `BlockEditorWizardPanel.cs`, `AccordionController.cs`, `NewGameCreator.cs`, `IngredientDatabase.cs`, `MenuPriceRecommender.cs`, `BlockEditorRestaurantProfile.cs`.
+
+---
+
+## 진행 상황 (2026-10-02)
+
+문서·코드 대조로 구버전 서술 정리. 워크스페이스 tip은 `/main`.
+
+### 핵심고객층 산정 (완료)
+
+09-19에 합의한 규칙을 코드에 반영함. 예전 「20~50대 합 / 미구현」 서술은 폐기.
+
+| 영역 | 내용 |
+|------|------|
+| **기본** | 선택 동 `ageGender`의 **20~60대** 남+여 합 (`SumCoreAgePopulation`) |
+| **추가** | 0·10·70·80·90·100세+ 중 `(동비율 − 전국비율) ≥ 3%p`만 포함 (`ResolveCoreAgeSelection`, `CoreAgeInclusionThresholdPercentPoints = 3`) |
+| **전국** | `GET /population/national` (`GetNationalPopulation`, 세션 캐시). 드롭다운에 없음. 실패 시 추가 없이 20~60대만 |
+| **저장** | Prefs `RestaurantCorePopulation`, `RestaurantCoreExtraAges`. UI 표시 `FormatCoreAgeDisplay()` |
+| **코드** | `PopulationGuestCalculator.cs`, `BlockEditorPopulationConnector.FinishCorePopulation`, `BlockEditorWizardPanel` 안내 문구 |
+
+### dongCodeMap 광주·전남 반영 (완료)
+
+`Assets/Resources/Population/dongCodeMap.json` **3627** 읍면동, **17** 시도. 광주광역시 **96**, 전라남도 **324** 포함. 예전 3149·광주/전남 없음 서술은 폐기. national은 이 목록 합산이라 통계청 전국과 다를 수 있음.
+
+### ResultScene 보고서 시각화 (현황)
+
+`ResultSceneReportController`: 그래프 위+설명 아래 **4페이지**(주문 처리 / 매출 / 메뉴별 / 돌발상황). 오른손 A로 다음 페이지, 마지막에서 종료. 셸만 있던 단계에서 확장됨.
+
+### 문서 정리
+
+- 09-19 「핵심고객층 미구현」「dong 3149/광주·전남 없음」·08-30 동일 이슈·저장 「검증 대기」를 현행에 맞춤.
+- **미구현 유지:** DemandCeiling·↓, 참가격/KOSIS·읍면동 소득, `startSimu.wav` CaptoneSfx 미연결, Windows exe 재료창 위치/클릭, 볼륨 UI.
+
+---
+
 ## 진행 상황 (2026-09-20)
 
 워크스페이스 tip은 `/main`. UI_test 작업은 **cs:116**에서 `/main`에 합쳐졌다.
@@ -48,7 +249,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 코드: `MenuPriceRecommender.cs`, `IngredientPricePicker.cs`, `CostRecIcons` (`Resources/Ingredients/CostRecIcons.asset` → `up.png`/`down.png`). `BlockEditorRestaurantProfile`이 API 클라이언트 부착·행 바인딩.
 
-한계: 빠진 양념·기름만큼 실제 원가보다 낮게 나옴. 기타 재료비 칸·카테고리별 원가율 override 없음.
+한계(당시): 빠진 양념·기름만큼 실제 원가보다 낮게 나옴. 기타 재료비 칸 없음. 원가율 유저 편집·재료별 추천은 2026-10-15에 추가(위 절).
 
 ### 사운드 (완료)
 
@@ -97,7 +298,7 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 - **DemandCeiling·↓** 보류. 이후 읍면동×연령대×소득. `down.png`는 그때 `Cost_Rec_Image`에 사용.
 - 메뉴 이름 칸 한글 IME+Backspace `ArgumentOutOfRangeException`: `Menu_InputField` 11자 제한이 원인이었음 → 제한 해제(`characterLimit=0`)·rich text 끔. 이름 입력 중에는 가격 추천을 돌리지 않고, 블록 메뉴 반영은 디바운스.
 - 카탈로그 115개로 요리 재료를 다 못 넣음 → CostFloor는 입력 재료 기준.
-- 원가율 0.30은 표시만. 유저 편집·카테고리 override 없음.
+- 원가율 고정 30% 표시는 2026-10-15에 메뉴별 슬라이더·재료 추천 알림으로 바뀜.
 - Windows exe에서 재료창 위치/클릭이 에디터와 다르게 보이던 건 **미해결**(스케일러·XR 레이캐스터 로컬 시도는 `/main`에 넣지 않음).
 
 ### 알려진 문제 / 다음 (사운드)
@@ -130,15 +331,15 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 - 재료 드롭다운(115개)·Add/Remove 행·그람·시세 GET·CostFloor↑는 구현됨. **미구현:** DemandCeiling·↓, 참가격/KOSIS, 읍면동 소득.
 - `BlockEditorWizardPanel`이 머지 시 UI_test 쪽으로 keepdestination 됨 — main 쪽 WizardPanel 단독 변경이 있으면 수동 재합칠 수 있음.
 
-### 인구·핵심고객층 설계 합의 (미구현)
+### 인구·핵심고객층 설계 합의 → 구현 (완료)
 
-코드는 아직 20~50대 합. 아래는 2026-09-19에 정한 다음 규칙이다. N은 **3%p**로 고정(나이대별 N은 보류).
+2026-09-19에 규칙을 정했고, 이후 코드에 반영됨(상세는 위 「진행 상황 (2026-10-02)」·「데이터 사용 · 주요 공식」). N은 **3%p** 고정(나이대별 N은 보류).
 
 - 행정동 단위 조회, 전국은 지역 선택이 아니라 비교 기준 (`GET /population/national`)
 - 핵심 기본: **20~60대** 항상
 - 추가: 0·10·70·80·90·100세+ 중 `(동비율 − 전국비율) ≥ 3%p`인 밴드만
 - 전국 API 실패 시 20~60대만. 과다 1~4위 교체안·시도 목록에 전국 넣기는 쓰지 않음
-- `dongCodeMap.json` 3149개. **광주광역시·전라남도 없음.** national은 보유 동 합산(통계청 전국 아님)
+- `dongCodeMap.json`은 이후 **3627**개로 갱신(광주·전남 포함). national은 보유 동 합산(통계청 전국 아님)
 
 상세는 아래 「인구 API」·「손님·보정치」.
 
@@ -164,13 +365,13 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 - (에디터 표시 전용, 기능엔 영향 없음) `BlockEditorWizardPanel`은 `[ExecuteAlways]`지만 씬에 기본 비활성 상태로 저장돼 있고, `BlockEditorSceneBootstrap.PrepareScene()`의 `wizardPanel.enabled = true`는 `Application.isPlaying`일 때만 실행됨 → Play를 누르지 않은 순수 에디터 뷰에서는 위저드 패널이 꺼져 있어 그 아래의 구형 `NodeWorkspaceManager` UI(손님 입장/자동 착석/…/RUN VR 탭바)가 그대로 보임. Play를 누르면 `EnforceWizardOnly()`가 정리해 사라짐. 에디터 뷰에서도 자동 정리할지는 사용자 확인 대기 중.
 - (참고, 버그 아님) 완전히 비어 있는 스냅샷(한 번도 인구 API가 완료되지 않은 채 저장된 경우)은 여전히 Location/인구 복원 불가 — 저장할 데이터 자체가 없었으므로 정상.
-- `dongCodeMap.json`에 광주광역시·전라남도가 없어 전국 합산(`national`)도 그 두 시도가 빠진 값이다.
 
 ### 이전에 완료된 UI/위저드 항목 (요약)
 
 - 7/7 불만 메시지 NRE 수정, 인구 없을 때 `PopulationNoticeOverlay` 알림
 - 인구 API 실패 문구: `"인구를 불러올 수 없습니다."`
-- ResultScene `Result_Panel` 셸, 위저드 오버레이 폰트 +30% 등
+- ResultScene 초기 `Result_Panel` 셸 → 이후 4페이지 시각화로 확장(위 「진행 상황 (2026-10-02)」)
+- 위저드 오버레이 폰트 +30% 등
 
 ---
 
@@ -186,6 +387,130 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 | `menu_price_recommendation_spec.md` | 메뉴 가격 추천 공식. CostFloor(↑) 구현됨. DemandCeiling(↓) 미구현 |
 
 루트에 두었던 `fix*.py`, `recovered*`, SRP CommandBuffer 생성 `.cs`는 삭제함(일회성 패치·복구·패키지 생성 잔여물).
+
+---
+
+## 데이터 사용 · 주요 공식
+
+코드 기준. 상세 명세는 `ingred_guide.md`, `menu_price_recommendation_spec.md`.
+
+### 데이터 소스
+
+| 데이터 | 어디서 | 어디에 쓰나 |
+|--------|--------|-------------|
+| 행정동 목록 | `Resources/Population/dongCodeMap.json` (**3627** 읍면동, 광주 96·전남 324 포함) | 시도→시군구→읍면동 드롭다운. 지역 코드만 고름 |
+| 선택 동 인구 | `GET /population/{10자리코드}` | `totalPopulation`, `ageGender`, `restaurantCount` |
+| 전국 인구 | `GET /population/national` (세션 캐시) | 핵심고객층 **비교 기준**. 드롭다운에 없음 |
+| 재료 카탈로그 | `Resources/Ingredients/ingredientCatalog.json` (115개) | `ingred_inputField` 목록. 시세 없는 17개 제외 |
+| 재료 시세 | `GET /ingredients/{source}/{itemCd}?region=전국` | 행별 원가. 품목당 1회 캐시 |
+| 위저드 설정 | PlayerPrefs | 손님 모드·보정 플래그·조리/식사 시간 → `CommandData` |
+
+주소·키: `Resources/ApiConfig.txt` (로컬 `UserSettings/PopulationApiConfig.local.json`). 헤더 `x-api-key`.
+
+---
+
+### 1. 핵심고객층
+
+선택 동의 `ageGender`(0·10·…·90·100세+, 남+여)와 전국 `ageGender`를 비교한다.
+
+```
+밴드인원(B) = maleBs + femaleBs
+
+기본 = Σ 밴드인원(20, 30, 40, 50, 60)     // 전국 대비 낮아도 포함
+
+동비율(B)   = 100 × 밴드인원_동(B) / Σ 11밴드_동
+전국비율(B) = 100 × 밴드인원_전국(B) / Σ 11밴드_전국
+
+추가 후보 B ∈ {0, 10, 70, 80, 90, 100}:
+  동비율(B) − 전국비율(B) ≥ 3  이면 그 밴드 인원을 더함
+
+핵심인구 = 기본 + 추가합
+```
+
+전국 API 실패 시 추가 없이 20~60대만. Prefs `RestaurantCorePopulation`, `RestaurantCoreExtraAges`.
+
+---
+
+### 2. 손님 수
+
+`populationBasis`는 모드에 따라 전체 인구(`totalPopulation`) 또는 핵심인구. 직접입력이면 유저가 넣은 수를 기본으로 쓰고 보정만 곱한다.
+
+```
+기본손님 = round(populationBasis / restaurantCount)
+
+보정배율 = (시간대) × (요일, 있으면) × (날씨, 있으면)
+
+최종손님 = clamp(round(기본손님 × 보정배율), 5, 1000)
+```
+
+인구 또는 가맹점 수가 0이면 기본·최종 모두 0.
+
+**시간대** (종일과 개별은 동시 불가. 개별은 최대 3개)
+
+| 선택 | 배율 |
+|------|------|
+| 종일 | 1.00 |
+| 아침·점심·저녁·심야 | 각 가중치/4 를 **합산**해 하나의 배율. 아침 0.70, 점심 1.20, 저녁 1.30, 심야 0.50 |
+
+예: 점심+저녁 → `(1.20 + 1.30) / 4 = 0.625`
+
+`WizardTimeInputMode`가 `Range`이면 위 시간 배율은 곱하지 않는다(×1). 운영시간 구간은 저장만 한다. 위 「진행 상황 (2026-10-16)」.
+
+**요일** 평일 1.00 / 주말 1.20 (하나만, 해제하면 곱하지 않음)
+
+**지원 지역 요일** 월–일 중 하나만 저장(`DaejeonDayMon`–`DaejeonDaySun`). 지금은 대전광역시만 선택 가능. 배율에 넣지 않음. 위 「진행 상황 (2026-10-16)」.
+
+**날씨** 맑음 1.00 / 비 0.85 / 폭우 0.70 / 폭설 0.70 (상호배타, 한 줄). 폭염 0.70은 세로선 오른쪽. 맑음·비·폭우와 병행 가능, 폭설과는 불가.
+
+시뮬: `WizardSimulationCompiler` → `CommandData.totalGuestCount` → `GuestArrival`이 그만큼 스폰.
+
+---
+
+### 3. 재료 시세 → 원가 하한선 (CostFloor) — 구현됨
+
+카탈로그에서 `source`+`itemCd`를 고르고, 시세는 **전국** 줄만 쓴다. 우선순위: `상품`+`도매` ⊂ `도매` ⊂ 그 지역 첫 줄.
+
+단위는 가이드 **원/100g**. 명세의 kg 공식은 쓰지 않음. 계란(`POULTRY`/`egg` 또는 unit에 `개`)은 입력값을 **개수**.
+
+```
+재료비_i = 원/개인 경우  price_i × 개수_i
+         그 외         price_i × (grams_i / 100)
+
+MenuCost  = Σ 재료비_i          // 그람·시세가 유효한 행만
+R         = 그 메뉴 슬라이더     // 10–60%, 기본 0.30. 저장 foodCostRatio. 0이면 0.30
+CostFloor = MenuCost / R
+추천R     = Σ(재료비_i × 재료추천R_i) / MenuCost   // 1% 반올림. 파란 알림만. 슬라이더 불변
+
+P < CostFloor  →  Cost_Rec_Image = up.png, 빨간 i에 식과 「올림(CostFloor)원 이상」
+그 외          →  배지 숨김. 시세가 있으면 빨간 i의 계산 안내는 유지
+```
+
+예: 시세 2,931원/100g, 300g, 슬라이더 30% → 재료비 8,793원 → 하한 **29,310원**. 슬라이더를 42%로 올리면 하한은 8,793 / 0.42.
+
+재료 추천 원가율은 `IngredientDatabase.RecommendedFoodCostRatio`. 그룹은 위 「진행 상황 (2026-10-15)」. 115개만 넣을 수 있어 CostFloor는 **입력한 재료만**의 하한.
+
+---
+
+### 4. 소비력 상한선 (DemandCeiling) — 미구현
+
+명세만 있음. 참가격·KOSIS·읍면동 소득 미연동. `down.png` 미사용.
+
+```
+EconActiveRatio      = 인구(20~59) / 인구(전체)
+PurchasingPowerIndex = 1 + α × (EconActiveRatio − BaselineRatio)   // α 기본 0.5
+DemandCeiling        = 참가격기준가 × (KOSIS세부품목 / KOSIS매핑품목) × PurchasingPowerIndex
+P > DemandCeiling    → ↓
+```
+
+---
+
+### 5. 조리·식사 시간
+
+| 값 | 공식 |
+|----|------|
+| 메뉴 조리 | UI는 **분**(1~1440, 기본 10). 시간압축 ON이면 시뮬 초 = 분, OFF면 분×60. `CookFood` 블록 자체 min/max는 5~10초 고정 |
+| 메뉴 식사 | UI는 **초**(1~120, 기본 5). 압축 ON이면 그대로, OFF면 ×60 → `menuEatTimes` → `FoodOrderUnit.eatDuration` |
+| 테이블 식사 대기 | `max(eatDuration)`. 전부 0이면 `tableEatingDuration` |
 
 ---
 
@@ -211,39 +536,32 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 | 경로 | 용도 |
 |------|------|
 | `/population/{10자리 행정동코드}` | 선택 동의 인구·나이×성별·가맹점 수 (**현행**) |
-| `/population/national` | 보유 동 합산 전국. 드롭다운에 없음. 핵심 비교 기준만 (**합의, 미구현**) |
+| `/population/national` | 보유 동 합산 전국. 드롭다운에 없음. 핵심고객층 비교 기준 (`GetNationalPopulation`, 세션 캐시) |
 
 응답(`PopulationData`): `regionCode`, `regionName`, `totalPopulation`, `malePopulation`, `femalePopulation`, `ageGender`(0대~90대·100세+ 남/여), `restaurantCount`, `updatedAt`.
 
-지역 목록: `Assets/Resources/Population/dongCodeMap.json` **3149** 읍면동. 시도→시군구→읍면동. **광주광역시·전라남도 없음.** national은 이 목록의 합이라 통계청 전국이 아니다.
+지역 목록: `Assets/Resources/Population/dongCodeMap.json` **3627** 읍면동. 시도→시군구→읍면동. **17개 시도 전부** (광주광역시 96, 전라남도 324 포함). 강원·전북은 `강원특별자치도`·`전북특별자치도`. national은 이 목록의 합이라 통계청 전국과 다를 수 있음.
 
-손님 수(현행): `인구(전체 또는 핵심합) ÷ 해당 동 restaurantCount`, 이후 시간대·요일·날씨 보정.
+손님 수 공식은 위 「데이터 사용 · 주요 공식」.
 
 ---
 
 ## 손님·보정치
 
 - 소스 모드: 기본(전체 인구) / 핵심고객층 / 직접선택
-- **현행 핵심:** `SumCoreAgePopulation` = 20~50대 남+여 합. 개별 나이대 비율은 저장·표시하지 않음
-- **다음 핵심 (합의, 미구현):**
-  - 기본: 20·30·40·50·**60**대 동 인원. 전국 대비 낮아도 포함
-  - 추가 후보: 0·10·70·80·90·100세+
-  - 포함: `(동비율 − 전국비율) ≥ 3%p`. 비율 분모는 그 응답의 11밴드 인원 합
-  - 상수명 예정: `CoreAgeInclusionThresholdPercentPoints = 3`
-  - 전국 API 실패: 추가 없이 20~60대만
-- Prefs: `WizardGuestSourceMode`, `WizardGuestCorrectionFlags`, `WizardBaseGuestCount`, `WizardManualGuestCount` 등
+- **현행 핵심:** `ResolveCoreAgeSelection` — 20~60대 기본 + `(동비율 − 전국비율) ≥ 3%p`인 0·10·70·80·90·100세+. 전국 실패 시 20~60대만. 공식은 위 「데이터 사용 · 주요 공식」
+- Prefs: `WizardGuestSourceMode`, `WizardGuestCorrectionFlags`, `WizardBaseGuestCount`, `WizardManualGuestCount`, `RestaurantCorePopulation`, `RestaurantCoreExtraAges` 등
 - **시간대** (1페이지 팝업):
   - **종일** 단독 선택
   - **아침·점심·저녁·심야** 복수 선택(최대 3개, 최소 1개; 종일과 동시 불가)
   - 종일 ×1; 개별 슬롯은 `(가중치/4)`를 **합산**해 한 배율로 적용
+  - **운영시간 (지원 지역: 대전)**: 시간대 버튼 패널과 슬라이더 패널 중 하나만 고른다. 슬라이더를 고르면 종일·아침·점심·저녁·심야 배율은 1이고, 15분 구간은 저장만 한다. 지원 지역이 아니면 슬라이더 패널은 빨간 점멸 후 시간대 패널이 유지된다.
 - 요일: 평일 / 주말 (하나만, 해제 가능)
-- 외식률: 토글, 배율 자리표시 ×1
-- **날씨** (기본 손님수 팝업):
-  - 맑음×1.00 / 비×0.85 / 폭우×0.70 / 폭염×0.70 / 폭설×0.70
-  - 맑음·비·폭우·폭설: 스크롤 패널 안 **세로 일렬**, 상호배타
-  - 폭염: 스크롤 밖, 맑음/비/폭우와 병행 가능·폭설과는 불가
-  - 외식률: 폭염 **아래** 고정
-  - 버튼 위 마우스 휠: `ScrollRectWheelForwarder`로 ScrollRect에 전달
+- 지원 지역 요일: 월–일 (하나만, 해제 가능). `FloatingWeekdayRegions`(현재 대전광역시)일 때만 저장·파란 선택. 그 외는 빨간 점멸 후 미선택. 손님 수 배율에는 미반영
+- **날씨** (기본 손님수 팝업, 한 줄):
+  - 맑음×1.00 / 비×0.85 / 폭우×0.70 / 폭설×0.70, 상호배타
+  - 세로선 오른쪽 폭염×0.70. 맑음/비/폭우와 병행 가능·폭설과는 불가
+  - 예전에 저장된 `DiningOut` 플래그는 계산하지 않음
 
 핵심: `PopulationGuestCalculator.cs`, `BlockEditorWizardPanel.ShowBaseGuestSourcePanel` / `ShowTimeSlotPanel`
 
@@ -312,7 +630,7 @@ Prefs 재배치(각 1회):
 
 스냅샷 **제외**: `SimulationData`, `SimulationDataSource`, `BlockSaveData`, `ProjectName`.
 
-**메뉴 복원**: 저장된 `RestaurantMenuCatalog` 항목 수만큼 `Inputs_Panel` 행을 자동 생성한 뒤 채웁니다.
+**메뉴 복원**: 저장된 `RestaurantMenuCatalog`의 `items` 수만큼 `Inputs_Panel` 행을 만든다. 0개도 된다. `archived`는 기록 탭이다. 비우면 빈 목록으로 저장된다. 키가 없으면 갈비김치찌개·공기밥. 위 「진행 상황 (2026-10-16)」.
 
 **위치 복원**: `BlockEditorPopulationConnector` — PendingLoad 시 `Start`에서 Apply/Request만 defer, `LoadAll` 완료 후 `RunNormalStartupIfNeeded`. replace-load로 stale Prefs 제거. placeholder(`Option A/B/C`)는 스냅샷·저장에서 제외. 인구 캐시는 `RegionCode`+`PopulationKey` Prefs로 판정. `SaveAll()`은 `FlushLocationToPrefs()` 선행, Location/인구 누락 시 warning.
 
@@ -320,7 +638,7 @@ Prefs 재배치(각 1회):
 
 **저장 필수 경로**: BlockEditor에서 **돌아가기** 또는 **적용** (Play Stop은 Prefs→스냅샷 동기화만).
 
-**현재 한계**: 위 「진행 상황」 참고 — `fix_population_load` 적용 완료, Unity 에디터 검증 대기 중.
+**현재 한계**: 위 「진행 상황」 참고 — `fix_population_load` 적용·Unity 에디터(Play) 검증 완료. 빈 스냅샷·에디터 뷰 위저드 비활성 표시는 08-30 「알려진 문제」 참고.
 
 ---
 
@@ -332,7 +650,9 @@ Prefs 재배치(각 1회):
 | `WizardMenuCookTimesJson` | 메뉴별 조리(분) |
 | `WizardCookTimeCompress` | 시간압축(1분=1초) |
 | `WizardMenuEatTimesJson` | 메뉴별 식사(초) |
-| `WizardGuestCorrectionFlags` | 시간대·요일·날씨·외식 등 |
+| `WizardGuestCorrectionFlags` | 시간대·평일/주말·지원 지역 요일(`DaejeonDayMon`–`Sun`)·날씨 |
+| `WizardDaejeonOpenQuarter` / `WizardDaejeonCloseQuarter` | 대전 운영시간 15분 칸(0–95). 없으면 미저장 |
+| `WizardTimeInputMode` | `Slots`(아침·점심 배율) 또는 `Range`(운영시간 저장, 시간 배율 1). 지원 지역 기본값 `Range` |
 | `RestaurantWizard_S{step}_R{row}(_Value)` | 단계별 행 선택 |
 
 ---

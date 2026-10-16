@@ -22,7 +22,6 @@ public readonly struct PopulationGuestCalculation
 /// </summary>
 public readonly struct PopulationGuestCorrections
 {
-    public const string DiningOutFlag = "DiningOut";
     public const string TimeAllFlag = "TimeAll";
     public const string TimeMorningFlag = "TimeMorning";
     public const string TimeLunchFlag = "TimeLunch";
@@ -30,14 +29,18 @@ public readonly struct PopulationGuestCorrections
     public const string TimeLateNightFlag = "TimeLateNight";
     public const string DayWeekdayFlag = "DayWeekday";
     public const string DayWeekendFlag = "DayWeekend";
+    public const string DaejeonDayMon = "DaejeonDayMon";
+    public const string DaejeonDayTue = "DaejeonDayTue";
+    public const string DaejeonDayWed = "DaejeonDayWed";
+    public const string DaejeonDayThu = "DaejeonDayThu";
+    public const string DaejeonDayFri = "DaejeonDayFri";
+    public const string DaejeonDaySat = "DaejeonDaySat";
+    public const string DaejeonDaySun = "DaejeonDaySun";
     public const string WeatherClearFlag = "WeatherClear";
     public const string WeatherRainFlag = "WeatherRain";
     public const string WeatherHeavyRainFlag = "WeatherHeavyRain";
     public const string WeatherHeatwaveFlag = "WeatherHeatwave";
     public const string WeatherHeavySnowFlag = "WeatherHeavySnow";
-
-    /// <summary>실제 외식률 데이터 연동 전 자리표시용 배율(영향 없음).</summary>
-    public const float DiningOutPlaceholderMultiplier = 1f;
 
     public const float TimeAllMultiplier = 1.00f;
     public const float TimeMorningMultiplier = 0.70f;
@@ -77,6 +80,24 @@ public readonly struct PopulationGuestCorrections
     {
         DayWeekdayFlag,
         DayWeekendFlag
+    };
+
+    /// <summary>유동인구 요일. 평일/주말과 따로 저장하고 손님 수 배율에는 넣지 않습니다.</summary>
+    public static readonly string[] DaejeonDayFlags =
+    {
+        DaejeonDayMon,
+        DaejeonDayTue,
+        DaejeonDayWed,
+        DaejeonDayThu,
+        DaejeonDayFri,
+        DaejeonDaySat,
+        DaejeonDaySun
+    };
+
+    /// <summary>아래쪽 요일을 고를 수 있는 시도. 데이터가 늘면 여기만 추가합니다.</summary>
+    public static readonly string[] FloatingWeekdayRegions =
+    {
+        "대전광역시"
     };
 
     /// <summary>상호 배타 날씨(맑음/비/폭우/폭설).</summary>
@@ -140,6 +161,31 @@ public readonly struct PopulationGuestCorrections
         return string.Empty;
     }
 
+    public static bool IsFloatingWeekdayRegion(string sido)
+    {
+        if (string.IsNullOrWhiteSpace(sido))
+            return false;
+        string name = sido.Trim();
+        for (int i = 0; i < FloatingWeekdayRegions.Length; i++)
+        {
+            if (FloatingWeekdayRegions[i] == name)
+                return true;
+        }
+        return false;
+    }
+
+    public static string GetDaejeonDayLabel(string flag)
+    {
+        if (flag == DaejeonDayMon) return "월";
+        if (flag == DaejeonDayTue) return "화";
+        if (flag == DaejeonDayWed) return "수";
+        if (flag == DaejeonDayThu) return "목";
+        if (flag == DaejeonDayFri) return "금";
+        if (flag == DaejeonDaySat) return "토";
+        if (flag == DaejeonDaySun) return "일";
+        return string.Empty;
+    }
+
     public static bool TryGetWeatherMultiplier(string flag, out float multiplier)
     {
         if (flag == WeatherClearFlag) { multiplier = WeatherClearMultiplier; return true; }
@@ -195,9 +241,6 @@ public readonly struct PopulationGuestCorrections
             if (partialShare > 0f)
                 multipliers.Add(partialShare);
         }
-
-        if (flagSet.Contains(DiningOutFlag))
-            multipliers.Add(DiningOutPlaceholderMultiplier);
 
         for (int i = 0; i < DayOfWeekFlags.Length; i++)
         {

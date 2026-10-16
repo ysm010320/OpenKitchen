@@ -1,10 +1,12 @@
-﻿using System;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NodeSystem;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Simulation.Compiler;
@@ -40,6 +42,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string PopulationNoticeOverlayName = "PopulationNoticeOverlay";
     private const string GuestSourceModeKey = "WizardGuestSourceMode";
     private const string GuestCorrectionFlagsKey = "WizardGuestCorrectionFlags";
+    private const string DaejeonOpenQuarterKey = "WizardDaejeonOpenQuarter";
+    private const string DaejeonCloseQuarterKey = "WizardDaejeonCloseQuarter";
+    private const string TimeInputModeKey = "WizardTimeInputMode";
+    private const string TimeInputModeSlots = "Slots";
+    private const string TimeInputModeRange = "Range";
+    private const int HourQuarterCount = 96;
+    private const int DefaultOpenQuarter = 11 * 4;
+    private const int DefaultCloseQuarter = 21 * 4;
     private const string BaseGuestCountKey = "WizardBaseGuestCount";
     private const string ManualGuestCountKey = "WizardManualGuestCount";
     private const string GuestCountInputOverlayName = "GuestCountInputOverlay";
@@ -88,6 +98,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private TMP_Text cardTitle;
     private TMP_Text cardDescription;
     private TMP_Text populationResultText;
+    private RectTransform populationSpinner;
+    private RectTransform guestRowSpinner;
     private TMP_Text selectionHintText;
     private Button previousButton;
     private Button nextButton;
@@ -124,6 +136,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         if (gameObject.scene.name != "BlockEditorWizard") return;
         EnforceWizardOnly();
+        SpinPopulationLoader();
     }
 
     private void BuildIfNeeded()
@@ -221,6 +234,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         populationResultText = CreateText("PopulationResult", noteBox, string.Empty, 20f,
             WizardSkin.Red, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         Stretch(populationResultText.rectTransform, 18f, 12f, 4f, 4f);
+        populationSpinner = CreateLoadingSpinner("PopulationSpinner", noteBox, 28f);
+        populationSpinner.gameObject.SetActive(false);
         populationResultText.enableAutoSizing = true;
         populationResultText.fontSizeMin = 11f;
         populationResultText.fontSizeMax = 20f;
@@ -239,7 +254,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(cardContent, new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.55f));
 
         previousButton = CreateButton("PreviousButton", wizardRoot, "‹  이전 단계",
-            WizardSkin.Surface, PreviousStep, 20f);
+            WizardSkin.Field, PreviousStep, 20f);
         WizardSkin.AddBorder(previousButton.GetComponent<RectTransform>(),
             WizardSkin.LineStrong, 8);
         SetRect(previousButton.GetComponent<RectTransform>(),
@@ -573,14 +588,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             new Vector2(0.47f, controlBottom), new Vector2(0.55f, controlTop));
 
         // 선택 상자: 흰 바탕 + 회색 테두리 + 단계 색 왼쪽 띠
-        RectTransform valueBox = CreatePanel("ValueBox", row, WizardSkin.Surface);
+        RectTransform valueBox = CreatePanel("ValueBox", row, WizardSkin.Field);
         bool tallValue = rowHeight >= 0.45f;
         SetRect(valueBox,
             new Vector2(0.56f, tallValue ? 0.15f : controlBottom),
             new Vector2(0.86f, tallValue ? 0.85f : controlTop));
         Button valueButton = valueBox.gameObject.AddComponent<Button>();
         valueButton.targetGraphic = valueBox.GetComponent<Image>();
-        ApplyBlockButtonStyle(valueBox.gameObject, WizardSkin.Surface);
+        ApplyBlockButtonStyle(valueBox.gameObject, WizardSkin.Field);
         WizardSkin.AddBorder(valueBox, WizardSkin.LineStrong, 6);
         RectTransform valueAccent = CreatePanel("Accent", valueBox, stepColor);
         valueAccent.anchorMin = new Vector2(0f, 0f);
@@ -591,6 +606,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 21f,
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         valueText.margin = new Vector4(14f, 0f, 10f, 0f);
+        bool showGuestSpinner = isBaseGuestRow &&
+            options.Length > 0 && options[0].Contains("불러오는 중");
+        if (showGuestSpinner)
+        {
+            guestRowSpinner = CreateLoadingSpinner("GuestSpinner", valueBox, 16f);
+            valueText.margin = new Vector4(28f, 0f, 8f, 0f);
+        }
         valueText.enableAutoSizing = true;
         valueText.fontSizeMin = 11f;
         valueText.fontSizeMax = 21f;
@@ -999,7 +1021,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
 
             RectTransform inputBox = CreatePanel($"Input_{i}", popup,
-                new Color32(255, 255, 255, 255));
+                WizardSkin.Field);
+            WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
+            WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
             SetRect(inputBox,
                 new Vector2(0.58f, mid - 0.028f), new Vector2(0.72f, mid + 0.028f));
             TMP_Text inputLabel = CreateText("Text", inputBox, minutes.ToString(),
@@ -1151,7 +1175,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
 
             RectTransform inputBox = CreatePanel($"Input_{i}", popup,
-                new Color32(255, 255, 255, 255));
+                WizardSkin.Field);
+            WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
+            WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
             SetRect(inputBox,
                 new Vector2(0.58f, mid - 0.028f), new Vector2(0.72f, mid + 0.028f));
             TMP_Text inputLabel = CreateText("Text", inputBox, seconds.ToString(),
@@ -1299,15 +1325,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text baseModeText = null;
         TMP_Text coreModeText = null;
         TMP_Text manualModeText = null;
-        TMP_Text diningOutText = null;
         TMP_Text heatwaveText = null;
         Image baseModeImage = null;
         Image coreModeImage = null;
         Image manualModeImage = null;
-        Image diningOutImage = null;
         Image heatwaveImage = null;
         TMP_Text[] dayTexts = new TMP_Text[PopulationGuestCorrections.DayOfWeekFlags.Length];
         Image[] dayImages = new Image[PopulationGuestCorrections.DayOfWeekFlags.Length];
+        TMP_Text[] regionDayTexts = new TMP_Text[PopulationGuestCorrections.DaejeonDayFlags.Length];
+        Image[] regionDayImages = new Image[PopulationGuestCorrections.DaejeonDayFlags.Length];
         TMP_Text[] weatherTexts = new TMP_Text[PopulationGuestCorrections.WeatherBaseFlags.Length];
         Image[] weatherImages = new Image[PopulationGuestCorrections.WeatherBaseFlags.Length];
 
@@ -1316,7 +1342,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool isBase = mode == PopulationGuestCalculator.SourceModeBase;
             bool isCore = mode == PopulationGuestCalculator.SourceModeCore;
             bool isManual = mode == PopulationGuestCalculator.SourceModeManual;
-            bool diningOut = corrections.Contains(PopulationGuestCorrections.DiningOutFlag);
             bool heatwave = corrections.Contains(PopulationGuestCorrections.WeatherHeatwaveFlag);
 
             baseModeText.text = (isBase ? "* " : string.Empty) + "기본";
@@ -1345,6 +1370,20 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     : WizardSkin.Option;
             }
 
+            bool regionDayEnabled = PopulationGuestCorrections.IsFloatingWeekdayRegion(
+                PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty));
+            for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
+            {
+                string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
+                bool selected = regionDayEnabled && corrections.Contains(flag);
+                string label = PopulationGuestCorrections.GetDaejeonDayLabel(flag);
+                if (regionDayTexts[i] == null) continue;
+                regionDayTexts[i].text = (selected ? "* " : string.Empty) + label;
+                regionDayImages[i].color = selected
+                    ? WizardSkin.Blue
+                    : WizardSkin.Option;
+            }
+
             for (int i = 0; i < PopulationGuestCorrections.WeatherBaseFlags.Length; i++)
             {
                 string flag = PopulationGuestCorrections.WeatherBaseFlags[i];
@@ -1358,11 +1397,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
             heatwaveText.text = (heatwave ? "* " : string.Empty) + "폭염";
             heatwaveImage.color = heatwave
-                ? WizardSkin.Blue
-                : WizardSkin.Option;
-
-            diningOutText.text = (diningOut ? "* " : string.Empty) + "외식률";
-            diningOutImage.color = diningOut
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
 
@@ -1386,6 +1420,28 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             if (!wasSelected)
                 corrections.Add(flag);
             Persist();
+        }
+
+        Coroutine regionDayFlash = null;
+        void RejectRegionDay(Image image)
+        {
+            if (regionDayFlash != null)
+            {
+                StopCoroutine(regionDayFlash);
+                regionDayFlash = null;
+                RefreshVisuals();
+            }
+            regionDayFlash = StartCoroutine(FlashRejectedRegionDay(image));
+        }
+
+        IEnumerator FlashRejectedRegionDay(Image image)
+        {
+            if (image != null)
+                image.color = WizardSkin.Red;
+            yield return new WaitForSecondsRealtime(0.18f);
+            regionDayFlash = null;
+            if (image != null)
+                RefreshVisuals();
         }
 
         void ToggleWeatherBaseFlag(string flag)
@@ -1486,91 +1542,82 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             dayImages[i] = dayButton.GetComponent<Image>();
         }
 
+        TMP_Text regionDayHint = CreateText("RegionDayHint", popup, "요일 (지원 지역: 대전)",
+            OverlayFontSize(14f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(regionDayHint.rectTransform,
+            new Vector2(0.08f, 0.475f), new Vector2(0.92f, 0.515f));
+
+        string[] regionDayFlags = PopulationGuestCorrections.DaejeonDayFlags;
+        const float regionDayLeft = 0.08f;
+        const float regionDayRight = 0.92f;
+        const float regionDayGap = 0.008f;
+        float regionDayWidth = (regionDayRight - regionDayLeft - regionDayGap * (regionDayFlags.Length - 1))
+            / regionDayFlags.Length;
+        for (int i = 0; i < regionDayFlags.Length; i++)
+        {
+            string flag = regionDayFlags[i];
+            string label = PopulationGuestCorrections.GetDaejeonDayLabel(flag);
+            float x = regionDayLeft + i * (regionDayWidth + regionDayGap);
+            Button regionDayButton = CreateButton("RegionDay_" + flag, popup, label,
+                WizardSkin.Option, null, OverlayFontSize(15f));
+            SetRect(regionDayButton.GetComponent<RectTransform>(),
+                new Vector2(x, 0.40f), new Vector2(x + regionDayWidth, 0.47f));
+            regionDayTexts[i] = regionDayButton.GetComponentInChildren<TMP_Text>();
+            regionDayImages[i] = regionDayButton.GetComponent<Image>();
+            Image capturedImage = regionDayImages[i];
+            regionDayButton.onClick.AddListener(() =>
+            {
+                if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
+                    PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)))
+                {
+                    RejectRegionDay(capturedImage);
+                    return;
+                }
+                ToggleExclusiveFlag(flag, PopulationGuestCorrections.DaejeonDayFlags);
+            });
+        }
+
         TMP_Text weatherHint = CreateText("WeatherHint", popup,
             "날씨 (하나만 · 폭염은 폭설 제외 병행)",
             OverlayFontSize(13f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(weatherHint.rectTransform,
-            new Vector2(0.08f, 0.46f), new Vector2(0.92f, 0.51f));
-
-        RectTransform weatherViewport = CreatePanel("WeatherScroll", popup,
-            new Color32(210, 216, 226, 255));
-        SetRect(weatherViewport, new Vector2(0.08f, 0.28f), new Vector2(0.92f, 0.45f));
-        weatherViewport.gameObject.AddComponent<RectMask2D>();
+            new Vector2(0.08f, 0.345f), new Vector2(0.92f, 0.39f));
 
         string[] weatherFlags = PopulationGuestCorrections.WeatherBaseFlags;
-        const float weatherRowGap = 0.04f;
-        float weatherRowHeight = (1f - weatherRowGap * (weatherFlags.Length + 1))
+        const float weatherBottom = 0.26f;
+        const float weatherTop = 0.33f;
+        const float weatherLeft = 0.08f;
+        const float weatherGroupRight = 0.74f;
+        const float weatherGap = 0.01f;
+        float weatherWidth = (weatherGroupRight - weatherLeft - weatherGap * (weatherFlags.Length - 1))
             / weatherFlags.Length;
-        float weatherContentHeight = Mathf.Max(280f, weatherFlags.Length * 64f);
-
-        RectTransform weatherContent = CreateRect("Content", weatherViewport);
-        weatherContent.anchorMin = new Vector2(0f, 1f);
-        weatherContent.anchorMax = new Vector2(1f, 1f);
-        weatherContent.pivot = new Vector2(0.5f, 1f);
-        weatherContent.sizeDelta = new Vector2(0f, weatherContentHeight);
-        weatherContent.anchoredPosition = Vector2.zero;
-
-        // alpha 0 Image는 레이캐스트가 안 잡히는 경우가 있어 아주 약한 알파 사용
-        Image weatherHitArea = weatherContent.gameObject.AddComponent<Image>();
-        weatherHitArea.color = new Color(1f, 1f, 1f, 0.01f);
-        weatherHitArea.raycastTarget = true;
-
-        ScrollRect weatherScroll = weatherViewport.gameObject.AddComponent<ScrollRect>();
-        weatherScroll.content = weatherContent;
-        weatherScroll.viewport = weatherViewport;
-        weatherScroll.horizontal = false;
-        weatherScroll.vertical = true;
-        weatherScroll.movementType = ScrollRect.MovementType.Clamped;
-        weatherScroll.scrollSensitivity = 40f;
-
-        weatherScroll.verticalScrollbar =
-            CreateThinVerticalScrollbar("Scrollbar", weatherViewport, weatherScroll);
-        weatherScroll.verticalScrollbarVisibility =
-            ScrollRect.ScrollbarVisibility.Permanent;
-
-        AttachScrollWheelForwarder(weatherContent.gameObject, weatherScroll);
-        AttachScrollWheelForwarder(weatherViewport.gameObject, weatherScroll);
-
-        Canvas.ForceUpdateCanvases();
-        LayoutRebuilder.ForceRebuildLayoutImmediate(weatherViewport);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(weatherContent);
-
         for (int i = 0; i < weatherFlags.Length; i++)
         {
             string flag = weatherFlags[i];
             string label = PopulationGuestCorrections.GetWeatherLabel(flag);
-            float top = 1f - weatherRowGap - i * (weatherRowHeight + weatherRowGap);
-            float bottom = top - weatherRowHeight;
-            Button weatherButton = CreateButton("Weather_" + flag, weatherContent, label,
+            float x = weatherLeft + i * (weatherWidth + weatherGap);
+            Button weatherButton = CreateButton("Weather_" + flag, popup, label,
                 WizardSkin.Option,
                 () => ToggleWeatherBaseFlag(flag),
                 OverlayFontSize(15f));
             SetRect(weatherButton.GetComponent<RectTransform>(),
-                new Vector2(0.04f, bottom), new Vector2(0.90f, top));
+                new Vector2(x, weatherBottom), new Vector2(x + weatherWidth, weatherTop));
             weatherTexts[i] = weatherButton.GetComponentInChildren<TMP_Text>();
             weatherImages[i] = weatherButton.GetComponent<Image>();
-            AttachScrollWheelForwarder(weatherButton.gameObject, weatherScroll);
         }
 
+        RectTransform weatherDivider = CreatePanel("WeatherDivider", popup, WizardSkin.Line);
+        SetRect(weatherDivider, new Vector2(0.755f, 0.275f), new Vector2(0.762f, 0.315f));
+        weatherDivider.GetComponent<Image>().raycastTarget = false;
+
         Button heatwaveButton = CreateButton("Weather_Heatwave", popup, "폭염",
-            WizardSkin.Option, ToggleHeatwaveFlag, OverlayFontSize(16f));
+            WizardSkin.Option, ToggleHeatwaveFlag, OverlayFontSize(15f));
         SetRect(heatwaveButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.19f), new Vector2(0.92f, 0.26f));
+            new Vector2(0.78f, weatherBottom), new Vector2(0.92f, weatherTop));
         heatwaveText = heatwaveButton.GetComponentInChildren<TMP_Text>();
         heatwaveImage = heatwaveButton.GetComponent<Image>();
-
-        Button diningOutButton = CreateButton("Correction_DiningOut", popup, "외식률",
-            WizardSkin.Option, () =>
-            {
-                if (!corrections.Add(PopulationGuestCorrections.DiningOutFlag))
-                    corrections.Remove(PopulationGuestCorrections.DiningOutFlag);
-                Persist();
-            }, OverlayFontSize(16f));
-        SetRect(diningOutButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.11f), new Vector2(0.92f, 0.18f));
-        diningOutText = diningOutButton.GetComponentInChildren<TMP_Text>();
-        diningOutImage = diningOutButton.GetComponent<Image>();
 
         Button close = CreateButton("Close", popup, "확인",
             WizardSkin.Blue, () =>
@@ -1580,7 +1627,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             },
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
-            new Vector2(0.30f, 0.02f), new Vector2(0.70f, 0.09f));
+            new Vector2(0.30f, 0.15f), new Vector2(0.70f, 0.23f));
 
         // mode hint was set earlier at high Y — keep title/modeHint as originally placed
         SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.89f));
@@ -1613,7 +1660,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
 
         RectTransform inputBox = CreatePanel("Input", popup,
-            new Color32(255, 255, 255, 255));
+            WizardSkin.Field);
         SetRect(inputBox, new Vector2(0.18f, 0.42f), new Vector2(0.82f, 0.66f));
         TMP_Text inputText = CreateText("Text", inputBox, current.ToString(),
             OverlayFontSize(22f), new Color32(40, 40, 45, 255),
@@ -1667,6 +1714,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private static string FormatTimeSlotLabel()
     {
         EnsureDefaultTimeSlotFlag();
+        if (UsesHourRangeInput())
+        {
+            if (!TryGetSavedHourRange(out int openQuarter, out int closeQuarter))
+            {
+                openQuarter = DefaultOpenQuarter;
+                closeQuarter = DefaultCloseQuarter;
+            }
+            return FormatHourRange(openQuarter, closeQuarter);
+        }
+
         HashSet<string> flags = LoadGuestCorrectionFlags();
         if (flags.Contains(PopulationGuestCorrections.TimeAllFlag))
             return "종일";
@@ -1684,6 +1741,59 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return $"{labels.Count}개 선택";
     }
 
+    private static bool UsesHourRangeInput()
+    {
+        if (!IsDaejeonHourRegion()) return false;
+        return PlayerPrefs.GetString(TimeInputModeKey, TimeInputModeRange) != TimeInputModeSlots;
+    }
+
+    public static void ApplyTimeInputMode(HashSet<string> flags)
+    {
+        if (flags == null || !UsesHourRangeInput()) return;
+        for (int i = 0; i < PopulationGuestCorrections.TimeSlotFlags.Length; i++)
+            flags.Remove(PopulationGuestCorrections.TimeSlotFlags[i]);
+    }
+
+    private static bool IsDaejeonHourRegion()
+    {
+        return PopulationGuestCorrections.IsFloatingWeekdayRegion(
+            PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty));
+    }
+
+    private static bool TryGetSavedHourRange(out int openQuarter, out int closeQuarter)
+    {
+        openQuarter = PlayerPrefs.GetInt(DaejeonOpenQuarterKey, -1);
+        closeQuarter = PlayerPrefs.GetInt(DaejeonCloseQuarterKey, -1);
+        return IsHourQuarter(openQuarter) && IsHourQuarter(closeQuarter) && openQuarter != closeQuarter;
+    }
+
+    private static bool IsHourQuarter(int quarter)
+    {
+        return quarter >= 0 && quarter < HourQuarterCount;
+    }
+
+    private static int SeparateHourQuarter(int moving, int other, int previous)
+    {
+        if (moving != other) return moving;
+        int direction = moving > previous ? 1 : moving < previous ? -1 : 1;
+        int pushed = moving + direction;
+        if (pushed < 0 || pushed >= HourQuarterCount)
+            pushed = moving - direction;
+        return Mathf.Clamp(pushed, 0, HourQuarterCount - 1);
+    }
+
+    private static string FormatHourQuarter(int quarter)
+    {
+        int hour = quarter / 4;
+        int minute = (quarter % 4) * 15;
+        return hour.ToString("00") + ":" + minute.ToString("00");
+    }
+
+    private static string FormatHourRange(int openQuarter, int closeQuarter)
+    {
+        return FormatHourQuarter(openQuarter) + "–" + FormatHourQuarter(closeQuarter);
+    }
+
     private void ShowTimeSlotPanel(TMP_Text valueText)
     {
         EnsureDefaultTimeSlotFlag();
@@ -1697,17 +1807,40 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         RectTransform popup = CreatePanel("TimeSlotPopup", overlay,
             WizardSkin.Surface);
-        SetRect(popup, new Vector2(0.22f, 0.18f), new Vector2(0.78f, 0.82f));
+        SetRect(popup, new Vector2(0.22f, 0.20f), new Vector2(0.78f, 0.80f));
 
         TMP_Text title = CreateText("Title", popup, "시간대 선택", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
+        SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
 
-        TMP_Text hint = CreateText("Hint", popup,
+        bool hourRegion = IsDaejeonHourRegion();
+        string inputMode = UsesHourRangeInput() ? TimeInputModeRange : TimeInputModeSlots;
+        bool hourFlashing = false;
+        TimeInputPanelHover panelHover = null;
+        Color slotsFrom = WizardSkin.Surface;
+        Color slotsTo = WizardSkin.Surface;
+        float slotsFade = 1f;
+        Color rangeFrom = WizardSkin.Surface;
+        Color rangeTo = WizardSkin.Surface;
+        float rangeFade = 1f;
+
+        RectTransform slotsPanel = CreatePanel("SlotsPanel", popup, WizardSkin.Surface);
+        SetRect(slotsPanel, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.88f));
+        Image slotsImage = slotsPanel.GetComponent<Image>();
+        WizardSkin.MakeRounded(slotsImage, 10);
+        WizardSkin.NoEffects(slotsPanel.gameObject);
+
+        RectTransform rangePanel = CreatePanel("RangePanel", popup, WizardSkin.Surface);
+        SetRect(rangePanel, new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.48f));
+        Image rangeImage = rangePanel.GetComponent<Image>();
+        WizardSkin.MakeRounded(rangeImage, 10);
+        WizardSkin.NoEffects(rangePanel.gameObject);
+
+        TMP_Text hint = CreateText("Hint", slotsPanel,
             "종일은 단독 · 아침/점심/저녁/심야는 최대 3개",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-        SetRect(hint.rectTransform, new Vector2(0.08f, 0.78f), new Vector2(0.92f, 0.86f));
+        SetRect(hint.rectTransform, new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.96f));
 
         Button allDayButton = null;
         Dictionary<string, Button> partialButtons = new Dictionary<string, Button>();
@@ -1746,27 +1879,31 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 flags.Remove(PopulationGuestCorrections.TimeSlotFlags[i]);
         }
 
-        allDayButton = CreateButton("Time_All", popup, "종일",
+        allDayButton = CreateButton("Time_All", slotsPanel, "종일",
             WizardSkin.Option, () =>
             {
                 ClearTimeFlags();
                 flags.Add(PopulationGuestCorrections.TimeAllFlag);
+                SelectSlots();
                 PersistAndRefresh();
             }, OverlayFontSize(17f));
         SetRect(allDayButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.64f), new Vector2(0.92f, 0.76f));
+            new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.74f));
 
         string[] partialFlags = PopulationGuestCorrections.TimePartialFlags;
-        float listTop = 0.60f;
-        float listBottom = 0.20f;
-        float rowH = (listTop - listBottom) / Mathf.Max(1, partialFlags.Length);
+        const float partialLeft = 0.06f;
+        const float partialRight = 0.94f;
+        const float partialGap = 0.012f;
+        const float partialBottom = 0.10f;
+        const float partialTop = 0.44f;
+        float partialWidth = (partialRight - partialLeft - partialGap * (partialFlags.Length - 1))
+            / partialFlags.Length;
         for (int i = 0; i < partialFlags.Length; i++)
         {
             string flag = partialFlags[i];
             string label = PopulationGuestCorrections.GetTimeSlotLabel(flag);
-            float top = listTop - i * rowH;
-            float bottom = top - rowH;
-            Button option = CreateButton("Time_" + flag, popup, label,
+            float x = partialLeft + i * (partialWidth + partialGap);
+            Button option = CreateButton("Time_" + flag, slotsPanel, label,
                 WizardSkin.Option, () =>
                 {
                     const int maxPartialSlots = 3;
@@ -1779,6 +1916,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     }
 
                     bool hadAll = flags.Contains(PopulationGuestCorrections.TimeAllFlag);
+                    SelectSlots();
                     if (hadAll)
                     {
                         ClearTimeFlags();
@@ -1799,9 +1937,230 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     PersistAndRefresh();
                 }, OverlayFontSize(16f));
             SetRect(option.GetComponent<RectTransform>(),
-                new Vector2(0.08f, bottom + 0.01f), new Vector2(0.92f, top - 0.01f));
+                new Vector2(x, partialBottom), new Vector2(x + partialWidth, partialTop));
             partialButtons[flag] = option;
         }
+
+        int openQuarter = DefaultOpenQuarter;
+        int closeQuarter = DefaultCloseQuarter;
+        if (hourRegion && TryGetSavedHourRange(out int savedOpen, out int savedClose))
+        {
+            openQuarter = savedOpen;
+            closeQuarter = savedClose;
+        }
+
+        TMP_Text hourHint = CreateText("HourHint", rangePanel, "운영시간 (지원 지역: 대전)",
+            OverlayFontSize(14f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(hourHint.rectTransform, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.92f));
+
+        TMP_Text hourRangeText = CreateText("HourRange", rangePanel,
+            FormatHourRange(openQuarter, closeQuarter),
+            OverlayFontSize(16f), WizardSkin.Ink,
+            TextAlignmentOptions.Center, FontStyles.Bold);
+        SetRect(hourRangeText.rectTransform, new Vector2(0.06f, 0.38f), new Vector2(0.94f, 0.64f));
+
+        RectTransform hourRow = CreateRect("HourTrack", rangePanel);
+        hourRow.anchorMin = new Vector2(0.06f, 0.28f);
+        hourRow.anchorMax = new Vector2(0.94f, 0.28f);
+        hourRow.pivot = new Vector2(0.5f, 0.5f);
+        hourRow.sizeDelta = new Vector2(0f, 28f);
+        hourRow.anchoredPosition = Vector2.zero;
+
+        Image hourTrackImage = CreateHourGraphic(hourRow, "Background", WizardSkin.Field, 6);
+        Stretch(hourTrackImage.rectTransform, 0f, 0f, 8f, 8f);
+        hourTrackImage.raycastTarget = false;
+
+        RectTransform hourFillArea = CreateRect("Fill Area", hourRow);
+        Stretch(hourFillArea, 0f, 0f, 8f, 8f);
+        Image hourFillEarly = CreateHourFill(hourFillArea, "FillEarly");
+        Image hourFillLate = CreateHourFill(hourFillArea, "FillLate");
+
+        RectTransform hourHandleArea = CreateRect("Handle Slide Area", hourRow);
+        Stretch(hourHandleArea, 0f, 0f, 0f, 0f);
+        RectTransform openHandle = CreateHourHandle(hourHandleArea, "OpenHandle");
+        RectTransform closeHandle = CreateHourHandle(hourHandleArea, "CloseHandle");
+        bool hourMoved = false;
+
+        void PaintHourRange()
+        {
+            hourRangeText.text = FormatHourRange(openQuarter, closeQuarter);
+            Color fill = hourRegion ? WizardSkin.Blue : WizardSkin.Option;
+            hourFillEarly.color = fill;
+            hourFillLate.color = fill;
+            if (openQuarter < closeQuarter)
+            {
+                PlaceHourSpan(hourFillEarly.rectTransform,
+                    openQuarter / (float)HourQuarterCount, closeQuarter / (float)HourQuarterCount);
+                hourFillLate.gameObject.SetActive(false);
+            }
+            else
+            {
+                PlaceHourSpan(hourFillEarly.rectTransform,
+                    openQuarter / (float)HourQuarterCount, 1f);
+                PlaceHourSpan(hourFillLate.rectTransform,
+                    0f, closeQuarter / (float)HourQuarterCount);
+            }
+
+            PlaceHourHandle(openHandle, openQuarter);
+            PlaceHourHandle(closeHandle, closeQuarter);
+        }
+
+        void RejectHourDrag()
+        {
+            openQuarter = DefaultOpenQuarter;
+            closeQuarter = DefaultCloseQuarter;
+            PaintHourRange();
+            RejectRangePanel();
+        }
+
+        void RejectRangePanel()
+        {
+            if (hourFlashing) return;
+            hourFlashing = true;
+            StartCoroutine(FlashRangePanel());
+        }
+
+        IEnumerator FlashRangePanel()
+        {
+            rangeImage.color = WizardSkin.Red;
+            yield return new WaitForSecondsRealtime(0.18f);
+            hourFlashing = false;
+            PaintModePanels();
+        }
+
+        void PaintModePanels(bool snap = false)
+        {
+            bool slotsSelected = inputMode == TimeInputModeSlots;
+            bool rangeSelected = inputMode == TimeInputModeRange;
+            bool slotsHot = panelHover != null && panelHover.SlotsHot;
+            bool rangeHot = panelHover != null && panelHover.RangeHot;
+            Color surface = WizardSkin.Surface;
+            Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
+            MovePanelColor(slotsImage, ref slotsFrom, ref slotsTo, ref slotsFade,
+                slotsSelected ? WizardSkin.Field : slotsHot ? hover : surface, snap);
+            if (!hourFlashing)
+            {
+                MovePanelColor(rangeImage, ref rangeFrom, ref rangeTo, ref rangeFade,
+                    rangeSelected ? WizardSkin.Field : rangeHot ? hover : surface, snap);
+            }
+            if (slotsSelected) WizardSkin.SoftShadow(slotsPanel.gameObject, 0.32f, 4f);
+            else WizardSkin.NoEffects(slotsPanel.gameObject);
+            if (rangeSelected) WizardSkin.SoftShadow(rangePanel.gameObject, 0.32f, 4f);
+            else WizardSkin.NoEffects(rangePanel.gameObject);
+        }
+
+        void MovePanelColor(Image image, ref Color from, ref Color to, ref float fade, Color target, bool snap)
+        {
+            if (image == null) return;
+            if (snap)
+            {
+                image.color = target;
+                from = target;
+                to = target;
+                fade = 1f;
+                return;
+            }
+            if (to == target) return;
+            from = image.color;
+            to = target;
+            fade = 0f;
+        }
+
+        void TickPanelColors()
+        {
+            AdvancePanelColor(slotsImage, slotsFrom, slotsTo, ref slotsFade);
+            if (!hourFlashing)
+                AdvancePanelColor(rangeImage, rangeFrom, rangeTo, ref rangeFade);
+        }
+
+        static void AdvancePanelColor(Image image, Color from, Color to, ref float fade)
+        {
+            if (image == null || fade >= 1f) return;
+            fade += Time.unscaledDeltaTime / 0.08f;
+            image.color = Color.Lerp(from, to, Mathf.Clamp01(fade));
+        }
+
+        void RememberInputMode()
+        {
+            if (!hourRegion && inputMode == TimeInputModeRange)
+                inputMode = TimeInputModeSlots;
+            PlayerPrefs.SetString(TimeInputModeKey, inputMode);
+            BlockEditorProjectStorage.ScheduleAutoSave();
+            PaintModePanels();
+            UpdatePopulationCalculation();
+            valueText.text = FormatTimeSlotLabel() + "  ▼";
+        }
+
+        void SelectSlots()
+        {
+            inputMode = TimeInputModeSlots;
+            RememberInputMode();
+        }
+
+        void SelectRange()
+        {
+            if (!hourRegion)
+            {
+                RejectRangePanel();
+                return;
+            }
+            inputMode = TimeInputModeRange;
+            RememberInputMode();
+        }
+
+        void MoveHourHandle(bool isOpen, int quarter)
+        {
+            if (!hourRegion)
+            {
+                RejectHourDrag();
+                return;
+            }
+
+            if (inputMode != TimeInputModeRange)
+                SelectRange();
+
+            int previous = isOpen ? openQuarter : closeQuarter;
+            int resolved = isOpen
+                ? SeparateHourQuarter(quarter, closeQuarter, previous)
+                : SeparateHourQuarter(quarter, openQuarter, previous);
+            if (resolved == previous) return;
+            if (isOpen) openQuarter = resolved;
+            else closeQuarter = resolved;
+            hourMoved = true;
+            (isOpen ? openHandle : closeHandle).SetAsLastSibling();
+            PaintHourRange();
+        }
+
+        void ReleaseHourHandle()
+        {
+            if (!hourRegion || !hourMoved) return;
+            PlayerPrefs.SetInt(DaejeonOpenQuarterKey, openQuarter);
+            PlayerPrefs.SetInt(DaejeonCloseQuarterKey, closeQuarter);
+            BlockEditorProjectStorage.ScheduleAutoSave();
+            valueText.text = FormatTimeSlotLabel() + "  ▼";
+        }
+
+        HourHandleDrag openDrag = openHandle.gameObject.AddComponent<HourHandleDrag>();
+        openDrag.Track = hourRow;
+        openDrag.OnMove = quarter => MoveHourHandle(true, quarter);
+        openDrag.OnRelease = ReleaseHourHandle;
+        HourHandleDrag closeDrag = closeHandle.gameObject.AddComponent<HourHandleDrag>();
+        closeDrag.Track = hourRow;
+        closeDrag.OnMove = quarter => MoveHourHandle(false, quarter);
+        closeDrag.OnRelease = ReleaseHourHandle;
+        PaintHourRange();
+
+        panelHover = popup.gameObject.AddComponent<TimeInputPanelHover>();
+        panelHover.Slots = slotsPanel;
+        panelHover.Range = rangePanel;
+        panelHover.Refresh = () => PaintModePanels();
+        panelHover.Tick = TickPanelColors;
+
+        TimeInputPanelClick slotsClick = slotsPanel.gameObject.AddComponent<TimeInputPanelClick>();
+        slotsClick.OnClick = SelectSlots;
+        TimeInputPanelClick rangeClick = rangePanel.gameObject.AddComponent<TimeInputPanelClick>();
+        rangeClick.OnClick = SelectRange;
 
         Button close = CreateButton("Close", popup, "확인",
             WizardSkin.Blue, () =>
@@ -1812,6 +2171,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.05f), new Vector2(0.70f, 0.16f));
 
+        PaintModePanels(true);
         PersistAndRefresh();
     }
 
@@ -1897,12 +2257,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 ? "핵심고객층"
                 : "기본";
         HashSet<string> flags = LoadGuestCorrectionFlags();
+        bool hourRange = UsesHourRangeInput();
         List<string> parts = new List<string> { modeLabel };
-        if (flags.Contains(PopulationGuestCorrections.TimeAllFlag))
+        if (!hourRange && flags.Contains(PopulationGuestCorrections.TimeAllFlag))
         {
             parts.Add("종일");
         }
-        else
+        else if (!hourRange)
         {
             for (int i = 0; i < PopulationGuestCorrections.TimePartialFlags.Length; i++)
             {
@@ -1911,11 +2272,27 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 parts.Add(PopulationGuestCorrections.GetTimeSlotLabel(flag));
             }
         }
+        else
+        {
+            if (!TryGetSavedHourRange(out int openQuarter, out int closeQuarter))
+            {
+                openQuarter = DefaultOpenQuarter;
+                closeQuarter = DefaultCloseQuarter;
+            }
+            parts.Add(FormatHourRange(openQuarter, closeQuarter));
+        }
         for (int i = 0; i < PopulationGuestCorrections.DayOfWeekFlags.Length; i++)
         {
             string flag = PopulationGuestCorrections.DayOfWeekFlags[i];
             if (!flags.Contains(flag)) continue;
             parts.Add(PopulationGuestCorrections.GetDayOfWeekLabel(flag));
+            break;
+        }
+        for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
+        {
+            string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
+            if (!flags.Contains(flag)) continue;
+            parts.Add(PopulationGuestCorrections.GetDaejeonDayLabel(flag));
             break;
         }
         for (int i = 0; i < PopulationGuestCorrections.WeatherBaseFlags.Length; i++)
@@ -1928,8 +2305,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         if (flags.Contains(PopulationGuestCorrections.WeatherHeatwaveFlag))
             parts.Add(PopulationGuestCorrections.GetWeatherLabel(
                 PopulationGuestCorrections.WeatherHeatwaveFlag));
-        if (flags.Contains(PopulationGuestCorrections.DiningOutFlag))
-            parts.Add("외식률");
         return string.Join(" · ", parts);
     }
 
@@ -2117,8 +2492,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
         int restaurantCount = PlayerPrefs.GetInt("RestaurantCount", 0);
         int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
+        HashSet<string> correctionFlags = LoadGuestCorrectionFlags();
+        ApplyTimeInputMode(correctionFlags);
         PopulationGuestCorrections corrections = PopulationGuestCorrections.FromFlags(
-            LoadGuestCorrectionFlags());
+            correctionFlags);
         PopulationGuestCalculation calculation = PopulationGuestCalculator.Calculate(
             populationBasis, restaurantCount, maximumGuests, corrections);
         int totalGuests = calculation.GuestCount;
@@ -2151,6 +2528,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         // 불러오는 중에는 안내(파랑), 실패했을 때만 경고(빨강)로 보여준다.
         bool populationLoading = PlayerPrefs.GetString(
             BlockEditorPopulationConnector.PopulationStatusKey, string.Empty).Contains("불러오는 중");
+        SetPopulationSpinner(populationLoading && currentStep == 0);
         if (currentStep == 0) SetNoteTone(populationMissing && !populationLoading);
         if (populationMissing)
         {
@@ -2193,6 +2571,82 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         PlayerPrefs.SetInt(BaseGuestCountKey, calculation.BaseGuestCount);
         PlayerPrefs.SetString(GuestSourceModeKey, sourceMode);
         BlockEditorProjectStorage.ScheduleAutoSave();
+    }
+
+    private void SetPopulationSpinner(bool visible)
+    {
+        if (populationSpinner != null)
+            populationSpinner.gameObject.SetActive(visible);
+        if (populationResultText != null)
+            Stretch(populationResultText.rectTransform, visible ? 46f : 18f, 12f, 4f, 4f);
+    }
+
+    private void SpinPopulationLoader()
+    {
+        float turn = -280f * Time.unscaledDeltaTime;
+        if (populationSpinner != null && populationSpinner.gameObject.activeSelf)
+            populationSpinner.Rotate(0f, 0f, turn);
+        if (guestRowSpinner != null && guestRowSpinner.gameObject.activeInHierarchy)
+            guestRowSpinner.Rotate(0f, 0f, turn);
+    }
+
+    private RectTransform CreateLoadingSpinner(string name, RectTransform parent, float left)
+    {
+        RectTransform spinner = CreatePanel(name, parent, Color.white);
+        Image image = spinner.GetComponent<Image>();
+        image.sprite = LoadingArcSprite();
+        image.color = WizardSkin.Blue;
+        image.raycastTarget = false;
+        spinner.anchorMin = new Vector2(0f, 0.5f);
+        spinner.anchorMax = new Vector2(0f, 0.5f);
+        spinner.pivot = new Vector2(0.5f, 0.5f);
+        spinner.sizeDelta = new Vector2(18f, 18f);
+        spinner.anchoredPosition = new Vector2(left, 0f);
+        return spinner;
+    }
+
+    private static Sprite loadingArcSprite;
+
+    private static Sprite LoadingArcSprite()
+    {
+        if (loadingArcSprite != null) return loadingArcSprite;
+
+        const int size = 64;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[size * size];
+        Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+        float outer = size * 0.46f;
+        float inner = size * 0.28f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                Vector2 delta = new Vector2(x, y) - center;
+                float distance = delta.magnitude;
+                float angle = Mathf.Atan2(delta.y, delta.x);
+                bool inArc = angle > -2.4f && angle < 1.5f;
+                float alpha = 0f;
+                if (inArc)
+                {
+                    float outerAlpha = Mathf.Clamp01(outer - distance + 0.75f);
+                    float innerAlpha = Mathf.Clamp01(distance - inner + 0.75f);
+                    alpha = Mathf.Min(outerAlpha, innerAlpha);
+                }
+                byte a = (byte)Mathf.RoundToInt(alpha * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, a);
+            }
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        loadingArcSprite = Sprite.Create(
+            texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        loadingArcSprite.hideFlags = HideFlags.HideAndDontSave;
+        return loadingArcSprite;
     }
 
     private static int ReadWizardNumber(int row, int fallback)
@@ -2247,54 +2701,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         obj.layer = gameObject.layer;
         obj.transform.SetParent(parent, false);
         return obj.GetComponent<RectTransform>();
-    }
-
-    private static void AttachScrollWheelForwarder(GameObject target, ScrollRect scroll)
-    {
-        if (target == null || scroll == null) return;
-
-        ScrollRectWheelForwarder forwarder = target.GetComponent<ScrollRectWheelForwarder>();
-        if (forwarder == null)
-            forwarder = target.AddComponent<ScrollRectWheelForwarder>();
-        forwarder.Target = scroll;
-    }
-
-    /// <summary>
-    /// 스크롤이 가능하다는 것만 보여줄 정도의 얇은 세로 스크롤바를 뷰포트 오른쪽 안쪽에
-    /// 붙입니다. 핸들 길이는 ScrollRect가 내용 비율에 맞춰 조절합니다.
-    /// </summary>
-    private Scrollbar CreateThinVerticalScrollbar(
-        string name, RectTransform viewport, ScrollRect scroll)
-    {
-        const float barWidth = 6f;
-        const float barInset = 3f;
-
-        RectTransform barRect = CreatePanel(name, viewport,
-            new Color32(188, 196, 210, 255));
-        barRect.anchorMin = new Vector2(1f, 0f);
-        barRect.anchorMax = new Vector2(1f, 1f);
-        barRect.pivot = new Vector2(1f, 0.5f);
-        barRect.sizeDelta = new Vector2(barWidth, -barInset * 2f);
-        barRect.anchoredPosition = new Vector2(-barInset, 0f);
-
-        RectTransform slidingArea = CreateRect("SlidingArea", barRect);
-        Stretch(slidingArea, 0f, 0f, 0f, 0f);
-
-        RectTransform handle = CreatePanel("Handle", slidingArea,
-            new Color32(96, 118, 145, 255));
-        handle.anchorMin = Vector2.zero;
-        handle.anchorMax = Vector2.one;
-        handle.offsetMin = Vector2.zero;
-        handle.offsetMax = Vector2.zero;
-
-        Scrollbar scrollbar = barRect.gameObject.AddComponent<Scrollbar>();
-        scrollbar.direction = Scrollbar.Direction.BottomToTop;
-        scrollbar.transition = Selectable.Transition.None;
-        scrollbar.handleRect = handle;
-        scrollbar.targetGraphic = handle.GetComponent<Image>();
-        AttachScrollWheelForwarder(barRect.gameObject, scroll);
-        AttachScrollWheelForwarder(handle.gameObject, scroll);
-        return scrollbar;
     }
 
     private TMP_Text CreateText(string name, Transform parent, string value,
@@ -2431,17 +2837,166 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Button 등 ScrollRect 자식이 휠 이벤트를 먹을 때, 뒤쪽 ScrollRect로 넘깁니다.
-    /// </summary>
-    private sealed class ScrollRectWheelForwarder : MonoBehaviour, IScrollHandler
+    private Image CreateHourGraphic(Transform parent, string name, Color color, int radius)
     {
-        public ScrollRect Target;
+        RectTransform rect = CreatePanel(name, parent, color);
+        Image image = rect.GetComponent<Image>();
+        WizardSkin.MakeRounded(image, radius);
+        return image;
+    }
 
-        public void OnScroll(PointerEventData eventData)
+    private Image CreateHourFill(RectTransform track, string name)
+    {
+        Image image = CreateHourGraphic(track, name, WizardSkin.Blue, 6);
+        image.raycastTarget = false;
+        return image;
+    }
+
+    private RectTransform CreateHourHandle(RectTransform track, string name)
+    {
+        Image image = CreateHourGraphic(track, name, Color.white, 10);
+        image.raycastTarget = true;
+        return image.rectTransform;
+    }
+
+    private static void PlaceHourSpan(RectTransform fill, float from, float to)
+    {
+        bool visible = to - from > 0.001f;
+        fill.gameObject.SetActive(visible);
+        if (!visible) return;
+        SetRect(fill, new Vector2(from, 0f), new Vector2(to, 1f));
+    }
+
+    private static void PlaceHourHandle(RectTransform handle, int quarter)
+    {
+        float x = quarter / (float)HourQuarterCount;
+        handle.anchorMin = new Vector2(x, 0f);
+        handle.anchorMax = new Vector2(x, 1f);
+        handle.pivot = new Vector2(0.5f, 0.5f);
+        handle.sizeDelta = new Vector2(18f, 18f);
+        handle.anchoredPosition = Vector2.zero;
+    }
+
+    private sealed class HourHandleDrag : MonoBehaviour,
+        IPointerDownHandler, IDragHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
+    {
+        static readonly Color HoverColor = new Color(0.9607843f, 0.9607843f, 0.9607843f, 1f);
+        static readonly Color PressedColor = new Color(0.78431374f, 0.78431374f, 0.78431374f, 1f);
+        const float FadeDuration = 0.1f;
+
+        public RectTransform Track;
+        public Action<int> OnMove;
+        public Action OnRelease;
+
+        Image graphic;
+        bool hovered;
+        bool pressed;
+        Color displayed = Color.white;
+        Color tweenFrom = Color.white;
+        Color tweenTo = Color.white;
+        float tween;
+
+        void Awake()
         {
-            if (Target == null) return;
-            Target.OnScroll(eventData);
+            graphic = GetComponent<Image>();
+            if (graphic == null) return;
+            displayed = graphic.color;
+            tweenFrom = displayed;
+            tweenTo = displayed;
+        }
+
+        void Update()
+        {
+            if (graphic == null || displayed == tweenTo) return;
+            tween += FadeDuration <= 0f ? 1f : Time.unscaledDeltaTime / FadeDuration;
+            displayed = Color.Lerp(tweenFrom, tweenTo, Mathf.Clamp01(tween));
+            graphic.color = displayed;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            hovered = true;
+            ApplyTint();
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            hovered = false;
+            ApplyTint();
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            pressed = true;
+            ApplyTint();
+            Report(eventData);
+        }
+
+        public void OnDrag(PointerEventData eventData) => Report(eventData);
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            pressed = false;
+            ApplyTint();
+            OnRelease?.Invoke();
+        }
+
+        void ApplyTint()
+        {
+            tweenFrom = displayed;
+            tweenTo = pressed ? PressedColor : hovered ? HoverColor : Color.white;
+            tween = 0f;
+        }
+
+        private void Report(PointerEventData eventData)
+        {
+            if (Track == null || OnMove == null) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    Track, eventData.position, eventData.pressEventCamera, out Vector2 local))
+                return;
+            Rect rect = Track.rect;
+            float t = Mathf.InverseLerp(rect.xMin, rect.xMax, local.x);
+            int quarter = Mathf.Clamp(Mathf.FloorToInt(t * HourQuarterCount), 0, HourQuarterCount - 1);
+            OnMove(quarter);
+        }
+    }
+
+    private sealed class TimeInputPanelClick : MonoBehaviour, IPointerClickHandler
+    {
+        public Action OnClick;
+
+        public void OnPointerClick(PointerEventData eventData) => OnClick?.Invoke();
+    }
+
+    private sealed class TimeInputPanelHover : MonoBehaviour
+    {
+        public RectTransform Slots;
+        public RectTransform Range;
+        public Action Refresh;
+        public Action Tick;
+        public bool SlotsHot;
+        public bool RangeHot;
+
+        void Update()
+        {
+            Canvas canvas = GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.worldCamera
+                : null;
+            Vector2 pointer = Mouse.current != null
+                ? Mouse.current.position.ReadValue()
+                : (Vector2)Input.mousePosition;
+            bool slotsHot = Slots != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(Slots, pointer, cam);
+            bool rangeHot = Range != null &&
+                RectTransformUtility.RectangleContainsScreenPoint(Range, pointer, cam);
+            if (slotsHot != SlotsHot || rangeHot != RangeHot)
+            {
+                SlotsHot = slotsHot;
+                RangeHot = rangeHot;
+                Refresh?.Invoke();
+            }
+            Tick?.Invoke();
         }
     }
 }

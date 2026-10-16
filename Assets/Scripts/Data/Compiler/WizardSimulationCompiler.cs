@@ -113,6 +113,7 @@ namespace Simulation.Compiler
                 string flag = part.Trim();
                 if (!string.IsNullOrEmpty(flag)) correctionFlags.Add(flag);
             }
+            BlockEditorWizardPanel.ApplyTimeInputMode(correctionFlags);
             PopulationGuestCorrections corrections =
                 PopulationGuestCorrections.FromFlags(correctionFlags);
             PopulationGuestCalculation guestCalculation = PopulationGuestCalculator.Calculate(

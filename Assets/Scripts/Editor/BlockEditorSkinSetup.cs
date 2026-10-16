@@ -49,9 +49,25 @@ internal static class BlockEditorSkinSetup
             Transform name = left.Find("RestaurantName_InputField");
             if (name != null)
             {
-                Panel(name, fill8, WizardSkin.Surface);
+                Transform rail = name.Find("SignRail");
+                if (rail != null) Undo.DestroyObjectImmediate(rail.gameObject);
+                Panel(name, fill8, WizardSkin.Field);
                 Border(name, EnsureSprite("round_ring_r8_2", 8, 2), WizardSkin.Blue);
-                InputColors(name.GetComponent<TMP_InputField>(), 24f);
+                TMP_InputField nameInput = name.GetComponent<TMP_InputField>();
+                InputColors(nameInput, 24f);
+                if (nameInput != null)
+                {
+                    if (nameInput.textComponent != null)
+                    {
+                        nameInput.textComponent.characterSpacing = 0f;
+                        EditorUtility.SetDirty(nameInput.textComponent);
+                    }
+                    if (nameInput.placeholder is TMP_Text namePlaceholder)
+                    {
+                        namePlaceholder.characterSpacing = 0f;
+                        EditorUtility.SetDirty(namePlaceholder);
+                    }
+                }
                 count++;
             }
 
@@ -71,7 +87,7 @@ internal static class BlockEditorSkinSetup
                 Panel(menu, fill8, WizardSkin.Surface); Border(menu, ring8, WizardSkin.Line);
                 foreach (TMP_InputField input in menu.GetComponentsInChildren<TMP_InputField>(true))
                 {
-                    Panel(input.transform, fill6, WizardSkin.Surface);
+                    Panel(input.transform, fill6, WizardSkin.Field);
                     Border(input.transform, ring6, WizardSkin.LineStrong);
                     InputColors(input, 0f);
                 }
@@ -84,9 +100,9 @@ internal static class BlockEditorSkinSetup
             }
 
             SolidButton(left.Find("ReturnToMainMenu_Button"), "‹  돌아가기",
-                WizardSkin.Surface, WizardSkin.InkSub, fill8, ring8, WizardSkin.LineStrong);
+                WizardSkin.Field, WizardSkin.InkSub, fill8, ring8, WizardSkin.LineStrong);
             SolidButton(left.Find("Apply_Button"), "적용",
-                WizardSkin.Blue, WizardSkin.Surface, fill8, null, default);
+                WizardSkin.Blue, Color.white, fill8, null, default);
             count += 2;
         }
 
@@ -102,7 +118,7 @@ internal static class BlockEditorSkinSetup
                     Dropdown(dropdown, fill6, ring6);
                 foreach (TMP_InputField input in panel.GetComponentsInChildren<TMP_InputField>(true))
                 {
-                    Panel(input.transform, fill6, WizardSkin.Surface);
+                    Panel(input.transform, fill6, WizardSkin.Field);
                     Border(input.transform, ring6, WizardSkin.LineStrong);
                     InputColors(input, 0f);
                 }
@@ -195,7 +211,7 @@ internal static class BlockEditorSkinSetup
     internal static void Dropdown(TMP_Dropdown dropdown, Sprite fill, Sprite ring)
     {
         if (dropdown == null) return;
-        Panel(dropdown.transform, fill, WizardSkin.Surface);
+        Panel(dropdown.transform, fill, WizardSkin.Field);
         Border(dropdown.transform, ring, WizardSkin.LineStrong);
         if (dropdown.captionText != null)
             Text(dropdown.captionText.transform, WizardSkin.Ink, 0f, FontStyles.Normal);
@@ -217,7 +233,7 @@ internal static class BlockEditorSkinSetup
         Sprite fill, Sprite ring, float size)
     {
         if (target == null) return;
-        Panel(target, fill, WizardSkin.Surface);
+        Panel(target, fill, WizardSkin.Field);
         Border(target, ring, accent);
         Tint(target.GetComponent<Button>());
         TMP_Text text = target.GetComponentInChildren<TMP_Text>(true);

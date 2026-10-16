@@ -9,11 +9,12 @@ using UnityEngine.UI;
 /// </summary>
 public static class WizardSkin
 {
-    // 지정 팔레트: Main BG #F5F5F5 · subtitle BG #F8F9FA · Dividers #E0E0E0 ·
+    // 카드 #F4F5F7 · 화면 #EEEFF2 · 조작 칸 #E4E6EA · Dividers #E0E0E0 ·
     // Primary #007AFF · Text/icons(Primary 위) #FFFFFF
-    public static readonly Color32 Page = new Color32(245, 245, 245, 255);        // #F5F5F5
-    public static readonly Color32 Surface = new Color32(255, 255, 255, 255);     // #FFFFFF
-    public static readonly Color32 SubSurface = new Color32(248, 249, 250, 255);  // #F8F9FA
+    public static readonly Color32 Page = new Color32(238, 239, 242, 255);        // #EEEFF2
+    public static readonly Color32 Surface = new Color32(244, 245, 247, 255);     // #F4F5F7
+    public static readonly Color32 Field = new Color32(228, 230, 234, 255);       // #E4E6EA
+    public static readonly Color32 SubSurface = new Color32(231, 233, 237, 255);  // #E7E9ED
     public static readonly Color32 Line = new Color32(224, 224, 224, 255);        // #E0E0E0
     public static readonly Color32 LineStrong = new Color32(224, 224, 224, 255);  // #E0E0E0
     public static readonly Color32 Ink = new Color32(28, 28, 30, 255);
@@ -21,7 +22,7 @@ public static class WizardSkin
     public static readonly Color32 Mute = new Color32(142, 142, 147, 255);
     public static readonly Color32 Blue = new Color32(0, 122, 255, 255);          // #007AFF
     public static readonly Color32 BlueDeep = new Color32(0, 98, 204, 255);
-    public static readonly Color32 BlueSoft = new Color32(248, 249, 250, 255);    // #F8F9FA
+    public static readonly Color32 BlueSoft = new Color32(231, 233, 237, 255);    // #E7E9ED
     public static readonly Color32 Red = new Color32(229, 72, 77, 255);
     public static readonly Color32 RedSoft = new Color32(255, 241, 241, 255);
     public static readonly Color32 Option = new Color32(124, 124, 128, 255);

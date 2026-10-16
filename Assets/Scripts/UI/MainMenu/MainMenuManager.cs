@@ -28,6 +28,8 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private Button buttonContinue;
     [SerializeField] private Button buttonLoad;
     [SerializeField] private Button buttonNewGame;
+    private Button buttonSettings;
+    private GameObject settingsPanel;
 
     [Header("Panels")]
     [SerializeField] private GameObject newGamePanel;
@@ -70,7 +72,14 @@ public class MainMenuManager : MonoBehaviour
             buttonLoad.onClick.AddListener(HandleLoad);
             buttonLoad.interactable = true;
         }
+        EnsureSettingsButton();
         if (buttonNewGame != null) buttonNewGame.onClick.AddListener(HandleNewGame);
+        if (buttonSettings != null)
+        {
+            buttonSettings.onClick.RemoveListener(OpenSettingsPanel);
+            buttonSettings.onClick.AddListener(OpenSettingsPanel);
+            AudioManager.BindButtonClick(buttonSettings);
+        }
 
         if (buttonProjectName != null) buttonProjectName.onClick.AddListener(OpenSavedProject);
         if (buttonLoadClose != null) buttonLoadClose.onClick.AddListener(CloseLoadProjectPanel);
@@ -550,6 +559,96 @@ public class MainMenuManager : MonoBehaviour
         PlayerPrefs.SetInt(BlockEditorProjectStorage.PendingLoadKey, 1);
         PlayerPrefs.Save();
         SceneManager.LoadScene(blockUISceneName);
+    }
+
+    private void EnsureSettingsButton()
+    {
+        if (buttonNewGame == null)
+            return;
+
+        Transform footer = buttonNewGame.transform.parent;
+        Transform existing = footer != null ? footer.Find("Button_Settings") : null;
+        if (existing == null)
+            return;
+
+        buttonSettings = existing.GetComponent<Button>();
+        if (buttonSettings != null)
+            buttonSettings.onClick.RemoveAllListeners();
+    }
+
+    private void OpenSettingsPanel()
+    {
+        if (settingsPanel == null)
+            settingsPanel = CreateSettingsPanel();
+        if (settingsPanel == null)
+            return;
+
+        settingsPanel.SetActive(true);
+        settingsPanel.transform.SetAsLastSibling();
+    }
+
+    private void CloseSettingsPanel()
+    {
+        if (settingsPanel != null)
+            settingsPanel.SetActive(false);
+    }
+
+    private GameObject CreateSettingsPanel()
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+            canvas = FindFirstObjectByType<Canvas>();
+        if (canvas == null)
+            return null;
+
+        TMP_FontAsset font = buttonNewGame != null
+            ? buttonNewGame.GetComponentInChildren<TMP_Text>(true)?.font
+            : null;
+
+        RectTransform root = NewListRect("SettingsPanel", canvas.transform);
+        root.anchorMin = Vector2.zero;
+        root.anchorMax = Vector2.one;
+        root.offsetMin = Vector2.zero;
+        root.offsetMax = Vector2.zero;
+
+        Image dim = root.gameObject.AddComponent<Image>();
+        dim.color = new Color(0f, 0f, 0f, 0.35f);
+        Button dimButton = root.gameObject.AddComponent<Button>();
+        dimButton.transition = Selectable.Transition.None;
+        dimButton.onClick.AddListener(CloseSettingsPanel);
+
+        RectTransform card = NewListRect("Card", root);
+        card.anchorMin = new Vector2(0.5f, 0.5f);
+        card.anchorMax = new Vector2(0.5f, 0.5f);
+        card.sizeDelta = new Vector2(480f, 280f);
+        Image cardImage = card.gameObject.AddComponent<Image>();
+        cardImage.color = WizardSkin.Surface;
+        WizardSkin.MakeRounded(cardImage, 12);
+        WizardSkin.SoftShadow(card.gameObject);
+
+        TMP_Text title = NewListText(
+            "Title", card, font, "설정", 28f, WizardSkin.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
+        SetListRect(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f),
+            new Vector2(24f, -72f), new Vector2(-72f, -16f));
+
+        RectTransform close = NewListRect("Close", card);
+        SetListRect(close, new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-56f, -56f), new Vector2(-16f, -16f));
+        Image closeImage = close.gameObject.AddComponent<Image>();
+        closeImage.color = WizardSkin.Field;
+        WizardSkin.MakeRounded(closeImage, 8);
+        Button closeButton = close.gameObject.AddComponent<Button>();
+        closeButton.targetGraphic = closeImage;
+        WizardSkin.TintTransition(closeButton);
+        closeButton.onClick.AddListener(CloseSettingsPanel);
+        AudioManager.BindButtonClick(closeButton);
+        TMP_Text closeLabel = NewListText(
+            "Label", close, font, "×", 28f, WizardSkin.Ink, FontStyles.Normal, TextAlignmentOptions.Center);
+        SetListRect(closeLabel.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        closeLabel.raycastTarget = false;
+
+        root.gameObject.SetActive(false);
+        return root.gameObject;
     }
 
     private void HandleNewGame()

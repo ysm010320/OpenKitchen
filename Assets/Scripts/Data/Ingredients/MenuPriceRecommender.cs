@@ -4,18 +4,19 @@ public static class MenuPriceRecommender
 {
     public const float TargetFoodCostRatio = 0.30f;
 
-    public static float CostFloor(float menuCost)
+    public static float CostFloor(float menuCost, float foodCostRatio = TargetFoodCostRatio)
     {
         if (menuCost <= 0f)
             return 0f;
-        return menuCost / TargetFoodCostRatio;
+        float ratio = foodCostRatio > 0f ? foodCostRatio : TargetFoodCostRatio;
+        return menuCost / ratio;
     }
 
-    public static bool ShouldRecommendUp(int salePrice, float menuCost)
+    public static bool ShouldRecommendUp(int salePrice, float menuCost, float foodCostRatio = TargetFoodCostRatio)
     {
         if (menuCost <= 0f)
             return false;
-        return salePrice < CostFloor(menuCost);
+        return salePrice < CostFloor(menuCost, foodCostRatio);
     }
 
     public static bool TryParseAmount(string text, out float amount)
