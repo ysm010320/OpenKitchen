@@ -141,7 +141,13 @@ namespace Simulation
                 // SM_XXXDish_URP류 프리팹은 접시가 포함되어 있지 않은 요리 메시라서,
                 // 접시 위에 얹은 것처럼 보이도록 접시와 같은 위치에 함께 묶습니다.
                 food = new GameObject(menu);
-                if (readyPlatePrefab != null)
+
+                // 카탈로그 메뉴의 프리팹에 그릇/접시가 이미 들어 있으면 기본 접시를 따로 붙이지 않습니다.
+                bool plateAlreadyIncluded =
+                    FoodMenuRegistry.TryGetEntry(menu, out FoodMenuCatalog.Entry plateEntry) &&
+                    plateEntry.includesPlate;
+
+                if (readyPlatePrefab != null && !plateAlreadyIncluded)
                 {
                     GameObject plateVisual = Instantiate(readyPlatePrefab, food.transform);
                     plateVisual.name = "PlateVisual";
@@ -498,6 +504,14 @@ namespace Simulation
         private GameObject GetFoodPrefab(string menu)
         {
             if (string.IsNullOrWhiteSpace(menu)) return null;
+
+            // 메뉴 카탈로그(Resources/FoodMenuCatalog)에 등록된 메뉴는 그 프리팹을 우선 씁니다.
+            if (FoodMenuRegistry.TryGetEntry(menu, out FoodMenuCatalog.Entry catalogEntry) &&
+                catalogEntry.prefab != null)
+            {
+                return catalogEntry.prefab;
+            }
+
             string normalizedMenu = menu.Trim().ToLowerInvariant();
 
             // Wizard 메뉴 표의 6개 항목을 우선 정확하게 매핑한다.

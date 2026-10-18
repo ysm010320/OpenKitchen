@@ -338,6 +338,18 @@ namespace NodeSystem
                     "버거:8", "소고기:14", "치킨:12", "생선:10", "문어:16"
                 };
 
+                // 메뉴 카탈로그가 있으면 그 메뉴를 기본 목록으로 씁니다. (슬롯은 5개)
+                if (Simulation.FoodMenuRegistry.HasCatalog)
+                {
+                    string[] catalogDefaults = Simulation.FoodMenuRegistry.DefaultMenuOptions(5);
+                    if (catalogDefaults.Length > 0)
+                    {
+                        defaults = new string[5];
+                        for (int i = 0; i < defaults.Length; i++)
+                            defaults[i] = catalogDefaults[i % catalogDefaults.Length];
+                    }
+                }
+
                 string[] savedMenus =
                     BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();
                 string[] initialMenus = savedMenus != null && savedMenus.Length > 0

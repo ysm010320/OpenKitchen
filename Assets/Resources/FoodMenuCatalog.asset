@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26417dd414666bf4a982f429c59a0f31, type: 3}
+  m_Name: FoodMenuCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::Simulation.FoodMenuCatalog
+  entries:
+  - menuName: "\uBE44\uBE54\uBC25"
+    prefab: {fileID: 8140237122084736255, guid: e03cd59b4aba31543887ee599227f9ba, type: 3}
+    recommendedCookSeconds: 12
+    includesPlate: 1
+    aliases: []
+  - menuName: "\uAD6D\uBC25"
+    prefab: {fileID: 2155926468673914090, guid: 1285070d72c144641aa41e2fe8694847, type: 3}
+    recommendedCookSeconds: 15
+    includesPlate: 1
+    aliases:
+    - "\uC7A5\uAD6D\uBC25"
+    - "\uC18C\uACE0\uAE30\uAD6D\uBC25"
+  - menuName: "\uAE40\uCE58\uCC0C\uAC1C"
+    prefab: {fileID: 2004579623481558294, guid: 3b98003053bf816459288f1b7f9c2937, type: 3}
+    recommendedCookSeconds: 15
+    includesPlate: 1
+    aliases: []
+  - menuName: "\uB77C\uBA74"
+    prefab: {fileID: 7337290239701961432, guid: 92345f137d0abaf4aba793aa77f6f2e8, type: 3}
+    recommendedCookSeconds: 10
+    includesPlate: 1
+    aliases: []
+  - menuName: "\uBC31\uBC18"
+    prefab: {fileID: 1371749251772531147, guid: 17c964de3eb0cba4faebb8ba7ecce92b, type: 3}
+    recommendedCookSeconds: 20
+    includesPlate: 1
+    aliases:
+    - "\uD55C\uC2DD\uBC31\uBC18"
