@@ -94,6 +94,15 @@ public class PassthroughHandHider : MonoBehaviour
         }
     }
 
+    /// <summary>해당 손이 지금 패스스루 영역 안에 있는지 반환합니다. (다른 스크립트가 레이를 끌 때 사용)</summary>
+    public bool IsHandInsideZone(bool isLeft)
+    {
+        Transform trackedPoint = isLeft ? leftHandTrackedPoint : rightHandTrackedPoint;
+        if (trackedPoint == null || passthroughWindow == null) return false;
+
+        return IsInsideZone(passthroughWindow.InverseTransformPoint(trackedPoint.position));
+    }
+
     private bool IsInsideZone(Vector3 local)
     {
         Vector3 half = zoneSize * 0.5f;

@@ -81,7 +81,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private readonly HashSet<string> ingredientPriceInFlight = new HashSet<string>();
     private readonly HashSet<string> ingredientPriceFailed = new HashSet<string>();
 
-    private const int MaxMenuRows = 5;
     private const int MaxIngredRows = 10;
     private const string MenuRowObjectName = "Inputs_Panel";
     private const string IngredBoxObjectName = "Ingred_box";
@@ -101,7 +100,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private const string IngredTabBarName = "IngredTabBar";
     private const string IngredMaterialsTabName = "IngredMaterialsTab";
     private const string IngredCostTabName = "IngredCostTab";
+    private const string IngredModelTabName = "IngredModelTab";
     private const string IngredCostPageName = "IngredCostPage";
+    private const string IngredModelPageName = "IngredModelPage";
     private const string FoodCostRatioSliderName = "FoodCostRatioSlider";
     private const string FoodCostRatioValueName = "FoodCostRatioValue";
     private const string IngredAlertListName = "IngredAlertList";
@@ -114,7 +115,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private const string MenuTabBarName = "MenuTabBar";
     private const string MenuListTabName = "MenuListTab";
     private const string MenuArchiveTabName = "MenuArchiveTab";
+    private const string MenuIndustryTabName = "MenuIndustryTab";
     private const string MenuArchivePageName = "MenuArchivePage";
+    private const string MenuIndustryPageName = "MenuIndustryPage";
     private const string MenuArchiveClearButtonName = "MenuArchiveClearButton";
     private const string MenuPanelName = "Menu_Panel";
     private const float MenuTabBarTop = 8f;
@@ -364,7 +367,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         int rowIndex = 0;
         foreach (Transform row in GetMenuRows())
         {
-            if (catalog.items.Count >= MaxMenuRows) break;
             TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField priceInput);
             string menuName = nameInput != null ? nameInput.text.Trim() : string.Empty;
             if (string.IsNullOrEmpty(menuName))
@@ -411,7 +413,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         ReplaceArchivedMenus(catalog.archived);
 
-        int targetRows = Mathf.Clamp(catalog.items.Count, 0, MaxMenuRows);
+        int targetRows = Mathf.Max(0, catalog.items.Count);
         EnsureMenuRowCount(targetRows);
         FindAndBindMenuInputs();
 
@@ -615,11 +617,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         EnsureMenuRowsParentResolved();
         ResolveIngredRefs();
-        if (CountMenuRows() >= MaxMenuRows)
-        {
-            Debug.Log("[식당 메뉴] 메뉴는 최대 5개까지 추가할 수 있습니다.");
-            return;
-        }
 
         AddMenuRowInternal(clearInputs: true);
         FindAndBindMenuInputs();
@@ -666,12 +663,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         if (index < 0 || index >= archivedMenus.Count)
             return;
-        if (CountMenuRows() >= MaxMenuRows)
-        {
-            Debug.Log("[식당 메뉴] 메뉴는 최대 5개까지 추가할 수 있습니다.");
-            RefreshMenuArchiveList();
-            return;
-        }
 
         MenuEntry entry = archivedMenus[index];
         archivedMenus.RemoveAt(index);
@@ -728,7 +719,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         ResolveIngredRefs();
         if (menuRowTemplate == null || menuRowsParent == null) return;
 
-        targetCount = Mathf.Clamp(targetCount, 0, MaxMenuRows);
+        targetCount = Mathf.Max(0, targetCount);
 
         // Destroy()는 실제 자식 제거를 프레임 종료 시점까지 지연시키므로,
         // CountMenuRows()를 조건으로 사용하는 while 루프는 같은 프레임 안에서
@@ -1082,7 +1073,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (ingredBox == null || ingredPanelTemplate == null)
             return;
 
-        targetCount = Mathf.Clamp(targetCount, 0, MaxMenuRows);
+        targetCount = Mathf.Max(0, targetCount);
 
         while (CountIngredPanels() < targetCount)
             AddIngredPanelClone();
@@ -1296,7 +1287,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         target.gameObject.SetActive(true);
         EnsureIngredPanelOutsideClickClose(target);
         BindIngredPanelControls(target);
-        ShowIngredTab(target, true);
+        ShowIngredTab(target, IngredBoardPage.Materials);
         if (ingredBox != null)
             ingredBox.SetAsLastSibling();
     }
@@ -1860,7 +1851,12 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             ReserveSpaceBelowIngredTabs(panel);
             CreateIngredTabBar(panel);
             CreateIngredCostPage(panel);
-            ShowIngredTab(panel, true);
+            CreateIngredModelPage(panel);
+            ShowIngredTab(panel, IngredBoardPage.Materials);
+        }
+        else
+        {
+            EnsureModelTabOnExistingIngredBar(panel);
         }
 
         WireIngredTabs(panel);
@@ -1902,8 +1898,45 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         rect.sizeDelta = new Vector2(-24f, IngredTabBarHeight);
         IgnoreUiLayout(bar);
 
-        CreateIngredTabButton(bar.transform, IngredMaterialsTabName, "재료", 0f, 0.5f);
-        CreateIngredTabButton(bar.transform, IngredCostTabName, "원가율", 0.5f, 1f);
+        const float third = 1f / 3f;
+        CreateIngredTabButton(bar.transform, IngredMaterialsTabName, "재료", 0f, third);
+        CreateIngredTabButton(bar.transform, IngredCostTabName, "원가율", third, third * 2f);
+        CreateIngredTabButton(bar.transform, IngredModelTabName, "모델", third * 2f, 1f);
+    }
+
+    private void EnsureModelTabOnExistingIngredBar(Transform panel)
+    {
+        Transform bar = panel.Find(IngredTabBarName);
+        if (bar == null)
+            return;
+
+        const float third = 1f / 3f;
+        PlaceMenuTab(bar.Find(IngredMaterialsTabName), 0f, third);
+        PlaceMenuTab(bar.Find(IngredCostTabName), third, third * 2f);
+        if (bar.Find(IngredModelTabName) == null)
+            CreateIngredTabButton(bar, IngredModelTabName, "모델", third * 2f, 1f);
+        else
+            PlaceMenuTab(bar.Find(IngredModelTabName), third * 2f, 1f);
+
+        if (panel.Find(IngredModelPageName) == null)
+            CreateIngredModelPage(panel);
+    }
+
+    private void CreateIngredModelPage(Transform panel)
+    {
+        if (panel.Find(IngredModelPageName) != null)
+            return;
+
+        GameObject page = new GameObject(IngredModelPageName, typeof(RectTransform));
+        page.transform.SetParent(panel, false);
+        page.SetActive(false);
+        RectTransform rect = page.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        float top = IngredTabBarTop + IngredTabBarHeight + 16f;
+        rect.offsetMin = new Vector2(16f, 20f);
+        rect.offsetMax = new Vector2(-16f, -top);
+        IgnoreUiLayout(page);
     }
 
     private Button CreateIngredTabButton(
@@ -2043,7 +2076,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         {
             materials.onClick.RemoveAllListeners();
             Transform captured = panel;
-            materials.onClick.AddListener(() => ShowIngredTab(captured, true));
+            materials.onClick.AddListener(() => ShowIngredTab(captured, IngredBoardPage.Materials));
             AudioManager.BindButtonClick(materials);
         }
 
@@ -2052,8 +2085,17 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         {
             cost.onClick.RemoveAllListeners();
             Transform captured = panel;
-            cost.onClick.AddListener(() => ShowIngredTab(captured, false));
+            cost.onClick.AddListener(() => ShowIngredTab(captured, IngredBoardPage.Cost));
             AudioManager.BindButtonClick(cost);
+        }
+
+        Button model = FindNamedChild(panel, IngredModelTabName)?.GetComponent<Button>();
+        if (model != null)
+        {
+            model.onClick.RemoveAllListeners();
+            Transform captured = panel;
+            model.onClick.AddListener(() => ShowIngredTab(captured, IngredBoardPage.Model));
+            AudioManager.BindButtonClick(model);
         }
 
         Slider slider = FindNamedChild(panel, FoodCostRatioSliderName)?.GetComponent<Slider>();
@@ -2069,20 +2111,31 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         }
     }
 
-    private void ShowIngredTab(Transform panel, bool materials)
+    private enum IngredBoardPage
+    {
+        Materials,
+        Cost,
+        Model
+    }
+
+    private void ShowIngredTab(Transform panel, IngredBoardPage page)
     {
         if (panel == null)
             return;
 
-        if (!materials)
+        if (page != IngredBoardPage.Materials)
             HideOpenIngredDropdowns();
 
+        bool materials = page == IngredBoardPage.Materials;
+        bool cost = page == IngredBoardPage.Cost;
         SetDirectChildActive(panel, IngredScrollPanelName, materials);
         SetDirectChildActive(panel, AddIngredButtonName, materials);
         SetDirectChildActive(panel, RemoveIngredButtonName, materials);
-        SetDirectChildActive(panel, IngredCostPageName, !materials);
+        SetDirectChildActive(panel, IngredCostPageName, cost);
+        SetDirectChildActive(panel, IngredModelPageName, page == IngredBoardPage.Model);
         StyleIngredTab(panel, IngredMaterialsTabName, materials);
-        StyleIngredTab(panel, IngredCostTabName, !materials);
+        StyleIngredTab(panel, IngredCostTabName, cost);
+        StyleIngredTab(panel, IngredModelTabName, page == IngredBoardPage.Model);
     }
 
     public void SetFoodCostRatioReasons(Transform panel, IEnumerable<string> texts)
@@ -2766,12 +2819,17 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             CaptureMenuFont(panel);
             CreateMenuTabBar(panel);
             CreateMenuArchivePage(panel);
+            CreateMenuIndustryPage(panel);
             WireMenuTabs(panel);
-            ShowMenuArchive(false);
+            ShowMenuPage(MenuBoardPage.List);
 
             Transform border = panel.Find("SkinBorder");
             if (border != null)
                 border.SetAsLastSibling();
+        }
+        else
+        {
+            EnsureIndustryTabOnExistingBar(panel);
         }
 
         if (panel.Find(MenuArchiveClearButtonName) == null)
@@ -2807,13 +2865,18 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             scroll.offsetMax = new Vector2(scroll.offsetMax.x, -MenuListTopInset);
 
         if (panel.Find(MenuArchivePageName) is RectTransform page)
-        {
-            float bottom = scroll != null ? scroll.offsetMin.y : 48f;
-            page.anchorMin = Vector2.zero;
-            page.anchorMax = Vector2.one;
-            page.offsetMin = new Vector2(MenuArchiveSideInset, bottom);
-            page.offsetMax = new Vector2(-MenuArchiveSideInset, -MenuListTopInset);
-        }
+            PlaceMenuContentPage(page, scroll);
+        if (panel.Find(MenuIndustryPageName) is RectTransform industry)
+            PlaceMenuContentPage(industry, scroll);
+    }
+
+    private static void PlaceMenuContentPage(RectTransform page, RectTransform scroll)
+    {
+        float bottom = scroll != null ? scroll.offsetMin.y : 48f;
+        page.anchorMin = Vector2.zero;
+        page.anchorMax = Vector2.one;
+        page.offsetMin = new Vector2(MenuArchiveSideInset, bottom);
+        page.offsetMax = new Vector2(-MenuArchiveSideInset, -MenuListTopInset);
     }
 
     private static void PlaceMenuHeaderButton(RectTransform rect)
@@ -2868,10 +2931,49 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         rect.sizeDelta = new Vector2(-28f, MenuTabBarHeight);
         IgnoreUiLayout(bar);
 
-        CreateIngredTabButton(bar.transform, MenuListTabName, "메뉴", 0f, 0.5f);
-        CreateIngredTabButton(bar.transform, MenuArchiveTabName, "기록", 0.5f, 1f);
+        const float third = 1f / 3f;
+        CreateIngredTabButton(bar.transform, MenuListTabName, "메뉴", 0f, third);
+        CreateIngredTabButton(bar.transform, MenuArchiveTabName, "기록", third, third * 2f);
+        CreateIngredTabButton(bar.transform, MenuIndustryTabName, "업종", third * 2f, 1f);
         foreach (TextMeshProUGUI label in bar.GetComponentsInChildren<TextMeshProUGUI>(true))
             ApplyMenuFont(label, 16f);
+    }
+
+    private void EnsureIndustryTabOnExistingBar(Transform panel)
+    {
+        Transform bar = panel.Find(MenuTabBarName);
+        if (bar == null)
+            return;
+
+        const float third = 1f / 3f;
+        PlaceMenuTab(bar.Find(MenuListTabName), 0f, third);
+        PlaceMenuTab(bar.Find(MenuArchiveTabName), third, third * 2f);
+        if (bar.Find(MenuIndustryTabName) == null)
+        {
+            CaptureMenuFont(panel);
+            CreateIngredTabButton(bar, MenuIndustryTabName, "업종", third * 2f, 1f);
+            foreach (TextMeshProUGUI label in bar.GetComponentsInChildren<TextMeshProUGUI>(true))
+                ApplyMenuFont(label, 16f);
+        }
+        else
+        {
+            PlaceMenuTab(bar.Find(MenuIndustryTabName), third * 2f, 1f);
+        }
+
+        if (panel.Find(MenuIndustryPageName) == null)
+            CreateMenuIndustryPage(panel);
+        WireMenuTabs(panel);
+    }
+
+    private static void PlaceMenuTab(Transform tab, float anchorMinX, float anchorMaxX)
+    {
+        if (tab is not RectTransform rect)
+            return;
+
+        rect.anchorMin = new Vector2(anchorMinX, 0f);
+        rect.anchorMax = new Vector2(anchorMaxX, 1f);
+        rect.offsetMin = new Vector2(anchorMinX <= 0f ? 0f : 4f, 0f);
+        rect.offsetMax = new Vector2(anchorMaxX >= 1f ? 0f : -4f, 0f);
     }
 
     private void CreateMenuArchiveClearButton(Transform panel)
@@ -2988,6 +3090,24 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         menuArchiveContent = content.transform;
     }
 
+    private void CreateMenuIndustryPage(Transform panel)
+    {
+        if (panel.Find(MenuIndustryPageName) != null)
+            return;
+
+        RectTransform listArea = panel.Find("Scroll_Panel") as RectTransform;
+        GameObject page = new GameObject(MenuIndustryPageName, typeof(RectTransform));
+        page.transform.SetParent(panel, false);
+        page.SetActive(false);
+        RectTransform pageRect = page.GetComponent<RectTransform>();
+        pageRect.anchorMin = Vector2.zero;
+        pageRect.anchorMax = Vector2.one;
+        float bottom = listArea != null ? listArea.offsetMin.y : 48f;
+        pageRect.offsetMin = new Vector2(MenuArchiveSideInset, bottom);
+        pageRect.offsetMax = new Vector2(-MenuArchiveSideInset, -MenuListTopInset);
+        IgnoreUiLayout(page);
+    }
+
     private void WireMenuTabs(Transform panel)
     {
         Button listTab = FindNamedChild(panel, MenuListTabName)?.GetComponent<Button>();
@@ -3002,25 +3122,49 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (archiveTab != null)
         {
             archiveTab.onClick.RemoveAllListeners();
-            archiveTab.onClick.AddListener(() => ShowMenuArchive(true));
+            archiveTab.onClick.AddListener(() => ShowMenuPage(MenuBoardPage.Archive));
             AudioManager.BindButtonClick(archiveTab);
+        }
+
+        Button industryTab = FindNamedChild(panel, MenuIndustryTabName)?.GetComponent<Button>();
+        if (industryTab != null)
+        {
+            industryTab.onClick.RemoveAllListeners();
+            industryTab.onClick.AddListener(() => ShowMenuPage(MenuBoardPage.Industry));
+            AudioManager.BindButtonClick(industryTab);
         }
     }
 
+    private enum MenuBoardPage
+    {
+        List,
+        Archive,
+        Industry
+    }
+
     private void ShowMenuArchive(bool archive)
+    {
+        ShowMenuPage(archive ? MenuBoardPage.Archive : MenuBoardPage.List);
+    }
+
+    private void ShowMenuPage(MenuBoardPage page)
     {
         Transform panel = FindTransformByName(MenuPanelName);
         if (panel == null)
             return;
 
-        SetDirectChildActive(panel, "Scroll_Panel", !archive);
-        SetDirectChildActive(panel, "AddMenu_Button", !archive);
-        SetDirectChildActive(panel, "RemoveMenu_Button", !archive);
+        bool list = page == MenuBoardPage.List;
+        bool archive = page == MenuBoardPage.Archive;
+        SetDirectChildActive(panel, "Scroll_Panel", list);
+        SetDirectChildActive(panel, "AddMenu_Button", list);
+        SetDirectChildActive(panel, "RemoveMenu_Button", list);
         SetDirectChildActive(panel, MenuArchiveClearButtonName, archive);
-        SetDirectChildActive(panel, "MenuLimitLabel", !archive);
+        SetDirectChildActive(panel, "MenuLimitLabel", false);
         SetDirectChildActive(panel, MenuArchivePageName, archive);
-        StyleIngredTab(panel, MenuListTabName, !archive);
+        SetDirectChildActive(panel, MenuIndustryPageName, page == MenuBoardPage.Industry);
+        StyleIngredTab(panel, MenuListTabName, list);
         StyleIngredTab(panel, MenuArchiveTabName, archive);
+        StyleIngredTab(panel, MenuIndustryTabName, page == MenuBoardPage.Industry);
 
         if (archive)
             RefreshMenuArchiveList();
@@ -3044,9 +3188,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (menuArchiveViewport != null)
             menuArchiveViewport.SetActive(!empty);
 
-        bool canRestore = CountMenuRows() < MaxMenuRows;
         for (int i = 0; i < archivedMenus.Count; i++)
-            CreateArchiveRow(i, archivedMenus[i], canRestore);
+            CreateArchiveRow(i, archivedMenus[i], canRestore: true);
 
         if (menuArchiveContent is RectTransform contentRect)
             LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
@@ -3132,24 +3275,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void EnsureMenuLimitLabel()
     {
-        GameObject panel = GameObject.Find("Menu_Panel");
-        if (panel == null || panel.transform.Find("MenuLimitLabel") != null) return;
-
-        GameObject labelObject = new GameObject("MenuLimitLabel");
-        labelObject.transform.SetParent(panel.transform, false);
-        RectTransform rect = labelObject.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 0f);
-        rect.anchorMax = new Vector2(0.5f, 0f);
-        rect.pivot = new Vector2(0.5f, 0f);
-        rect.anchoredPosition = new Vector2(0f, 42f);
-        rect.sizeDelta = new Vector2(180f, 24f);
-
-        TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
-        label.text = "최대 5개까지";
-        label.fontSize = 15f;
-        label.alignment = TextAlignmentOptions.Center;
-        label.color = new Color(0.2f, 0.24f, 0.3f, 0.9f);
-        label.raycastTarget = false;
+        Transform label = FindTransformByName("MenuLimitLabel");
+        if (label != null)
+            label.gameObject.SetActive(false);
     }
 
     private static TMP_InputField FindInput(string name)

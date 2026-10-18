@@ -114,6 +114,7 @@ namespace Simulation.Compiler
                 if (!string.IsNullOrEmpty(flag)) correctionFlags.Add(flag);
             }
             BlockEditorWizardPanel.ApplyTimeInputMode(correctionFlags);
+            BlockEditorWizardPanel.ApplyDayInputMode(correctionFlags);
             PopulationGuestCorrections corrections =
                 PopulationGuestCorrections.FromFlags(correctionFlags);
             PopulationGuestCalculation guestCalculation = PopulationGuestCalculator.Calculate(

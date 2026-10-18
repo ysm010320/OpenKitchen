@@ -470,6 +470,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         SaveLocationPref(BlockEditorRestaurantProfile.LocationSidoKey, Current(sidoDropdown));
         SaveLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey, Current(sigunguDropdown));
         SaveLocationPref(BlockEditorRestaurantProfile.LocationDetailKey, Current(dongDropdown));
+        BlockEditorWizardPanel.ResetWeekdayModeOutsideRegion();
 
         if (scheduleAutoSave)
             BlockEditorProjectStorage.ScheduleAutoSave();

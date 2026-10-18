@@ -5,19 +5,36 @@ namespace Simulation.Compiler
 {
     public static class SimulationFoodMenus
     {
-        public static readonly string[] Names =
+        // 카탈로그(Resources/FoodMenuCatalog)가 없을 때만 쓰는 기존 고정 메뉴입니다.
+        private static readonly string[] LegacyNames =
         {
             "햄버거", "소고기 요리", "치킨 요리",
             "대구 생선 요리", "문어 요리", "기본 치킨"
         };
 
-        public static readonly float[] RecommendedCookTimes =
+        private static readonly float[] LegacyCookTimes =
         {
             12f, 15f, 20f, 10f, 75f, 15f
         };
 
+        /// <summary>등록된 메뉴 이름입니다. 카탈로그가 있으면 카탈로그, 없으면 기존 6개입니다.</summary>
+        public static string[] Names =>
+            Simulation.FoodMenuRegistry.HasCatalog ? Simulation.FoodMenuRegistry.Names() : LegacyNames;
+
+        public static float[] RecommendedCookTimes =>
+            Simulation.FoodMenuRegistry.HasCatalog ? Simulation.FoodMenuRegistry.CookSeconds() : LegacyCookTimes;
+
         public static string Normalize(string menu)
         {
+            if (Simulation.FoodMenuRegistry.HasCatalog)
+            {
+                string catalogName = Simulation.FoodMenuRegistry.Normalize(menu);
+                if (catalogName != null) return catalogName;
+
+                // 카탈로그에 없는 이름(예전에 저장된 메뉴 등)은 입력한 그대로 둡니다.
+                return string.IsNullOrWhiteSpace(menu) ? Names[0] : menu.Trim();
+            }
+
             if (string.IsNullOrWhiteSpace(menu)) return "기본 치킨";
             string value = menu.Trim();
             string lower = value.ToLowerInvariant();

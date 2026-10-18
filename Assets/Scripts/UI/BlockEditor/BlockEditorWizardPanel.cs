@@ -47,6 +47,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string TimeInputModeKey = "WizardTimeInputMode";
     private const string TimeInputModeSlots = "Slots";
     private const string TimeInputModeRange = "Range";
+    private const string DayInputModeKey = "WizardDayInputMode";
+    private const string DayInputModeWeekPart = "WeekPart";
+    private const string DayInputModeWeekday = "Weekday";
     private const int HourQuarterCount = 96;
     private const int DefaultOpenQuarter = 11 * 4;
     private const int DefaultCloseQuarter = 21 * 4;
@@ -1334,6 +1337,19 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Image[] dayImages = new Image[PopulationGuestCorrections.DayOfWeekFlags.Length];
         TMP_Text[] regionDayTexts = new TMP_Text[PopulationGuestCorrections.DaejeonDayFlags.Length];
         Image[] regionDayImages = new Image[PopulationGuestCorrections.DaejeonDayFlags.Length];
+        RectTransform weekPartPanel = null;
+        RectTransform weekdayPanel = null;
+        Image weekPartPanelImage = null;
+        Image weekdayPanelImage = null;
+        bool weekdayFlashing = false;
+        Color weekPartFrom = WizardSkin.Surface;
+        Color weekPartTo = WizardSkin.Surface;
+        float weekPartFade = 1f;
+        Color weekdayFrom = WizardSkin.Surface;
+        Color weekdayTo = WizardSkin.Surface;
+        float weekdayFade = 1f;
+        TimeInputPanelHover dayPanelHover = null;
+        string dayMode = UsesWeekdayInput() ? DayInputModeWeekday : DayInputModeWeekPart;
         TMP_Text[] weatherTexts = new TMP_Text[PopulationGuestCorrections.WeatherBaseFlags.Length];
         Image[] weatherImages = new Image[PopulationGuestCorrections.WeatherBaseFlags.Length];
 
@@ -1359,10 +1375,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
 
+            bool weekPart = dayMode != DayInputModeWeekday;
+
             for (int i = 0; i < PopulationGuestCorrections.DayOfWeekFlags.Length; i++)
             {
                 string flag = PopulationGuestCorrections.DayOfWeekFlags[i];
-                bool selected = corrections.Contains(flag);
+                bool selected = weekPart && corrections.Contains(flag);
                 string label = PopulationGuestCorrections.GetDayOfWeekLabel(flag);
                 dayTexts[i].text = (selected ? "* " : string.Empty) + label;
                 dayImages[i].color = selected
@@ -1375,7 +1393,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
             {
                 string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
-                bool selected = regionDayEnabled && corrections.Contains(flag);
+                bool selected = !weekPart && regionDayEnabled && corrections.Contains(flag);
                 string label = PopulationGuestCorrections.GetDaejeonDayLabel(flag);
                 if (regionDayTexts[i] == null) continue;
                 regionDayTexts[i].text = (selected ? "* " : string.Empty) + label;
@@ -1400,12 +1418,114 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
 
+            PaintDayPanels(true);
             UpdatePopulationCalculation();
             valueText.text = FormatBaseGuestValueLabel() + "  ▼";
         }
 
+        void PaintDayPanels(bool snap = false)
+        {
+            if (weekPartPanelImage == null || weekdayPanelImage == null)
+                return;
+
+            bool weekPart = dayMode != DayInputModeWeekday;
+            bool weekPartHot = dayPanelHover != null && dayPanelHover.SlotsHot;
+            bool weekdayHot = dayPanelHover != null && dayPanelHover.RangeHot;
+            Color surface = WizardSkin.Surface;
+            Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
+            MoveDayPanelColor(weekPartPanelImage, ref weekPartFrom, ref weekPartTo, ref weekPartFade,
+                weekPart ? WizardSkin.Field : weekPartHot ? hover : surface, snap);
+            if (!weekdayFlashing)
+            {
+                MoveDayPanelColor(weekdayPanelImage, ref weekdayFrom, ref weekdayTo, ref weekdayFade,
+                    !weekPart ? WizardSkin.Field : weekdayHot ? hover : surface, snap);
+            }
+            if (weekPart) WizardSkin.SoftShadow(weekPartPanel.gameObject, 0.32f, 4f);
+            else WizardSkin.NoEffects(weekPartPanel.gameObject);
+            if (!weekPart) WizardSkin.SoftShadow(weekdayPanel.gameObject, 0.32f, 4f);
+            else WizardSkin.NoEffects(weekdayPanel.gameObject);
+        }
+
+        void MoveDayPanelColor(Image image, ref Color from, ref Color to, ref float fade, Color target, bool snap)
+        {
+            if (image == null) return;
+            if (snap)
+            {
+                image.color = target;
+                from = target;
+                to = target;
+                fade = 1f;
+                return;
+            }
+            if (to == target) return;
+            from = image.color;
+            to = target;
+            fade = 0f;
+        }
+
+        void TickDayPanels()
+        {
+            AdvanceDayPanelColor(weekPartPanelImage, weekPartFrom, weekPartTo, ref weekPartFade);
+            if (!weekdayFlashing)
+                AdvanceDayPanelColor(weekdayPanelImage, weekdayFrom, weekdayTo, ref weekdayFade);
+        }
+
+        static void AdvanceDayPanelColor(Image image, Color from, Color to, ref float fade)
+        {
+            if (image == null || fade >= 1f) return;
+            fade += Time.unscaledDeltaTime / 0.08f;
+            image.color = Color.Lerp(from, to, Mathf.Clamp01(fade));
+        }
+
+        void SelectWeekPart()
+        {
+            dayMode = DayInputModeWeekPart;
+            Persist();
+        }
+
+        void SelectWeekday()
+        {
+            if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
+                PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)))
+            {
+                RejectWeekdayPanel();
+                return;
+            }
+            dayMode = DayInputModeWeekday;
+            Persist();
+        }
+
+        Coroutine regionDayFlash = null;
+        void RejectWeekdayPanel()
+        {
+            if (regionDayFlash != null)
+            {
+                StopCoroutine(regionDayFlash);
+                regionDayFlash = null;
+                weekdayFlashing = false;
+                RefreshVisuals();
+            }
+            weekdayFlashing = true;
+            regionDayFlash = StartCoroutine(FlashWeekdayPanel());
+        }
+
+        IEnumerator FlashWeekdayPanel()
+        {
+            if (weekdayPanelImage != null)
+                weekdayPanelImage.color = WizardSkin.Red;
+            yield return new WaitForSecondsRealtime(0.18f);
+            weekdayFlashing = false;
+            regionDayFlash = null;
+            PaintDayPanels();
+        }
+
         void Persist()
         {
+            if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
+                    PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty))
+                && dayMode == DayInputModeWeekday)
+                dayMode = DayInputModeWeekPart;
+            PlayerPrefs.SetString(DayInputModeKey, dayMode);
             PlayerPrefs.SetString(GuestSourceModeKey, mode);
             SaveGuestCorrectionFlags(corrections);
             BlockEditorProjectStorage.ScheduleAutoSave();
@@ -1420,28 +1540,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             if (!wasSelected)
                 corrections.Add(flag);
             Persist();
-        }
-
-        Coroutine regionDayFlash = null;
-        void RejectRegionDay(Image image)
-        {
-            if (regionDayFlash != null)
-            {
-                StopCoroutine(regionDayFlash);
-                regionDayFlash = null;
-                RefreshVisuals();
-            }
-            regionDayFlash = StartCoroutine(FlashRejectedRegionDay(image));
-        }
-
-        IEnumerator FlashRejectedRegionDay(Image image)
-        {
-            if (image != null)
-                image.color = WizardSkin.Red;
-            yield return new WaitForSecondsRealtime(0.18f);
-            regionDayFlash = null;
-            if (image != null)
-                RefreshVisuals();
         }
 
         void ToggleWeatherBaseFlag(string flag)
@@ -1516,25 +1614,41 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(coreHint.rectTransform,
             new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.73f));
 
-        TMP_Text dayHint = CreateText("DayHint", popup, "요일 (하나만)",
+        weekPartPanel = CreatePanel("WeekPartPanel", popup, WizardSkin.Surface);
+        SetRect(weekPartPanel, new Vector2(0.06f, 0.545f), new Vector2(0.94f, 0.67f));
+        weekPartPanelImage = weekPartPanel.GetComponent<Image>();
+        WizardSkin.MakeRounded(weekPartPanelImage, 10);
+        WizardSkin.NoEffects(weekPartPanel.gameObject);
+
+        weekdayPanel = CreatePanel("WeekdayPanel", popup, WizardSkin.Surface);
+        SetRect(weekdayPanel, new Vector2(0.06f, 0.40f), new Vector2(0.94f, 0.53f));
+        weekdayPanelImage = weekdayPanel.GetComponent<Image>();
+        WizardSkin.MakeRounded(weekdayPanelImage, 10);
+        WizardSkin.NoEffects(weekdayPanel.gameObject);
+
+        TMP_Text weekPartHint = CreateText("WeekPartHint", weekPartPanel, "평일·주말",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-        SetRect(dayHint.rectTransform,
-            new Vector2(0.08f, 0.62f), new Vector2(0.92f, 0.67f));
+        SetRect(weekPartHint.rectTransform,
+            new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.92f));
 
         string[] dayFlags = PopulationGuestCorrections.DayOfWeekFlags;
         Vector2[] dayRects =
         {
-            new Vector2(0.08f, 0.52f), new Vector2(0.48f, 0.61f),
-            new Vector2(0.52f, 0.52f), new Vector2(0.92f, 0.61f)
+            new Vector2(0.06f, 0.12f), new Vector2(0.48f, 0.55f),
+            new Vector2(0.52f, 0.12f), new Vector2(0.94f, 0.55f)
         };
         for (int i = 0; i < dayFlags.Length; i++)
         {
             string flag = dayFlags[i];
             string label = PopulationGuestCorrections.GetDayOfWeekLabel(flag);
-            Button dayButton = CreateButton("Day_" + flag, popup, label,
+            Button dayButton = CreateButton("Day_" + flag, weekPartPanel, label,
                 WizardSkin.Option,
-                () => ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags),
+                () =>
+                {
+                    dayMode = DayInputModeWeekPart;
+                    ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags);
+                },
                 OverlayFontSize(16f));
             SetRect(dayButton.GetComponent<RectTransform>(),
                 dayRects[i * 2], dayRects[i * 2 + 1]);
@@ -1542,15 +1656,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             dayImages[i] = dayButton.GetComponent<Image>();
         }
 
-        TMP_Text regionDayHint = CreateText("RegionDayHint", popup, "요일 (지원 지역: 대전)",
+        TMP_Text regionDayHint = CreateText("RegionDayHint", weekdayPanel, "요일 (지원 지역: 대전)",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(regionDayHint.rectTransform,
-            new Vector2(0.08f, 0.475f), new Vector2(0.92f, 0.515f));
+            new Vector2(0.04f, 0.62f), new Vector2(0.96f, 0.92f));
 
         string[] regionDayFlags = PopulationGuestCorrections.DaejeonDayFlags;
-        const float regionDayLeft = 0.08f;
-        const float regionDayRight = 0.92f;
+        const float regionDayLeft = 0.04f;
+        const float regionDayRight = 0.96f;
         const float regionDayGap = 0.008f;
         float regionDayWidth = (regionDayRight - regionDayLeft - regionDayGap * (regionDayFlags.Length - 1))
             / regionDayFlags.Length;
@@ -1559,24 +1673,34 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             string flag = regionDayFlags[i];
             string label = PopulationGuestCorrections.GetDaejeonDayLabel(flag);
             float x = regionDayLeft + i * (regionDayWidth + regionDayGap);
-            Button regionDayButton = CreateButton("RegionDay_" + flag, popup, label,
+            Button regionDayButton = CreateButton("RegionDay_" + flag, weekdayPanel, label,
                 WizardSkin.Option, null, OverlayFontSize(15f));
             SetRect(regionDayButton.GetComponent<RectTransform>(),
-                new Vector2(x, 0.40f), new Vector2(x + regionDayWidth, 0.47f));
+                new Vector2(x, 0.12f), new Vector2(x + regionDayWidth, 0.55f));
             regionDayTexts[i] = regionDayButton.GetComponentInChildren<TMP_Text>();
             regionDayImages[i] = regionDayButton.GetComponent<Image>();
-            Image capturedImage = regionDayImages[i];
             regionDayButton.onClick.AddListener(() =>
             {
                 if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
                     PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)))
                 {
-                    RejectRegionDay(capturedImage);
+                    RejectWeekdayPanel();
                     return;
                 }
+                dayMode = DayInputModeWeekday;
                 ToggleExclusiveFlag(flag, PopulationGuestCorrections.DaejeonDayFlags);
             });
         }
+
+        TimeInputPanelClick weekPartClick = weekPartPanel.gameObject.AddComponent<TimeInputPanelClick>();
+        weekPartClick.OnClick = SelectWeekPart;
+        TimeInputPanelClick weekdayClick = weekdayPanel.gameObject.AddComponent<TimeInputPanelClick>();
+        weekdayClick.OnClick = SelectWeekday;
+        dayPanelHover = popup.gameObject.AddComponent<TimeInputPanelHover>();
+        dayPanelHover.Slots = weekPartPanel;
+        dayPanelHover.Range = weekdayPanel;
+        dayPanelHover.Refresh = () => PaintDayPanels();
+        dayPanelHover.Tick = TickDayPanels;
 
         TMP_Text weatherHint = CreateText("WeatherHint", popup,
             "날씨 (하나만 · 폭염은 폭설 제외 병행)",
@@ -1628,6 +1752,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.15f), new Vector2(0.70f, 0.23f));
+
+        Action resetOpenDayPanel = () =>
+        {
+            dayMode = DayInputModeWeekPart;
+            RefreshVisuals();
+        };
+        OpenDayPanelBinding.Reset = resetOpenDayPanel;
+        OpenDayPanelBinding binding = popup.gameObject.AddComponent<OpenDayPanelBinding>();
+        binding.Owned = resetOpenDayPanel;
 
         // mode hint was set earlier at high Y — keep title/modeHint as originally placed
         SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.89f));
@@ -1747,11 +1880,38 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return PlayerPrefs.GetString(TimeInputModeKey, TimeInputModeRange) != TimeInputModeSlots;
     }
 
+    private static bool UsesWeekdayInput()
+    {
+        if (!IsDaejeonHourRegion()) return false;
+        return PlayerPrefs.GetString(DayInputModeKey, DayInputModeWeekPart) == DayInputModeWeekday;
+    }
+
+    public static void ResetWeekdayModeOutsideRegion()
+    {
+        string sido = PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty);
+        if (PopulationGuestCorrections.IsFloatingWeekdayRegion(sido))
+            return;
+        if (PlayerPrefs.GetString(DayInputModeKey, DayInputModeWeekPart) != DayInputModeWeekday)
+            return;
+        PlayerPrefs.SetString(DayInputModeKey, DayInputModeWeekPart);
+        OpenDayPanelBinding.Reset?.Invoke();
+    }
+
     public static void ApplyTimeInputMode(HashSet<string> flags)
     {
         if (flags == null || !UsesHourRangeInput()) return;
         for (int i = 0; i < PopulationGuestCorrections.TimeSlotFlags.Length; i++)
             flags.Remove(PopulationGuestCorrections.TimeSlotFlags[i]);
+    }
+
+    public static void ApplyDayInputMode(HashSet<string> flags)
+    {
+        if (flags == null) return;
+        string[] unused = UsesWeekdayInput()
+            ? PopulationGuestCorrections.DayOfWeekFlags
+            : PopulationGuestCorrections.DaejeonDayFlags;
+        for (int i = 0; i < unused.Length; i++)
+            flags.Remove(unused[i]);
     }
 
     private static bool IsDaejeonHourRegion()
@@ -2281,19 +2441,26 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             }
             parts.Add(FormatHourRange(openQuarter, closeQuarter));
         }
-        for (int i = 0; i < PopulationGuestCorrections.DayOfWeekFlags.Length; i++)
+        bool weekday = UsesWeekdayInput();
+        if (!weekday)
         {
-            string flag = PopulationGuestCorrections.DayOfWeekFlags[i];
-            if (!flags.Contains(flag)) continue;
-            parts.Add(PopulationGuestCorrections.GetDayOfWeekLabel(flag));
-            break;
+            for (int i = 0; i < PopulationGuestCorrections.DayOfWeekFlags.Length; i++)
+            {
+                string flag = PopulationGuestCorrections.DayOfWeekFlags[i];
+                if (!flags.Contains(flag)) continue;
+                parts.Add(PopulationGuestCorrections.GetDayOfWeekLabel(flag));
+                break;
+            }
         }
-        for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
+        else
         {
-            string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
-            if (!flags.Contains(flag)) continue;
-            parts.Add(PopulationGuestCorrections.GetDaejeonDayLabel(flag));
-            break;
+            for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
+            {
+                string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
+                if (!flags.Contains(flag)) continue;
+                parts.Add(PopulationGuestCorrections.GetDaejeonDayLabel(flag));
+                break;
+            }
         }
         for (int i = 0; i < PopulationGuestCorrections.WeatherBaseFlags.Length; i++)
         {
@@ -2494,6 +2661,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
         HashSet<string> correctionFlags = LoadGuestCorrectionFlags();
         ApplyTimeInputMode(correctionFlags);
+        ApplyDayInputMode(correctionFlags);
         PopulationGuestCorrections corrections = PopulationGuestCorrections.FromFlags(
             correctionFlags);
         PopulationGuestCalculation calculation = PopulationGuestCalculator.Calculate(
@@ -2958,6 +3126,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float t = Mathf.InverseLerp(rect.xMin, rect.xMax, local.x);
             int quarter = Mathf.Clamp(Mathf.FloorToInt(t * HourQuarterCount), 0, HourQuarterCount - 1);
             OnMove(quarter);
+        }
+    }
+
+    private sealed class OpenDayPanelBinding : MonoBehaviour
+    {
+        public static Action Reset;
+        public Action Owned;
+
+        void OnDestroy()
+        {
+            if (Reset == Owned)
+                Reset = null;
         }
     }
 

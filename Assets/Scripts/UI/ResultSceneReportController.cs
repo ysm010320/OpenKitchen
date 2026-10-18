@@ -20,6 +20,8 @@ namespace Simulation.UI
         private int currentPage;
         private bool aButtonWasPressed;
         private bool waitingForARelease;
+        private GameObject nextButtonObject;
+        private TMP_Text nextButtonText;
 
         public void Setup(SimulationResultReport report, RectTransform contentRoot,
             TMP_Text ordersText, TMP_Text menusText, TMP_Text incidentsText)
@@ -34,6 +36,7 @@ namespace Simulation.UI
             BuildMenusPage(report, contentRoot, menusText);
             BuildIncidentsPage(report, contentRoot, incidentsText);
             EnsurePageIndicator(contentRoot);
+            EnsureNextButton(contentRoot);
 
             ShowPage(0);
         }
@@ -85,7 +88,10 @@ namespace Simulation.UI
 
             bool isLast = index >= pageRoots.Count - 1;
             pageIndicatorText.text = $"{index + 1} / {pageRoots.Count}" +
-                (isLast ? "   (컨트롤러 A: 종료)" : "   (컨트롤러 A: 다음)");
+                (isLast ? "   (컨트롤러 A 또는 버튼: 종료)" : "   (컨트롤러 A 또는 버튼: 다음)");
+
+            if (nextButtonText != null)
+                nextButtonText.text = isLast ? "종료" : "다음 ▶";
         }
 
         private void ClearExisting()
@@ -98,6 +104,13 @@ namespace Simulation.UI
             {
                 Destroy(pageIndicatorText.gameObject);
                 pageIndicatorText = null;
+            }
+
+            if (nextButtonObject != null)
+            {
+                Destroy(nextButtonObject);
+                nextButtonObject = null;
+                nextButtonText = null;
             }
         }
 
@@ -616,6 +629,48 @@ namespace Simulation.UI
                 rowLabelTmp.enableWordWrapping = false;
                 rowLabelTmp.overflowMode = TextOverflowModes.Ellipsis;
             }
+        }
+
+        /// <summary>
+        /// 화면의 "다음 / 종료" 버튼입니다. 컨트롤러 A 버튼이 없는 맨손(핸드 트래킹) 사용 시에도
+        /// 손가락으로 가리키고 핀치하거나 가까이서 눌러서 페이지를 넘길 수 있게 합니다.
+        /// 멀리서도 가리킬 수 있도록 크게 만듭니다.
+        /// </summary>
+        private void EnsureNextButton(RectTransform contentRoot)
+        {
+            Transform parent = contentRoot.parent != null ? contentRoot.parent : contentRoot;
+
+            nextButtonObject = new GameObject("NextPageButton", typeof(RectTransform));
+            RectTransform rect = nextButtonObject.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(-48f, 24f);
+            rect.sizeDelta = new Vector2(320f, 96f);
+
+            Image background = nextButtonObject.AddComponent<Image>();
+            background.color = new Color(0.18f, 0.55f, 0.95f, 0.95f);
+
+            Button button = nextButtonObject.AddComponent<Button>();
+            button.targetGraphic = background;
+            button.onClick.AddListener(NextPage);
+
+            GameObject labelObject = new GameObject("Label", typeof(RectTransform));
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            labelRect.SetParent(rect, false);
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+
+            nextButtonText = labelObject.AddComponent<TextMeshProUGUI>();
+            nextButtonText.font = TMPUIRuntimeConverter.KoreanFont;
+            nextButtonText.alignment = TextAlignmentOptions.Center;
+            nextButtonText.fontSize = 44;
+            nextButtonText.color = Color.white;
+            nextButtonText.raycastTarget = false;
+            nextButtonText.text = "다음 ▶";
         }
 
         private void EnsurePageIndicator(RectTransform contentRoot)

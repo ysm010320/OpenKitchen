@@ -14,6 +14,13 @@ public class Rigging : MonoBehaviour
     public Vector3[] rightOffset;
     public Vector3[] headOffset;
 
+    [Header("맨손(핸드 트래킹) 보정 - 맨손 추적 중에만 추가로 적용됩니다.")]
+    [Tooltip("손목 기준 자세가 컨트롤러와 달라 손이 틀어져 보이면 이 값으로 맞춥니다. (오일러 각도)")]
+    public Vector3 leftHandTrackingRotation;
+    public Vector3 rightHandTrackingRotation;
+    public Vector3 leftHandTrackingPosition;
+    public Vector3 rightHandTrackingPosition;
+
     public float smoothValue = 0.1f;
     public float modelHight = 1.67f;
 
@@ -46,8 +53,17 @@ public class Rigging : MonoBehaviour
 
         var offset = isLeft ? leftOffset : rightOffset;
 
-        ik.position = controller.TransformPoint(offset[0]);
-        ik.rotation = controller.rotation * Quaternion.Euler(offset[1]);
+        // 맨손이 추적 중이면 보정값을 추가로 적용합니다. 보정값이 0이면 컨트롤러와 동일하게 동작합니다.
+        bool handTracked = HandTrackingBridge.TryGet(isLeft, out _, out _);
+        Vector3 extraPosition = handTracked
+            ? (isLeft ? leftHandTrackingPosition : rightHandTrackingPosition)
+            : Vector3.zero;
+        Quaternion extraRotation = handTracked
+            ? Quaternion.Euler(isLeft ? leftHandTrackingRotation : rightHandTrackingRotation)
+            : Quaternion.identity;
+
+        ik.position = controller.TransformPoint(offset[0] + extraPosition);
+        ik.rotation = controller.rotation * extraRotation * Quaternion.Euler(offset[1]);
     }
 
     private void MappingBodyTransform(Transform hmdTransform)

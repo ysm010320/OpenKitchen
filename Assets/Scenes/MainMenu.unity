@@ -21261,18 +21261,18 @@ RectTransform:
   m_GameObject: {fileID: 318196600}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 50}
-  m_LocalScale: {x: 1.5, y: 1.5, z: 1.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1670355671}
   - {fileID: 396143436}
   m_Father: {fileID: 1719748743}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 535, y: 180.9823}
-  m_SizeDelta: {x: -1050, y: -391.9646}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -10, y: -10}
+  m_SizeDelta: {x: 40, y: 40}
+  m_Pivot: {x: 1, y: 1}
 --- !u!114 &318196602
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21803,8 +21803,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4280163356
-  m_fontColor: {r: 0.10980392, g: 0.10980392, b: 0.11764706, a: 1}
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -41074,7 +41074,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Shadow
-  m_EffectColor: {r: 0.08, g: 0.14, b: 0.23, a: 0.16}
+  m_EffectColor: {r: 0.08, g: 0.14, b: 0.23, a: 0.28}
   m_EffectDistance: {x: 0, y: -4}
   m_UseGraphicAlpha: 1
 --- !u!114 &581492034
@@ -44265,10 +44265,6 @@ PrefabInstance:
       value: "\xD7"
       objectReference: {fileID: 0}
     - target: {fileID: 1594460593901060187, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
-      propertyPath: m_fontSize
-      value: 10
-      objectReference: {fileID: 0}
-    - target: {fileID: 1594460593901060187, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
       propertyPath: m_fontAsset
       value: 
       objectReference: {fileID: 11400000, guid: face299c596c01041ad4080979aa1313, type: 2}
@@ -44287,10 +44283,6 @@ PrefabInstance:
     - target: {fileID: 1594460593901060187, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
       propertyPath: m_fontColor.r
       value: 0.28235295
-      objectReference: {fileID: 0}
-    - target: {fileID: 1594460593901060187, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
-      propertyPath: m_fontSizeBase
-      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 1594460593901060187, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
       propertyPath: m_sharedMaterial
@@ -44383,18 +44375,6 @@ PrefabInstance:
     - target: {fileID: 1841866262507705809, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -278
-      objectReference: {fileID: 0}
-    - target: {fileID: 2059180879312499230, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 18
-      objectReference: {fileID: 0}
-    - target: {fileID: 2059180879312499230, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 18
-      objectReference: {fileID: 0}
-    - target: {fileID: 2059180879312499230, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 2119169217478637404, guid: 243b2152f1cbac24ca1cad8e76cc30c6, type: 3}
       propertyPath: m_CullTransparentMesh
@@ -106557,8 +106537,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 15
-  m_fontSizeBase: 15
+  m_fontSize: 24
+  m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -111623,8 +111603,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uBA54\uB274 \uC774\uB984\uACFC \uAC00\uACA9\uC744 \uC801\uC5B4\uC694(\uCD5C\uB300
-    5\uAC1C). \uBA54\uB274 \uC606 \u2261 \uBC84\uD2BC\uC744 \uB204\uB974\uBA74 \uC7AC\uB8CC\uC640
+  m_text: "\uBA54\uB274 \uC774\uB984\uACFC \uAC00\uACA9\uC744 \uC801\uC5B4\uC694. \uBA54\uB274 \uC606 \u2261 \uBC84\uD2BC\uC744 \uB204\uB974\uBA74 \uC7AC\uB8CC\uC640
     \uC0AC\uC6A9\uB7C9(g), \uADF8 \uBA54\uB274\uC758 \uC6D0\uAC00\uC728\uC744 \uC815\uD560
     \uC218 \uC788\uC5B4\uC694."
   m_isRightToLeft: 0

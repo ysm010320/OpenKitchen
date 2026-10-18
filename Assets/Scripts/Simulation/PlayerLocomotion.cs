@@ -26,7 +26,28 @@ namespace Simulation
         [Header("이동 속도")]
         public float moveSpeed = 3f;
 
-        [Header("회전 속도")]
+        public enum TurnMode
+        {
+            [Tooltip("스틱을 기울이는 동안 연속으로 부드럽게 돕니다.")]
+            Smooth,
+            [Tooltip("스틱을 한 번 밀 때마다 정해진 각도만큼 툭 끊어서 돕니다. 멀미가 가장 적습니다.")]
+            Snap
+        }
+
+        [Header("회전 방식")]
+        [Tooltip("Snap 이면 스틱을 한 번 밀 때마다 아래 각도만큼 끊어서 돕니다.")]
+        public TurnMode turnMode = TurnMode.Snap;
+
+        [Tooltip("스냅 회전 각도(도). 15 또는 30을 권장합니다.")]
+        public float snapTurnAngle = 30f;
+
+        [Tooltip("스틱을 이 정도 이상 밀면 스냅 회전이 한 번 일어납니다.")]
+        [Range(0.3f, 0.95f)] public float snapStickThreshold = 0.7f;
+
+        [Tooltip("스틱을 이 정도 이하로 되돌려야 다음 스냅 회전이 가능합니다.")]
+        [Range(0.05f, 0.6f)] public float snapResetThreshold = 0.3f;
+
+        [Header("회전 속도 (Smooth 방식일 때)")]
         public float turnSpeed = 75f;
 
         [Header("컨트롤러 스틱 데드존")]
@@ -45,6 +66,7 @@ namespace Simulation
 
         private CharacterController characterController;
         private float locomotionRootY;
+        private bool snapArmed = true;
 
         private void Awake()
         {
@@ -201,7 +223,21 @@ namespace Simulation
                 MovePlayer(moveDir * moveSpeed * Time.deltaTime);
             }
 
-            if (Mathf.Abs(turn) > 0f)
+            if (turnMode == TurnMode.Snap)
+            {
+                // 스틱(또는 Q/E)을 한 번 밀면 정해진 각도만큼만 돌고, 스틱을 되돌려야 다시 돕니다.
+                float magnitude = Mathf.Abs(turn);
+                if (snapArmed && magnitude >= snapStickThreshold)
+                {
+                    RotatePlayer(Mathf.Sign(turn) * snapTurnAngle);
+                    snapArmed = false;
+                }
+                else if (magnitude <= snapResetThreshold)
+                {
+                    snapArmed = true;
+                }
+            }
+            else if (Mathf.Abs(turn) > 0f)
             {
                 RotatePlayer(turn * turnSpeed * Time.deltaTime);
             }

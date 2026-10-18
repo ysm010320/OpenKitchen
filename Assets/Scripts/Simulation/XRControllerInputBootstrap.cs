@@ -18,6 +18,8 @@ namespace Simulation
         private readonly List<TriggerRayBinding> triggerRays =
             new List<TriggerRayBinding>();
         private InputAction leftDialogueTrigger;
+        private InputAction leftGrip;
+        private InputAction rightGrip;
 
         private sealed class TriggerRayBinding
         {
@@ -27,6 +29,12 @@ namespace Simulation
 
         public static bool TryGetTriggerRayThisFrame(out Ray ray)
         {
+            // 맨손 핀치 클릭의 레이도 컨트롤러 트리거 레이처럼 취급합니다.
+            if (HandPokeInteractor.TryGetPinchRayThisFrame(out ray))
+            {
+                return true;
+            }
+
             ray = default;
             if (instance == null)
             {
@@ -68,6 +76,28 @@ namespace Simulation
         {
             return instance != null && instance.leftDialogueTrigger != null &&
                    instance.leftDialogueTrigger.WasPressedThisFrame();
+        }
+
+        /// <summary>쟁반 서빙용: 해당 손의 그립 버튼이 눌려 있는지 반환합니다.</summary>
+        public static bool IsGripPressed(bool left)
+        {
+            // 맨손 추적 중이면 주먹을 쥐었을 때를 그립으로 봅니다.
+            if (HandTrackingBridge.IsGripPressed(left)) return true;
+
+            if (instance == null) return false;
+            InputAction grip = left ? instance.leftGrip : instance.rightGrip;
+            return grip != null && grip.IsPressed();
+        }
+
+        /// <summary>쟁반 서빙용: 해당 손 컨트롤러를 진동시킵니다. 장치가 없으면 무시합니다.</summary>
+        public static void SendHaptic(bool left, float amplitude, float duration)
+        {
+            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(
+                left ? UnityEngine.XR.XRNode.LeftHand : UnityEngine.XR.XRNode.RightHand);
+            if (device.isValid)
+            {
+                device.SendHapticImpulse(0, Mathf.Clamp01(amplitude), duration);
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -159,6 +189,24 @@ namespace Simulation
                 leftDialogueTrigger = CreateAction(
                     "Left Dialogue Trigger",
                     "<XRController>{LeftHand}/triggerPressed",
+                    InputActionType.Button,
+                    "Button");
+            }
+
+            if (leftGrip == null)
+            {
+                leftGrip = CreateAction(
+                    "Left Grip",
+                    "<XRController>{LeftHand}/gripPressed",
+                    InputActionType.Button,
+                    "Button");
+            }
+
+            if (rightGrip == null)
+            {
+                rightGrip = CreateAction(
+                    "Right Grip",
+                    "<XRController>{RightHand}/gripPressed",
                     InputActionType.Button,
                     "Button");
             }
