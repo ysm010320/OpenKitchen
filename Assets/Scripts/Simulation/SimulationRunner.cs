@@ -235,6 +235,7 @@ namespace Simulation
             UpdateGuestCanvasRotation();
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
+            UpdateServingTray();
             UpdateFoodServingInput();
             UpdateTableOrderPanels();
             UpdateSimulationDashboard();
@@ -264,6 +265,7 @@ namespace Simulation
                     canvasName.Contains("OrderBubble") ||
                     canvasName.Contains("Complaint") ||
                     canvasName.Contains("FoodPickup") ||
+                    canvasName.Contains("HudToggle") ||
                     canvasName.Contains("SimulationDashboard") ||
                     canvasName.Contains("RevenueDashboard") ||
                     canvasName.Contains("TableStatus") ||

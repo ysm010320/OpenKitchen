@@ -1200,6 +1200,12 @@ namespace Simulation
                 return;
             }
 
+            // 쟁반 서빙 모드: 손 대신 쟁반에 담습니다. (useServingTray 를 끄면 아래 기존 방식)
+            if (TryLoadFoodOnTray(tableId, unit))
+            {
+                return;
+            }
+
             HeldFoodSlot slot = ResolveFreeHandSlot(handOrigin);
             Debug.Log(
                 "[Pickup] handOrigin=" + (handOrigin != null ? handOrigin.name : "NULL") +
