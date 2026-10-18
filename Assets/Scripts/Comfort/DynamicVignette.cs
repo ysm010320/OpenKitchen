@@ -35,6 +35,16 @@ namespace Simulation
         public float feather = 0.35f;
         public Color color = Color.black;
 
+        [Header("현실 보기")]
+        [Tooltip("켜면 어두워지는 가장자리를 검은색 대신 패스스루(현실 영상)로 비웁니다. 기본은 꺼짐이라 가장자리는 검은색으로 덮이고 현실이 보이지 않습니다.")]
+        public bool showPassthroughAtEdges = false;
+
+        [Tooltip("패스스루 방식에서 가장 강할 때의 값입니다. 작을수록 현실이 보이는 가장자리 영역이 넓어집니다.")]
+        public float passthroughClosedAperture = 0.45f;
+
+        [Tooltip("패스스루 방식에서 가장자리가 번지는 정도입니다. 작을수록 현실이 선명하고 경계가 또렷하며, 클수록 흐릿하게 섞여 '약간만' 비칩니다.")]
+        public float passthroughFeather = 0.08f;
+
         [Header("작동 조건")]
         [Tooltip("이 속도(m/s) 이상으로 이동하면 비네팅이 가장 강해집니다.")]
         public float linearSpeedForFull = 2.5f;
@@ -65,6 +75,9 @@ namespace Simulation
         private float aperture;
         private float nextCameraSearch;
         private float nextLog;
+        private float nextModeCheck;
+        private bool passthroughMode;
+        private bool modeApplied;
 
         private void OnDestroy()
         {
@@ -85,6 +98,12 @@ namespace Simulation
 
             float dt = Time.unscaledDeltaTime;
             if (dt <= 0f) return;
+
+            if (Time.time >= nextModeCheck)
+            {
+                nextModeCheck = Time.time + 1f;
+                ApplyBlendMode(showPassthroughAtEdges && IsPassthroughActive());
+            }
 
             Transform root = cameraTransform.root;
             Vector3 position = root.position;
@@ -111,7 +130,10 @@ namespace Simulation
             float angularT = Mathf.InverseLerp(angularDeadzone, angularSpeedForFull, angularSpeed);
             float strength = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Max(linearT, angularT)));
 
-            float target = Mathf.Lerp(openAperture, closedAperture, strength);
+            // 패스스루 방식은 가장자리를 또렷하게 비워야 현실이 선명하게 보입니다. (번지는 구간이 넓으면 흐릿하게만 비칩니다)
+            float closed = passthroughMode ? passthroughClosedAperture : closedAperture;
+            float edgeFeather = passthroughMode ? passthroughFeather : feather;
+            float target = Mathf.Lerp(openAperture, closed, strength);
 
             // 어두워질 때는 즉시(스냅 턴 같은 한 프레임짜리 움직임도 놓치지 않게), 걷힐 때는 서서히.
             if (target < aperture)
@@ -120,7 +142,7 @@ namespace Simulation
             }
             else
             {
-                float release = (openAperture - closedAperture) / Mathf.Max(0.05f, releaseSeconds);
+                float release = (openAperture - closed) / Mathf.Max(0.05f, releaseSeconds);
                 aperture = Mathf.MoveTowards(aperture, target, release * dt);
             }
 
@@ -129,7 +151,7 @@ namespace Simulation
             if (visible)
             {
                 materialInstance.SetFloat("_Aperture", aperture);
-                materialInstance.SetFloat("_Feather", feather);
+                materialInstance.SetFloat("_Feather", edgeFeather);
                 materialInstance.SetColor("_Color", color);
             }
 
@@ -138,6 +160,54 @@ namespace Simulation
                 nextLog = Time.time + 0.5f;
                 Debug.Log($"[Vignette] 이동 {linearSpeed:0.0}m/s 회전 {angularSpeed:0}°/s → 조리개 {aperture:0.00}");
             }
+        }
+
+        /// <summary>헤드셋에서 패스스루가 켜져 있는지 확인합니다.</summary>
+        private static bool IsPassthroughActive()
+        {
+            return XRSettings.isDeviceActive &&
+                   OVRManager.instance != null &&
+                   OVRManager.instance.isInsightPassthroughEnabled;
+        }
+
+        /// <summary>
+        /// 가장자리를 검은색으로 덮을지(기본), 투명하게 비워 패스스루가 보이게 할지 정합니다.
+        /// 패스스루 모드는 화면의 알파 값이 그대로 전달되어야 해서 Premultiplied Alpha 모드를 켭니다.
+        /// 패스스루가 실제로 나오지 않는 환경이라면 가장자리가 검은색으로 보이므로 기존과 같습니다.
+        /// </summary>
+        private void ApplyBlendMode(bool usePassthrough)
+        {
+            if (materialInstance == null) return;
+            if (modeApplied && usePassthrough == passthroughMode) return;
+
+            passthroughMode = usePassthrough;
+            modeApplied = true;
+
+            materialInstance.SetFloat("_PassthroughMode", usePassthrough ? 1f : 0f);
+            materialInstance.SetFloat("_SrcBlend",
+                (float)(usePassthrough ? UnityEngine.Rendering.BlendMode.Zero : UnityEngine.Rendering.BlendMode.SrcAlpha));
+            materialInstance.SetFloat("_DstBlend",
+                (float)(usePassthrough ? UnityEngine.Rendering.BlendMode.SrcAlpha : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+
+            // 알파 채널: 검은색 모드에서는 알파가 1보다 낮아지지 않게(= 현실이 비치지 않게) 고정합니다.
+            materialInstance.SetFloat("_SrcBlendA",
+                (float)(usePassthrough ? UnityEngine.Rendering.BlendMode.Zero : UnityEngine.Rendering.BlendMode.One));
+            materialInstance.SetFloat("_DstBlendA",
+                (float)(usePassthrough ? UnityEngine.Rendering.BlendMode.SrcAlpha : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+
+            if (usePassthrough)
+            {
+                try
+                {
+                    OVRManager.eyeFovPremultipliedAlphaModeEnabled = true;
+                }
+                catch (System.Exception exception)
+                {
+                    Debug.LogWarning("[Vignette] Premultiplied Alpha 모드를 켜지 못했습니다: " + exception.Message);
+                }
+            }
+
+            Debug.Log("[Vignette] 가장자리 표시 방식: " + (usePassthrough ? "패스스루(현실)" : "검은색"));
         }
 
         private void EnsureSetup()

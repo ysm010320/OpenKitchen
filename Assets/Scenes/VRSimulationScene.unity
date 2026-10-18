@@ -85615,6 +85615,9 @@ MonoBehaviour:
   closedAperture: 0.55
   feather: 0.35
   color: {r: 0, g: 0, b: 0, a: 1}
+  showPassthroughAtEdges: 0
+  passthroughClosedAperture: 0.45
+  passthroughFeather: 0.08
   linearSpeedForFull: 2.5
   linearDeadzone: 0.15
   angularSpeedForFull: 100

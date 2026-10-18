@@ -11,6 +11,13 @@ Shader "Hidden/Comfort/DynamicVignette"
         _Color ("Color", Color) = (0, 0, 0, 1)
         // xy: 중심(0~1), z: 가로 보정(가로/세로 비율), w: 사용 안 함
         _Center ("Center", Vector) = (0.5, 0.5, 1, 0)
+        // 0: 가장자리를 검은색으로 덮음 / 1: 가장자리를 투명하게 비워 패스스루(현실)가 보이게 함
+        _PassthroughMode ("Passthrough Mode", Float) = 0
+        // 색(RGB)과 알파(A)의 혼합 방식을 따로 지정합니다.
+        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src Blend (RGB)", Float) = 5
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst Blend (RGB)", Float) = 10
+        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlendA ("Src Blend (Alpha)", Float) = 1
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlendA ("Dst Blend (Alpha)", Float) = 10
     }
 
     SubShader
@@ -29,7 +36,12 @@ Shader "Hidden/Comfort/DynamicVignette"
             ZWrite Off
             ZTest Always
             Cull Off
-            Blend SrcAlpha OneMinusSrcAlpha
+            // 검은색 모드
+            //   색: SrcAlpha / OneMinusSrcAlpha (검은색을 덮음)
+            //   알파: One / OneMinusSrcAlpha → 기존 알파가 1이면 결과도 항상 1로 유지됩니다.
+            //         알파가 1보다 낮아지면 헤드셋이 그 부분을 투명하게 보고 뒤의 패스스루(현실)를 비추기 때문입니다.
+            // 패스스루 모드: Zero / SrcAlpha → 기존 화면 값에 (1 - 비네팅)을 곱해 가장자리를 색과 알파 모두 0으로 만듭니다.
+            Blend [_SrcBlend] [_DstBlend], [_SrcBlendA] [_DstBlendA]
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -57,6 +69,7 @@ Shader "Hidden/Comfort/DynamicVignette"
                 float _Feather;
                 half4 _Color;
                 float4 _Center;
+                float _PassthroughMode;
             CBUFFER_END
 
             Varyings vert(Attributes input)
@@ -77,8 +90,15 @@ Shader "Hidden/Comfort/DynamicVignette"
                 p.x *= _Center.z;
                 float r = length(p);
 
-                float alpha = smoothstep(_Aperture, _Aperture + max(_Feather, 0.001), r);
-                return half4(_Color.rgb, alpha * _Color.a);
+                float edge = smoothstep(_Aperture, _Aperture + max(_Feather, 0.001), r);
+
+                if (_PassthroughMode > 0.5)
+                {
+                    // 중심은 1(그대로), 가장자리는 0(비움)
+                    return half4(0.0, 0.0, 0.0, 1.0 - edge);
+                }
+
+                return half4(_Color.rgb, edge * _Color.a);
             }
             ENDHLSL
         }
