@@ -6,6 +6,74 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-10-20)
+
+프리셋 줄의 지역 정보가 안 보이던 버그와, 그 아래 생기던 큰 공백을 고쳤다. 원가율 탭 알림이 재료 선택 직후 글이 겹치던 문제도 고쳤다. 그 전날(2026-10-19)에는 시나리오명 라벨·글자수와 한글 Backspace 예외(`/main` **cs:127–129**)를 반영했다.
+
+### 원가율 알림 행 겹침 (완료)
+
+재료를 고른 뒤 원가율 탭을 처음 열면 빨간 가격 알림과 파란 원가율 안내 글이 겹쳤다. 슬라이더를 움직이면 정상으로 보였고, 재료 탭에서 고를 때만 깨졌다.
+
+| 영역 | 내용 |
+|------|------|
+| **원인** | `CreateAlertRow`가 `GetPreferredValues`로 행 `preferredHeight`를 한 번 재서 고정한다. 원가율 페이지는 `SetActive(false)`로 꺼 둔 채 재료 선택 시 알림 행을 만들기 때문에, 꺼진 TMP 측정값이 거의 0 → `Max(22, …)`로 **두 행 모두 높이 22**에 고정된다. 탭만 열어도 고정을 풀지 않아 겹침이 남는다. |
+| **수정** | 수동 측정·행/텍스트 `preferredHeight` 고정을 없앰. 아이콘 슬롯만 `minHeight`/`preferredHeight` 22로 한 줄 최소 높이를 보장. `ShowIngredTab(Cost)`에서 `IngredAlertList`에 `RebuildAlertList`를 호출해 탭이 켜질 때 레이아웃이 실제 너비로 높이를 잡게 함. |
+| **관련** | 프리셋 Detail이 비활성 컨테이너에서 `Ellipsis`로 안 그려지던 것(아래)과 같은 「꺼진 UI에서 측정/오버플로」 계열. |
+
+코드: `BlockEditorRestaurantProfile.cs` (`CreateAlertRow`, `ShowIngredTab`).
+
+### 프리셋 지역정보 미표시 (완료)
+
+`PresetFields`는 아코디언이 닫힌(비활성) 상태로 시작하는데, 이 상태에서 만든 텍스트에 `TextOverflowModes.Ellipsis`를 쓰면 TMP가 폭을 제대로 재지 못해 글자를 아예 안 그리는 버그가 있었다. 한 번 이렇게 되면 나중에 칸이 열려도 복구되지 않는다. 불러오기 목록(`MainMenuManager`)은 같은 `Ellipsis`를 써도 문제없는데, 그 목록은 이미 열린 상태에서 줄을 만들기 때문이다.
+
+| 영역 | 내용 |
+|------|------|
+| **원인** | `AccordionController.NewPresetText`가 비활성 컨테이너에서 `Ellipsis` 모드로 Detail(지역) 텍스트를 생성 — TMP가 글자를 그리지 않음. `mesh.vertexCount`·`textBounds`는 이 버그를 가리지 못하는 신뢰할 수 없는 지표였음(실제 화면 스크린샷으로만 확인 가능) |
+| **수정** | `overflowMode`를 `Ellipsis` → `Overflow`로 변경 |
+| **검증** | Play 모드에서 실제 버튼 클릭과 같은 타이밍으로 프리셋을 열어 이름·지역 텍스트가 함께 정상 표시됨을 스크린샷으로 확인 |
+
+### MeasureContentHeight 방어 보강 (완료)
+
+`AccordionController.MeasureContentHeight`가 `LayoutElement`가 없는 자식(장식용 `SkinBorder` 등)을 높이 계산에서 확실히 제외하도록 조건을 `element == null || element.ignoreLayout`로 보강(기존에도 `SkinBorder`는 `ignoreLayout=true`라 실제 동작 차이는 없음, 추후 비슷한 장식 자식에 대한 방어). 실제 버튼 클릭 타이밍으로 검증한 프리셋 칸 높이는 패딩 38 + 행 64 = **102px**로 공백 없이 정확함.
+
+코드: `AccordionController.cs`.
+
+---
+
+## 진행 상황 (2026-10-19)
+
+새 식당 만들기 입력 라벨을 「시나리오명」으로 바꾸고 글자 수 한도를 올렸다. 한글 이름 칸 Backspace 예외는 공식 ugui 임베드로 고쳤다. 워크스페이스 tip은 `/main`(**cs:129**).
+
+### 시나리오명 라벨·글자수 (완료)
+
+「새 식당 만들기」 줄의 「식당 이름」을 **시나리오명**으로 바꿨다. 헤더 「새 식당 만들기」·저장 키(`ProjectName`)는 그대로.
+
+| 영역 | 내용 |
+|------|------|
+| **라벨** | `MainMenu.unity`·`PF_Screen_NewGamePanel` → 「시나리오명」 |
+| **플레이스홀더** | 「시나리오명을 입력해 주세요」 |
+| **글자 수** | 씬 `TMP_InputField.m_CharacterLimit` 10 → **50**. 이후 IME 가드(`ApplyScenarioNameInputGuard`)가 런타임에 `characterLimit = 0`(무제한)으로 덮는다 — Backspace 예외 대응 유지. |
+| **사용법·셋업** | `BlockEditorHelpContentSetup`·씬 사용법 STEP·`BlockEditorAccordionSetup` 플레이스홀더·`NewGameCreator` 라벨 매칭을 「시나리오명」에 맞춤 |
+
+코드: `MainMenu.unity`, `PF_Screen_NewGamePanel.prefab`, `NewGameCreator.cs`, `BlockEditorAccordionSetup.cs`, `BlockEditorHelpContentSetup.cs`.
+
+### 한글 IME + TMP Backspace 예외 (완료, **cs:127–129**)
+
+블록 에디터·메인메뉴 시나리오명 등 한글이 들어가는 TMP 입력칸에서 `밥` 입력 후 Backspace 시 `IndexOutOfRangeException` / `ArgumentOutOfRangeException`이 나고, Error Pause로 Play가 멈췄다. 남은 IME 조합이 다음 칸에 「밥」처럼 붙는 현상도 같은 흐름이다.
+
+| 영역 | 내용 |
+|------|------|
+| **원인** | Windows 한글 조합(`Input.compositionString`)은 저장 문자열 `m_Text`에 없고 화면에만 붙는다. TMP 커서는 읽을 때 조합 길이를 더하는데, `Backspace`/`DeleteKey`는 그 위치로 `m_Text`를 잘라 인덱스가 문자열 밖으로 나감. `characterLimit`·`richText`·`isRichTextEditingAllowed`만으로는 이 식이 바뀌지 않음. 예전 메뉴명 11자 제한은 별도 악화 요인(이미 이름 칸은 0). |
+| **시도 후 철회** | 시나리오명에서 키를 가로채는 `OnUpdateSelected`는 한글 입력·Backspace가 안 먹어 제거. 이름 칸 전용 서브클래스도 쓰지 않음. |
+| **수정** | `Library` 캐시가 아니라 `Packages/com.unity.ugui`(2.0.0)로 임베드. `TMP_InputField.Backspace`·`DeleteKey`: 조합 중이면 저장 문자열을 안 지움(IME가 지움). 조합이 없으면 저장 문자열 길이 안에서만 1글자(서로게이트 2칸) 삭제. `textInfo` 길이가 저장 문자열보다 길면 그 값을 쓰지 않음. |
+| **매니페스트** | `Packages/manifest.json` → `"com.unity.ugui": "file:com.unity.ugui"`, `packages-lock.json` source `embedded`. 폴더만 두고 매니페스트를 안 바꾸면 Unity가 캐시 BuiltIn을 계속 씀. |
+| **체크인** | **cs:127** 패키지 폴더, **cs:128** 소스 파일, **cs:129** manifest·lock. |
+| **검증** | MainMenu Play, 시나리오명에 `밥` 입력 후 Backspace → 글자 삭제, 예외·일시정지 없음. |
+
+코드: `Packages/com.unity.ugui/Runtime/TMP/TMP_InputField.cs`, `Packages/manifest.json`, `Packages/packages-lock.json`. 시나리오명 가드(`NewGameCreator.ApplyScenarioNameInputGuard`: limit 0·richText 끔·`onFocusSelectAll` 끔·`isRichTextEditingAllowed` 켬)는 유지.
+
+---
+
 ## 진행 상황 (2026-10-18)
 
 메인 메뉴 가운데 줄과 모서리 버튼을 정리했다. 새로 만들기·불러오기 닫기는 40×40으로 맞췄다. 요일은 시간대처럼 패널로만 고른다. 메뉴 개수 상한 5는 없앴다. 메뉴판에 업종, 재료 창에 모델 빈 탭을 넣었다.
@@ -253,7 +321,7 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 
 `HybridVRUIBootstrap`: 메인메뉴에서 `XR Origin`을 끄고, World Space 캔버스의 `worldCamera` / 이름 `Main Camera`만 사용(XR 자식 제외). `stereoTargetEye = None`, URP `allowXRRendering = false`. 씬 좌표는 안 바꿈. Incoming Changes로 cs:116만 받으면 어긋나 보였던 이유 — 이 수정이 그때 체크인되지 않았음.
 
-### Ingred 패널 ↔ 메뉴 버튼 매핑 (완료)
+### Ingred 패널 ↔ 메뉴 버튼 매핑 (완료, **cs:118**)
 
 `OpenIngredPanel`이 연 패널을 `SetAsLastSibling`해서 `GetIngredPanels()` sibling 순서가 매번 바뀌었음. 같은 버튼을 반복해도 다른 패널이 열리고, 아무 버튼이나 1→2→3 순으로만 열림. 지금은 `Ingred_Panel_0`, `_1`, … 이름 고정, 조회는 이름 숫자 순. 클론/삭제 시 다시 붙임. 패널 `SetAsLastSibling` 제거(`Ingred_box`를 앞으로 올리는 건 유지).
 
@@ -330,7 +398,7 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 ### 알려진 문제 / 다음 (재료·가격)
 
 - **DemandCeiling·↓** 보류. 이후 읍면동×연령대×소득. `down.png`는 그때 `Cost_Rec_Image`에 사용.
-- 메뉴 이름 칸 한글 IME+Backspace `ArgumentOutOfRangeException`: `Menu_InputField` 11자 제한이 원인이었음 → 제한 해제(`characterLimit=0`)·rich text 끔. 이름 입력 중에는 가격 추천을 돌리지 않고, 블록 메뉴 반영은 디바운스.
+- 메뉴·시나리오명 한글 IME+Backspace 예외: 11자 제한은 악화 요인이었고 근본은 TMP가 조합 길이를 저장 문자열에 더해 지우던 것 → **2026-10-19**에 `Packages/com.unity.ugui` 임베드로 수정(**cs:127–129**). 이름 입력 중 가격 추천 생략·블록 메뉴 반영 디바운스는 유지.
 - 카탈로그 115개로 요리 재료를 다 못 넣음 → CostFloor는 입력 재료 기준.
 - 원가율 고정 30% 표시는 2026-10-15에 메뉴별 슬라이더·재료 추천 알림으로 바뀜.
 - Windows exe에서 재료창 위치/클릭이 에디터와 다르게 보이던 건 **미해결**(스케일러·XR 레이캐스터 로컬 시도는 `/main`에 넣지 않음).

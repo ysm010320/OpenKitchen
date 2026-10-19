@@ -105,7 +105,7 @@ internal static class BlockEditorAccordionSetup
                         text.alignment = TextAlignmentOptions.MidlineLeft;
                     }
                     if (input.placeholder is TMP_Text placeholder)
-                        placeholder.text = "식당 이름을 입력해 주세요";
+                        placeholder.text = "시나리오명을 입력해 주세요";
                     input.pointSize = 18f;
                     EditorUtility.SetDirty(input);
 

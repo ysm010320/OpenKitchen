@@ -400,6 +400,111 @@ public static class BlockEditorProjectStorage
         return info;
     }
 
+    // ---------------- 프리셋 (개발자가 미리 만들어 둔 식당 설정) ----------------
+
+    /// <summary>프리셋 JSON(<c>Resources/Presets/*.json</c>) 폴더 이름.</summary>
+    public const string PresetResourceFolder = "Presets";
+
+    /// <summary>프리셋 한 개. 눌러서 만들 때마다 이 원본 그대로 새 식당이 만들어진다.</summary>
+    public class PresetInfo
+    {
+        public string name;
+        public string region;
+        public string snapshotJson;
+    }
+
+    [Serializable]
+    private class PresetFile
+    {
+        public string name;
+        public string region;
+        public List<SnapshotEntry> entries = new List<SnapshotEntry>();
+    }
+
+    /// <summary><c>Resources/Presets</c>의 프리셋 파일을 파일 이름순으로 읽는다. 형식이 틀린 파일은 건너뛴다.</summary>
+    public static List<PresetInfo> LoadPresets()
+    {
+        var presets = new List<PresetInfo>();
+        TextAsset[] assets = Resources.LoadAll<TextAsset>(PresetResourceFolder);
+        Array.Sort(assets, (a, b) => string.CompareOrdinal(a.name, b.name));
+
+        foreach (TextAsset asset in assets)
+        {
+            PresetFile file = null;
+            try
+            {
+                file = JsonUtility.FromJson<PresetFile>(asset.text);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[BlockEditorProjectStorage] 프리셋 '{asset.name}'을 읽지 못했습니다: {exception.Message}");
+            }
+
+            if (file == null || string.IsNullOrWhiteSpace(file.name) ||
+                file.entries == null || file.entries.Count == 0)
+            {
+                Debug.LogWarning($"[BlockEditorProjectStorage] 프리셋 '{asset.name}'에 이름이나 설정이 없어 건너뜁니다.");
+                continue;
+            }
+
+            presets.Add(new PresetInfo
+            {
+                name = file.name.Trim(),
+                region = file.region ?? string.Empty,
+                snapshotJson = JsonUtility.ToJson(new SnapshotData { entries = file.entries })
+            });
+        }
+
+        return presets;
+    }
+
+    /// <summary>
+    /// 프리셋 원본 설정으로 새 식당을 만들어 불러오기 목록 맨 위에 추가하고, 위저드가 그 설정을 읽도록 표시한다.
+    /// 같은 이름이 이미 있으면 뒤에 숫자를 붙인다(예: "이름 2"). 프리셋 원본은 바뀌지 않는다.
+    /// </summary>
+    public static ProjectInfo CreateProjectFromPreset(PresetInfo preset)
+    {
+        if (preset == null || string.IsNullOrWhiteSpace(preset.snapshotJson))
+            return null;
+
+        MigrateLegacySnapshotIfNeeded();
+        ClearProjectData();
+
+        ProjectIndex index = LoadIndex();
+        ProjectInfo info = new ProjectInfo
+        {
+            id = Guid.NewGuid().ToString("N"),
+            name = MakeUniqueProjectName(index, preset.name),
+            region = preset.region ?? string.Empty,
+            updatedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm")
+        };
+        index.projects.Insert(0, info);
+        SaveIndex(index);
+
+        PlayerPrefs.SetString(ProjectSnapshotPrefix + info.id, preset.snapshotJson);
+        PlayerPrefs.SetString(SnapshotKey, preset.snapshotJson);
+        PlayerPrefs.SetString(ActiveProjectIdKey, info.id);
+        PlayerPrefs.SetString(ProjectNameKey, info.name);
+        PlayerPrefs.SetInt(PendingLoadKey, 1);
+        ResetPendingLoadGate();
+        PlayerPrefs.Save();
+        return info;
+    }
+
+    private static string MakeUniqueProjectName(ProjectIndex index, string baseName)
+    {
+        string name = string.IsNullOrWhiteSpace(baseName) ? "새 식당" : baseName.Trim();
+        if (!index.projects.Exists(p => p.name == name))
+            return name;
+
+        for (int number = 2; ; number++)
+        {
+            string candidate = name + " " + number;
+            if (!index.projects.Exists(p => p.name == candidate))
+                return candidate;
+        }
+    }
+
     /// <summary>선택한 식당의 저장 내용을 "지금 열린 식당"으로 꺼내고, 위저드에서 불러오도록 표시한다.</summary>
     public static bool OpenProject(string id)
     {

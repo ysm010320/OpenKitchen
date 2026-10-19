@@ -23,8 +23,15 @@ public class NewGameCreator : MonoBehaviour
 
     [SerializeField] private string nextScene = "BlockEditor";
 
+    private void OnEnable()
+    {
+        ApplyScenarioNameInputGuard();
+    }
+
     private void Start()
     {
+        ApplyScenarioNameInputGuard();
+
         // MainMenu 씬에 남아 있는 중복 컴포넌트 중 실제 입력창이 연결된
         // 첫 번째 인스턴스만 영업 시작 버튼을 담당합니다.
         if (restaurantNameInput == null || saveButton == null ||
@@ -39,6 +46,19 @@ public class NewGameCreator : MonoBehaviour
         saveButton.onClick.AddListener(CreateProject);
         EnsureGeneratedBackground();
         ApplyBlockEditorTheme();
+    }
+
+    private void ApplyScenarioNameInputGuard()
+    {
+        if (restaurantNameInput == null)
+            return;
+
+        // 글자 지도(textInfo)로 지우는 경로는 한글 조합 길이와 어긋나 Remove가 실패합니다.
+        // 리치텍스트 편집을 켜면 문자열 위치에서 한 글자만 지웁니다.
+        restaurantNameInput.characterLimit = 0;
+        restaurantNameInput.richText = false;
+        restaurantNameInput.onFocusSelectAll = false;
+        restaurantNameInput.isRichTextEditingAllowed = true;
     }
 
     private void EnsureGeneratedBackground()
@@ -122,7 +142,7 @@ public class NewGameCreator : MonoBehaviour
                         : null;
                     if (header != null) header.color = goldColor;
                 }
-                else if (value.Contains("식당 이름"))
+                else if (value.Contains("시나리오명"))
                 {
                     label.color = WizardSkin.Ink;
                 }

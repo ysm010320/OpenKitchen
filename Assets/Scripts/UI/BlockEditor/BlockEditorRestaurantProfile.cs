@@ -2136,6 +2136,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         StyleIngredTab(panel, IngredMaterialsTabName, materials);
         StyleIngredTab(panel, IngredCostTabName, cost);
         StyleIngredTab(panel, IngredModelTabName, page == IngredBoardPage.Model);
+
+        // 꺼진 상태에서 만든 알림 행이 탭이 켜지는 순간 실제 너비로 높이를 잡게 한다.
+        if (cost)
+            RebuildAlertList(FindNamedChild(panel, IngredAlertListName));
     }
 
     public void SetFoodCostRatioReasons(Transform panel, IEnumerable<string> texts)
@@ -2239,11 +2243,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         float textWidth = 220f;
         TextMeshProUGUI measure = CreateIngredPageText(panel, row.transform, "Text", text);
         measure.fontSize = 15f;
-        Vector2 preferred = measure.GetPreferredValues(text, textWidth, 0f);
-        float rowHeight = Mathf.Max(22f, preferred.y);
 
+        // 높이는 코드로 고정하지 않는다. 원가율 페이지가 꺼진 채로 만들어져도
+        // 켜질 때 레이아웃이 실제 너비로 줄바꿈 높이를 계산한다.
         LayoutElement rowElement = row.AddComponent<LayoutElement>();
-        rowElement.preferredHeight = rowHeight;
         rowElement.flexibleWidth = 1f;
 
         HorizontalLayoutGroup rowLayout = row.AddComponent<HorizontalLayoutGroup>();
@@ -2261,6 +2264,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         iconLayout.preferredWidth = 22f;
         iconLayout.minWidth = 22f;
         iconLayout.flexibleWidth = 0f;
+        iconLayout.preferredHeight = 22f;
+        iconLayout.minHeight = 22f;
 
         GameObject icon = new GameObject("Circle", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         icon.transform.SetParent(iconSlot.transform, false);
@@ -2296,7 +2301,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         textLayout.flexibleWidth = 1f;
         textLayout.minWidth = 120f;
         textLayout.preferredWidth = textWidth;
-        textLayout.preferredHeight = rowHeight;
 
         return row.transform;
     }
