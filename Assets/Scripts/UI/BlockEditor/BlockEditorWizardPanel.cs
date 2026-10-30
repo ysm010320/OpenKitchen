@@ -18,8 +18,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private static readonly string[] StepTitles =
     {
         "전체 손님 설정",
-        "자동 착석 설정",
-        "메뉴 주문 설정",
+        "착석 및 결제방식",
+        "조리 및 주문방식",
         "서빙 및 식사 설정",
         "돌발상황 설정"
     };
@@ -28,7 +28,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         "지역 인구와 보정치로 실제 생성 인원을 계산해요.",
         "입장한 손님을 빈 테이블에 자동으로 배정해요.",
-        "왼쪽에서 등록한 메뉴와 메뉴별 조리시간을 확인해요.",
+        "메뉴별 조리시간을 확인해요.",
         "음식을 서빙한 뒤 손님이 식사하는 시간을 정해요.",
         "음식 지연 불만의 발생 확률과 제한 시간을 정해요."
     };
@@ -60,8 +60,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string MenuEatTimeOverlayName = "MenuEatTimeOverlay";
     private const string MenuCookTimesJsonKey = "WizardMenuCookTimesJson";
     private const string MenuEatTimesJsonKey = "WizardMenuEatTimesJson";
-    private const string SelectedMenusKey = "WizardSelectedMenus";
-    private const string SelectedMenusAllToken = "*";
     private const string CookTimeCompressKey = "WizardCookTimeCompress";
     private const string EatTimeCompressKey = "WizardEatTimeCompress";
     private const int MinCookMinutes = 1;
@@ -274,7 +272,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private static readonly string[] StepperNames =
     {
-        "전체 손님", "자동 착석", "메뉴 주문", "서빙 · 식사", "돌발상황"
+        "전체 손님", "착석 · 결제", "조리 · 주문", "서빙 · 식사", "돌발상황"
     };
 
     private void BuildStepper(RectTransform parent)
@@ -516,12 +514,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 };
             case 1:
                 return new List<string[]> {
-                    new[] { "자동 착석", "빈 테이블을 찾아 자동 착석" }
+                    new[] { "착석 방식", "빈 테이블을 찾아 자동 착석" },
+                    new[] { "결제 방식" }
                 };
             case 2:
                 return new List<string[]> {
-                    new[] { "등록 메뉴", "메뉴 선택" },
-                    new[] { "메뉴별 조리시간", "조리시간 설정" }
+                    new[] { "조리시간", "조리시간 설정" },
+                    new[] { "조리 방식" },
+                    new[] { "주문 방식" }
                 };
             case 3:
                 return new List<string[]> {
@@ -538,6 +538,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
     }
 
+    private static string GuideForSelectedOption(string option)
+    {
+        if (option == "빈 테이블을 찾아 자동 착석")
+            return StepDescriptions[1];
+        if (option == "조리시간 설정")
+            return StepDescriptions[2];
+        return null;
+    }
+
+    private void ApplySelectedOptionGuide(string option)
+    {
+        if (cardDescription == null) return;
+        string guide = GuideForSelectedOption(option);
+        if (string.IsNullOrEmpty(guide)) return;
+        cardDescription.text = guide;
+    }
+
     private void CreateSettingRow(RectTransform parent, string[] definition,
         int index, int count)
     {
@@ -546,17 +563,21 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         bool isTimeSlotRow = label == "시간대";
         bool isTeamMultiSelect = label == "팀 크기 복수 선택";
         bool isComplaintMessage = label == "불만 메시지";
-        bool isRegisteredMenus = label == "등록 메뉴";
-        bool isMenuCookTime = label == "메뉴별 조리시간";
+        bool isMenuCookTime = label == "조리시간";
         bool isMenuEatTime = label == "메뉴별 식사시간";
+        bool isPlainTitlePopup = label == "조리 방식" || label == "주문 방식";
+        bool isEmptySelection = label == "결제 방식" || isPlainTitlePopup;
         bool hideStepperButtons =
             isBaseGuestRow || isTimeSlotRow || isTeamMultiSelect ||
-            isRegisteredMenus || isMenuCookTime || isMenuEatTime ||
+            isMenuCookTime || isMenuEatTime ||
             isComplaintMessage ||
-            label == "자동 착석" || label == "대상 손님" || label == "불만 유형";
-        string[] options = definition.Length > 1
-            ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
-            : new[] { "설정 없음" };
+            label == "착석 방식" || isEmptySelection ||
+            label == "대상 손님" || label == "불만 유형";
+        string[] options = isEmptySelection
+            ? Array.Empty<string>()
+            : definition.Length > 1
+                ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
+                : new[] { "설정 없음" };
         float rowHeight = 1f / Mathf.Max(1, count);
         float top = 1f - index * rowHeight;
         // 설문 문항 한 줄: 투명 바탕 + 아래 구분선
@@ -625,69 +646,85 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(plusButton.GetComponent<RectTransform>(),
             new Vector2(0.87f, controlBottom), new Vector2(0.95f, controlTop));
 
-        string key = $"RestaurantWizard_S{currentStep}_R{index}";
-        string valueKey = key + "_Value";
-        string savedValue = PlayerPrefs.GetString(valueKey, string.Empty);
-        int fallbackIndex = 0;
-        if (label == "다음 팀 최대 간격")
+        if (options.Length == 0)
         {
-            int defaultIdx = Array.IndexOf(options, "8초");
-            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
-        }
-        else if (label == "제한 시간")
-        {
-            int defaultIdx = Array.IndexOf(options, "30초");
-            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
-        }
-        else if (label == "발생 확률")
-        {
-            int defaultIdx = Array.IndexOf(options, "20%");
-            fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
-        }
-
-        int selectedIndex;
-        if (!string.IsNullOrEmpty(savedValue))
-        {
-            int savedIdx = Array.IndexOf(options, savedValue);
-            selectedIndex = savedIdx >= 0 ? savedIdx : fallbackIndex;
+            valueText.text = "  ▼";
+            valueButton.onClick.AddListener(() =>
+            {
+                if (isPlainTitlePopup)
+                    ShowPlainTitlePopup(label);
+                else
+                    ShowSelectionPanel(label, options, 0, _ => { }, null);
+            });
         }
         else
         {
-            selectedIndex = Mathf.Clamp(
-                PlayerPrefs.GetInt(key, fallbackIndex), 0,
-                Mathf.Max(0, options.Length - 1));
-        }
+            string key = $"RestaurantWizard_S{currentStep}_R{index}";
+            string valueKey = key + "_Value";
+            string savedValue = PlayerPrefs.GetString(valueKey, string.Empty);
+            int fallbackIndex = 0;
+            if (label == "다음 팀 최대 간격")
+            {
+                int defaultIdx = Array.IndexOf(options, "8초");
+                fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+            }
+            else if (label == "제한 시간")
+            {
+                int defaultIdx = Array.IndexOf(options, "30초");
+                fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+            }
+            else if (label == "발생 확률")
+            {
+                int defaultIdx = Array.IndexOf(options, "20%");
+                fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+            }
 
-        Action<int> applySelection = newIndex =>
-        {
-            selectedIndex = (newIndex + options.Length) % options.Length;
+            int selectedIndex;
+            if (!string.IsNullOrEmpty(savedValue))
+            {
+                int savedIdx = Array.IndexOf(options, savedValue);
+                selectedIndex = savedIdx >= 0 ? savedIdx : fallbackIndex;
+            }
+            else
+            {
+                selectedIndex = Mathf.Clamp(
+                    PlayerPrefs.GetInt(key, fallbackIndex), 0,
+                    Mathf.Max(0, options.Length - 1));
+            }
+
+            Action<int> applySelection = newIndex =>
+            {
+                selectedIndex = (newIndex + options.Length) % options.Length;
+                valueText.text = options[selectedIndex] + "  ▼";
+                PlayerPrefs.SetInt(key, selectedIndex);
+                PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
+                if (isComplaintMessage)
+                    PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
+                ApplySelectedOptionGuide(options[selectedIndex]);
+                BlockEditorProjectStorage.ScheduleAutoSave();
+                if (currentStep == 0) UpdatePopulationCalculation();
+            };
+
             valueText.text = options[selectedIndex] + "  ▼";
-            PlayerPrefs.SetInt(key, selectedIndex);
-            PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
-            if (isComplaintMessage)
-                PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
-            BlockEditorProjectStorage.ScheduleAutoSave();
-            if (currentStep == 0) UpdatePopulationCalculation();
-        };
-
-        valueText.text = options[selectedIndex] + "  ▼";
-        string selectedValue = options[selectedIndex];
-        if (PlayerPrefs.GetString(valueKey, string.Empty) != selectedValue)
-            PlayerPrefs.SetString(valueKey, selectedValue);
-        if (isComplaintMessage &&
-            PlayerPrefs.GetString("WizardComplaintMessage", string.Empty) != selectedValue)
-            PlayerPrefs.SetString("WizardComplaintMessage", selectedValue);
-        minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
-        plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
-        valueButton.onClick.AddListener(() => ShowSelectionPanel(
-            label,
-            options,
-            selectedIndex,
-            applySelection,
-            null));
-        bool adjustable = options.Length > 1;
-        minusButton.interactable = adjustable;
-        plusButton.interactable = adjustable;
+            string selectedValue = options[selectedIndex];
+            if (PlayerPrefs.GetString(valueKey, string.Empty) != selectedValue)
+                PlayerPrefs.SetString(valueKey, selectedValue);
+            if (isComplaintMessage &&
+                PlayerPrefs.GetString("WizardComplaintMessage", string.Empty) != selectedValue)
+                PlayerPrefs.SetString("WizardComplaintMessage", selectedValue);
+            ApplySelectedOptionGuide(selectedValue);
+            minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
+            plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
+            valueButton.onClick.AddListener(() => ShowSelectionPanel(
+                label,
+                options,
+                selectedIndex,
+                applySelection,
+                null));
+            bool adjustable = options.Length > 1;
+            minusButton.interactable = adjustable;
+            plusButton.interactable = adjustable;
+        }
 
         if (isBaseGuestRow)
         {
@@ -711,12 +748,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             valueButton.onClick.AddListener(() => ShowTeamSizePanel(
                 multiKey,
                 valueText));
-        }
-        else if (isRegisteredMenus)
-        {
-            valueText.text = FormatSelectedMenusLabel() + "  ▼";
-            valueButton.onClick.RemoveAllListeners();
-            valueButton.onClick.AddListener(() => ShowRegisteredMenuPanel(valueText));
         }
         else if (isMenuCookTime)
         {
@@ -777,191 +808,35 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             .ToArray();
     }
 
-    private static bool IsAllMenusSelected()
-    {
-        string raw = PlayerPrefs.GetString(SelectedMenusKey, SelectedMenusAllToken);
-        return string.IsNullOrWhiteSpace(raw) || raw.Trim() == SelectedMenusAllToken;
-    }
-
-    private static HashSet<string> LoadSelectedMenuSet(string[] allMenus)
-    {
-        HashSet<string> selected = new HashSet<string>();
-        if (allMenus == null || allMenus.Length == 0) return selected;
-        if (IsAllMenusSelected()) return selected;
-
-        foreach (string part in PlayerPrefs.GetString(SelectedMenusKey, string.Empty).Split(','))
-        {
-            string name = part.Trim();
-            if (string.IsNullOrWhiteSpace(name)) continue;
-            for (int i = 0; i < allMenus.Length; i++)
-            {
-                if (string.Equals(allMenus[i], name, StringComparison.Ordinal))
-                {
-                    selected.Add(allMenus[i]);
-                    break;
-                }
-            }
-        }
-
-        return selected;
-    }
-
-    private static void SaveSelectedMenus(bool allSelected, HashSet<string> selected)
-    {
-        if (allSelected || selected == null || selected.Count == 0)
-            PlayerPrefs.SetString(SelectedMenusKey, SelectedMenusAllToken);
-        else
-            PlayerPrefs.SetString(SelectedMenusKey, string.Join(",", selected));
-        BlockEditorProjectStorage.ScheduleAutoSave();
-    }
-
-    private static string[] GetWizardActiveMenuNames()
-    {
-        string[] all = GetRegisteredMenuNames();
-        if (all.Length == 0 || IsAllMenusSelected()) return all;
-        HashSet<string> selected = LoadSelectedMenuSet(all);
-        if (selected.Count == 0) return all;
-        return all.Where(name => selected.Contains(name)).ToArray();
-    }
-
-    private static string FormatSelectedMenusLabel()
-    {
-        string[] all = GetRegisteredMenuNames();
-        if (all.Length == 0) return "등록된 메뉴 없음";
-        if (IsAllMenusSelected()) return "전체";
-
-        HashSet<string> selected = LoadSelectedMenuSet(all);
-        if (selected.Count == 0) return "전체";
-        if (selected.Count <= 2) return string.Join(", ", selected);
-        return $"{selected.Count}개 선택";
-    }
-
-    private void ShowRegisteredMenuPanel(TMP_Text valueText)
+    private void ShowPlainTitlePopup(string title)
     {
         CloseWizardModals();
-
-        string[] allMenus = GetRegisteredMenuNames();
-        bool allSelected = IsAllMenusSelected();
-        HashSet<string> selected = allSelected
-            ? new HashSet<string>()
-            : LoadSelectedMenuSet(allMenus);
 
         RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
         Stretch(overlay, 0f, 0f, 0f, 0f);
         overlay.SetAsLastSibling();
 
-        RectTransform popup = CreatePanel("RegisteredMenuPopup", overlay,
-            WizardSkin.Surface);
+        Button backdrop = overlay.gameObject.AddComponent<Button>();
+        backdrop.targetGraphic = overlay.GetComponent<Image>();
+        backdrop.transition = Selectable.Transition.None;
+        backdrop.onClick.AddListener(() => Destroy(overlay.gameObject));
+
+        RectTransform popup = CreatePanel("PlainTitlePopup", overlay, WizardSkin.Surface);
         SetRect(popup, new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f));
-
-        TMP_Text title = CreateText("Title", popup, "등록 메뉴 선택", OverlayFontSize(22f),
+        Button popupBlock = popup.gameObject.AddComponent<Button>();
+        popupBlock.targetGraphic = popup.GetComponent<Image>();
+        popupBlock.transition = Selectable.Transition.None;
+        TMP_Text titleText = CreateText("Title", popup, title, OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
-
-        if (allMenus.Length == 0)
-        {
-            TMP_Text empty = CreateText("Empty", popup, "메뉴판에 메뉴를 추가해주세요!",
-                OverlayFontSize(18f), WizardSkin.InkSub,
-                TextAlignmentOptions.Center, FontStyles.Normal);
-            SetRect(empty.rectTransform, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.70f));
-            Button closeEmpty = CreateButton("Close", popup, "확인",
-                WizardSkin.Blue, () => Destroy(overlay.gameObject),
-                OverlayFontSize(18f));
-            SetRect(closeEmpty.GetComponent<RectTransform>(),
-                new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.20f));
-            return;
-        }
-
-        Button allButton = null;
-        Dictionary<string, Button> menuButtons = new Dictionary<string, Button>();
-
-        void RefreshVisuals()
-        {
-            bool isAll = allSelected;
-            allButton.GetComponentInChildren<TMP_Text>().text =
-                (isAll ? "* " : string.Empty) + "전체";
-            allButton.GetComponent<Image>().color = isAll
-                ? WizardSkin.Blue
-                : WizardSkin.Option;
-
-            foreach (KeyValuePair<string, Button> pair in menuButtons)
-            {
-                bool on = !isAll && selected.Contains(pair.Key);
-                pair.Value.GetComponentInChildren<TMP_Text>().text =
-                    (on ? "* " : string.Empty) + pair.Key;
-                pair.Value.GetComponent<Image>().color = on
-                    ? WizardSkin.Blue
-                    : WizardSkin.Option;
-            }
-
-            valueText.text = FormatSelectedMenusLabel() + "  ▼";
-        }
-
-        void Persist()
-        {
-            SaveSelectedMenus(allSelected, selected);
-            RefreshVisuals();
-        }
-
-        allButton = CreateButton("AllMenus", popup, "전체",
-            WizardSkin.Option, () =>
-            {
-                allSelected = true;
-                selected.Clear();
-                Persist();
-            }, OverlayFontSize(17f));
-        SetRect(allButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.86f));
-
-        float listTop = 0.74f;
-        float listBottom = 0.22f;
-        float rowH = (listTop - listBottom) / Mathf.Max(1, allMenus.Length);
-        for (int i = 0; i < allMenus.Length; i++)
-        {
-            string menuName = allMenus[i];
-            float top = listTop - i * rowH;
-            float bottom = top - rowH;
-            Button option = CreateButton($"Menu_{i}", popup, menuName,
-                WizardSkin.Option, () =>
-                {
-                    if (allSelected)
-                    {
-                        allSelected = false;
-                        selected.Clear();
-                        selected.Add(menuName);
-                    }
-                    else if (selected.Contains(menuName))
-                    {
-                        if (selected.Count <= 1) return;
-                        selected.Remove(menuName);
-                    }
-                    else
-                    {
-                        selected.Add(menuName);
-                    }
-
-                    Persist();
-                }, OverlayFontSize(16f));
-            SetRect(option.GetComponent<RectTransform>(),
-                new Vector2(0.08f, bottom + 0.01f), new Vector2(0.92f, top - 0.01f));
-            menuButtons[menuName] = option;
-        }
-
-        Button close = CreateButton("Close", popup, "확인",
-            WizardSkin.Blue, () => Destroy(overlay.gameObject),
-            OverlayFontSize(18f));
-        SetRect(close.GetComponent<RectTransform>(),
-            new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.18f));
-
-        RefreshVisuals();
+        SetRect(titleText.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
     }
 
     private void ShowMenuCookTimePanel(TMP_Text valueText)
     {
         CloseWizardModals();
 
-        string[] menuNames = GetWizardActiveMenuNames();
+        string[] menuNames = GetRegisteredMenuNames();
 
         RectTransform overlay = CreatePanel(MenuCookTimeOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
@@ -972,7 +847,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             WizardSkin.Surface);
         SetRect(popup, new Vector2(0.16f, 0.12f), new Vector2(0.84f, 0.88f));
 
-        TMP_Text title = CreateText("Title", popup, "메뉴별 조리시간", OverlayFontSize(22f),
+        TMP_Text title = CreateText("Title", popup, "조리시간", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
 
@@ -1115,7 +990,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         CloseWizardModals();
 
-        string[] menuNames = GetWizardActiveMenuNames();
+        string[] menuNames = GetRegisteredMenuNames();
 
         RectTransform overlay = CreatePanel(MenuEatTimeOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));

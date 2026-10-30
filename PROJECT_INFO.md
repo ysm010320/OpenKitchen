@@ -485,6 +485,7 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 | `ignore.conf` | Unity Version Control(Plastic) 무시 목록 |
 | `Block-Block.slnx` | IDE 솔루션(여러 `.csproj` 묶음) |
 | `PROJECT_INFO.md` | 본 프로젝트 작업·구조 메모 |
+| `intent/` | 구현 전 의도(proto-spec). Claude Academy intent.md. 템플릿 `_TEMPLATE.md` |
 | `ingred_guide.md` | 원자재 시세 API 가이드(115품목·응답·지역) |
 | `menu_price_recommendation_spec.md` | 메뉴 가격 추천 공식. CostFloor(↑) 구현됨. DemandCeiling(↓) 미구현 |
 

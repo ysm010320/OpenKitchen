@@ -171,11 +171,7 @@ namespace Simulation.Compiler
             if (allMenuNames.Length == 0)
                 allMenuNames = (string[])SimulationFoodMenus.Names.Clone();
 
-            string[] menuNames = FilterSelectedWizardMenus(allMenuNames)
-                .Take(6)
-                .ToArray();
-            if (menuNames.Length == 0)
-                menuNames = allMenuNames.Take(6).ToArray();
+            string[] menuNames = allMenuNames;
 
             bool cookCompress = PlayerPrefs.GetInt("WizardCookTimeCompress", 1) == 1;
             bool eatCompress = PlayerPrefs.GetInt("WizardEatTimeCompress", 1) == 1;
@@ -282,25 +278,6 @@ namespace Simulation.Compiler
                 result[entry.name.Trim()] = Mathf.Clamp(entry.seconds, 1, 120);
             }
             return result;
-        }
-
-        private static string[] FilterSelectedWizardMenus(string[] allMenus)
-        {
-            if (allMenus == null || allMenus.Length == 0) return Array.Empty<string>();
-            string raw = PlayerPrefs.GetString("WizardSelectedMenus", "*");
-            if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "*")
-                return allMenus;
-
-            HashSet<string> selected = new HashSet<string>();
-            foreach (string part in raw.Split(','))
-            {
-                string name = SimulationFoodMenus.Normalize(part.Trim());
-                if (!string.IsNullOrWhiteSpace(name)) selected.Add(name);
-            }
-
-            return allMenus
-                .Where(name => selected.Contains(SimulationFoodMenus.Normalize(name)))
-                .ToArray();
         }
 
         private static string ReadValue(int step, int row, string fallback) =>
