@@ -12,6 +12,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     public const string PopulationRegionNameKey = "RestaurantPopulationRegionName";
     public const string PopulationUpdatedAtKey = "RestaurantPopulationUpdatedAt";
     public const string PopulationStatusKey = "RestaurantPopulationStatus";
+    public const string RestaurantCountEstimatedKey = "RestaurantCountEstimated";
 
     private static readonly string[] PlaceholderOptions =
     {
@@ -226,6 +227,10 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             return false;
         }
 
+        EnsureDropdownLabel(sidoDropdown, "시/도");
+        EnsureDropdownLabel(sigunguDropdown, "시/군/구");
+        EnsureDropdownLabel(dongDropdown, "읍/면/동");
+
         if (!PopulationRegionDatabase.TryLoad(out error))
             return false;
 
@@ -233,6 +238,21 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         BindDropdownListeners();
         initialized = true;
         return true;
+    }
+
+    /// <summary>값을 고르기 전(value = -1)에 보여 줄 라벨을 드롭다운에 붙입니다.</summary>
+    private static void EnsureDropdownLabel(TMP_Dropdown dropdown, string label)
+    {
+        if (dropdown.placeholder != null || dropdown.captionText == null)
+            return;
+
+        TMP_Text placeholder = Instantiate(dropdown.captionText,
+            dropdown.captionText.transform.parent);
+        placeholder.name = "Placeholder";
+        placeholder.text = label;
+        placeholder.color = WizardSkin.InkSub;
+        placeholder.raycastTarget = false;
+        dropdown.placeholder = placeholder;
     }
 
     private void BindDropdownListeners()
@@ -249,6 +269,8 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     {
         if (suppressDropdownEvents) return;
 
+        PlayerPrefs.DeleteKey(BlockEditorRestaurantProfile.LocationSigunguKey);
+        PlayerPrefs.DeleteKey(BlockEditorRestaurantProfile.LocationDetailKey);
         RefreshSigungu(string.Empty);
         RefreshDong(string.Empty);
         SaveLocation();
@@ -259,6 +281,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     {
         if (suppressDropdownEvents) return;
 
+        PlayerPrefs.DeleteKey(BlockEditorRestaurantProfile.LocationDetailKey);
         RefreshDong(string.Empty);
         SaveLocation();
         RequestSelectedPopulation(forceRefresh: true);
@@ -309,8 +332,11 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         if (string.IsNullOrEmpty(sido))
             sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
 
+        // 세종처럼 시/군/구가 없는 시도는 이전 지역의 저장값을 읽지 않고 읍면동을 바로 보여준다.
         string sigungu = Current(sigunguDropdown);
-        if (string.IsNullOrEmpty(sigungu))
+        if (!PopulationRegionDatabase.HasSigungu(sido))
+            sigungu = string.Empty;
+        else if (string.IsNullOrEmpty(sigungu))
             sigungu = ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey);
 
         SetOptions(dongDropdown,
@@ -322,7 +348,13 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         SaveLocation();
 
         PopulationRegion region = ResolveRegionForRequest();
-        if (region == null) return;
+        if (region == null)
+        {
+            // 읍/면/동까지 고르기 전에는 이전 지역의 인구를 남기지 않고 안내 문구를 보여 준다.
+            ClearPopulationValues();
+            RefreshWizard();
+            return;
+        }
 
         if (!forceRefresh &&
             (HasValidPopulationCacheFromPrefs() || HasValidPopulationCacheForCurrentSelection()))
@@ -335,6 +367,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
+        PlayerPrefs.DeleteKey(RestaurantCountEstimatedKey);
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
         PlayerPrefs.SetString(RegionCodeKey, region.regionCode);
@@ -348,6 +381,24 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             message => SavePopulationError(requestId, region, message));
     }
 
+    private void ClearPopulationValues()
+    {
+        populationRequestId++;
+        populationFetchInProgress = false;
+        PlayerPrefs.DeleteKey(RegionCodeKey);
+        PlayerPrefs.DeleteKey(PopulationKey);
+        PlayerPrefs.DeleteKey(PopulationRegionNameKey);
+        PlayerPrefs.DeleteKey(PopulationUpdatedAtKey);
+        PlayerPrefs.DeleteKey(PopulationStatusKey);
+        PlayerPrefs.DeleteKey("RestaurantCount");
+        PlayerPrefs.DeleteKey(RestaurantCountEstimatedKey);
+        PlayerPrefs.DeleteKey("RestaurantMalePopulation");
+        PlayerPrefs.DeleteKey("RestaurantFemalePopulation");
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
+        PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
+        BlockEditorProjectStorage.ScheduleAutoSave();
+    }
+
     private PopulationRegion ResolveRegionForRequest()
     {
         PopulationRegion region = PopulationRegionDatabase.Find(
@@ -358,20 +409,24 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         string savedSido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
         string savedSigungu = ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey);
         string savedDong = ReadLocationPref(BlockEditorRestaurantProfile.LocationDetailKey);
-        if (string.IsNullOrEmpty(savedSido) ||
-            string.IsNullOrEmpty(savedSigungu) ||
-            string.IsNullOrEmpty(savedDong))
+        if (string.IsNullOrEmpty(savedSido) || string.IsNullOrEmpty(savedDong))
             return null;
 
-        return PopulationRegionDatabase.Find(savedSido, savedSigungu, savedDong);
+        bool hasSigungu = PopulationRegionDatabase.HasSigungu(savedSido);
+        if (hasSigungu && string.IsNullOrEmpty(savedSigungu))
+            return null;
+
+        return PopulationRegionDatabase.Find(savedSido,
+            hasSigungu ? savedSigungu : string.Empty, savedDong);
     }
 
     private static bool HasSavedLocationInPrefs()
     {
-        return !string.IsNullOrEmpty(
-                   ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey)) &&
-               !string.IsNullOrEmpty(
-                   ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey)) &&
+        string sido = ReadLocationPref(BlockEditorRestaurantProfile.LocationSidoKey);
+        return !string.IsNullOrEmpty(sido) &&
+               (!PopulationRegionDatabase.HasSigungu(sido) ||
+                !string.IsNullOrEmpty(
+                    ReadLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey))) &&
                !string.IsNullOrEmpty(
                    ReadLocationPref(BlockEditorRestaurantProfile.LocationDetailKey));
     }
@@ -420,6 +475,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.SetInt("RestaurantMalePopulation", Mathf.Max(0, data.malePopulation));
         PlayerPrefs.SetInt("RestaurantFemalePopulation", Mathf.Max(0, data.femalePopulation));
         PlayerPrefs.SetInt("RestaurantCount", Mathf.Max(0, data.restaurantCount));
+        PlayerPrefs.SetInt(RestaurantCountEstimatedKey, data.restaurantCountEstimated ? 1 : 0);
         PlayerPrefs.SetString(PopulationStatusKey,
             $"{data.regionName} · 실제 인구 {data.totalPopulation:N0}명");
     }
@@ -451,6 +507,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationKey);
         PlayerPrefs.DeleteKey(PopulationRegionNameKey);
         PlayerPrefs.DeleteKey("RestaurantCount");
+        PlayerPrefs.DeleteKey(RestaurantCountEstimatedKey);
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
         PlayerPrefs.SetString(PopulationStatusKey, "인구를 불러올 수 없습니다.");
@@ -467,8 +524,12 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
     private void SaveLocation(bool scheduleAutoSave = true)
     {
-        SaveLocationPref(BlockEditorRestaurantProfile.LocationSidoKey, Current(sidoDropdown));
-        SaveLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey, Current(sigunguDropdown));
+        string sido = Current(sidoDropdown);
+        SaveLocationPref(BlockEditorRestaurantProfile.LocationSidoKey, sido);
+        if (!string.IsNullOrEmpty(sido) && !PopulationRegionDatabase.HasSigungu(sido))
+            PlayerPrefs.DeleteKey(BlockEditorRestaurantProfile.LocationSigunguKey);
+        else
+            SaveLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey, Current(sigunguDropdown));
         SaveLocationPref(BlockEditorRestaurantProfile.LocationDetailKey, Current(dongDropdown));
         BlockEditorWizardPanel.ResetWeekdayModeOutsideRegion();
 
@@ -507,15 +568,17 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         dropdown.ClearOptions();
         dropdown.AddOptions(values);
 
+        // 저장값이 없으면 -1로 두어 첫 항목 대신 라벨(시/도 등)을 보여 준다.
         string safePreferred = IsPlaceholderOption(preferred) ? string.Empty : preferred;
-        int index = string.IsNullOrEmpty(safePreferred) ? 0 : values.IndexOf(safePreferred);
-        dropdown.SetValueWithoutNotify(Mathf.Max(0, index));
+        dropdown.SetValueWithoutNotify(string.IsNullOrEmpty(safePreferred)
+            ? -1
+            : values.IndexOf(safePreferred));
         dropdown.RefreshShownValue();
     }
 
     private static string Current(TMP_Dropdown dropdown)
     {
-        if (dropdown == null || dropdown.options.Count == 0)
+        if (dropdown == null || dropdown.options.Count == 0 || dropdown.value < 0)
             return string.Empty;
 
         string value = dropdown.options[dropdown.value].text;

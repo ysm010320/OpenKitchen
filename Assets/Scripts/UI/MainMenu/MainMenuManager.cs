@@ -60,7 +60,6 @@ public class MainMenuManager : MonoBehaviour
         Canvas mainCanvas = GetComponentInParent<Canvas>();
         if (mainCanvas == null)
             mainCanvas = FindFirstObjectByType<Canvas>();
-        NewGameCreator.InstallGeneratedBackground(mainCanvas);
 
         RefreshSavedRestaurantName();
         if (buttonQuit != null) buttonQuit.onClick.AddListener(HandleQuit);

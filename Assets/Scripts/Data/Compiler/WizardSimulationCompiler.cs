@@ -128,7 +128,7 @@ namespace Simulation.Compiler
                         Mathf.Max(guestCalculation.BaseGuestCount,
                             PopulationGuestCalculator.MinimumGuests)),
                     PopulationGuestCalculator.MinimumGuests,
-                    PopulationGuestCalculator.MaxGuestsUpperBound);
+                    PopulationGuestCalculator.ManualGuestsUpperBound);
                 float adjusted = manualBase;
                 if (corrections.Multipliers != null)
                 {
@@ -138,11 +138,11 @@ namespace Simulation.Compiler
 
                 totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
                     PopulationGuestCalculator.MinimumGuests,
-                    PopulationGuestCalculator.MaxGuestsUpperBound);
+                    PopulationGuestCalculator.ManualGuestsUpperBound);
             }
             else
             {
-                totalGuests = Mathf.Max(1, PlayerPrefs.GetInt(
+                totalGuests = Mathf.Max(PopulationGuestCalculator.MinimumGuests, PlayerPrefs.GetInt(
                     "WizardTotalGuestCount", guestCalculation.GuestCount));
             }
             float maxInterval = Mathf.Clamp(

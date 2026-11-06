@@ -44,7 +44,8 @@ public sealed class IngredientApiClient : MonoBehaviour
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
             request.timeout = 15;
-            request.SetRequestHeader("x-api-key", config.apiKey);
+            if (!string.IsNullOrWhiteSpace(config.apiKey))
+                request.SetRequestHeader("x-api-key", config.apiKey);
 
             UnityWebRequestAsyncOperation operation = null;
             string startError = null;

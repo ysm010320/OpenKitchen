@@ -50,10 +50,10 @@ public static class ApiConfigLoader
         }
 
         value = config;
-        if (value == null || string.IsNullOrWhiteSpace(value.baseUrl) ||
-            string.IsNullOrWhiteSpace(value.apiKey))
+        // 조회 API는 키 없이 일반 사용자로 호출할 수 있어 주소만 검사한다.
+        if (value == null || string.IsNullOrWhiteSpace(value.baseUrl))
         {
-            error = "API 주소 또는 API 키가 비어 있습니다.";
+            error = "API 주소가 비어 있습니다.";
             return false;
         }
 

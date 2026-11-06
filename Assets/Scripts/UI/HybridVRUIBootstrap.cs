@@ -32,6 +32,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     private void OnEnable()
     {
         SceneManager.sceneLoaded += OnSceneLoaded;
+        StopXrIfDesktopScene();
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -42,6 +43,8 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        // 첫 화면을 그리기 전에 XR을 꺼서 VR 시점으로 삐뚤게 그려지지 않게 한다.
+        StopXrIfDesktopScene();
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -62,12 +65,17 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         return SceneManager.GetActiveScene().name == "MainMenu";
     }
 
-    /// <summary>
-    /// 메인 메뉴에서는 퀘스트 연동(스테레오 렌더링) 자체를 끄고,
-    /// 다른 씬(VR 시뮬레이션 등)으로 돌아가면 다시 켭니다.
-    /// </summary>
-    private static IEnumerator ConfigureXrSubsystems()
+    /// <summary>메인메뉴와 위저드는 PC 화면 전용이라 XR을 쓰지 않습니다.</summary>
+    private static bool IsDesktopScene()
     {
+        string sceneName = SceneManager.GetActiveScene().name;
+        return sceneName == "MainMenu" || sceneName == "BlockEditorWizard";
+    }
+
+    private static void StopXrIfDesktopScene()
+    {
+        if (!IsDesktopScene()) return;
+
         if (IsMainMenuScene())
         {
             DisableMainMenuXrOrigins();
@@ -76,17 +84,31 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         XRManagerSettings manager = XRGeneralSettings.Instance != null
             ? XRGeneralSettings.Instance.Manager
             : null;
+        if (manager != null && manager.isInitializationComplete)
+        {
+            manager.StopSubsystems();
+            manager.DeinitializeLoader();
+        }
+    }
+
+    /// <summary>
+    /// 메인 메뉴와 위저드에서는 퀘스트 연동(스테레오 렌더링)을 끄고,
+    /// 다른 씬(VR 시뮬레이션 등)에 들어갈 때 켭니다.
+    /// </summary>
+    private static IEnumerator ConfigureXrSubsystems()
+    {
+        if (IsDesktopScene())
+        {
+            StopXrIfDesktopScene();
+            yield break;
+        }
+
+        XRManagerSettings manager = XRGeneralSettings.Instance != null
+            ? XRGeneralSettings.Instance.Manager
+            : null;
         if (manager == null) yield break;
 
-        if (IsMainMenuScene())
-        {
-            if (manager.isInitializationComplete)
-            {
-                manager.StopSubsystems();
-                manager.DeinitializeLoader();
-            }
-        }
-        else if (!manager.isInitializationComplete)
+        if (!manager.isInitializationComplete)
         {
             yield return manager.InitializeLoader();
             if (manager.activeLoader != null)

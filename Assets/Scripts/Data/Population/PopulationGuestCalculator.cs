@@ -274,10 +274,13 @@ public static class PopulationGuestCalculator
     public const int MaxGuestsLowerBound = 5;
     public const int MaxGuestsUpperBound = 1000;
     public const int DefaultMaximumGuests = 80;
+    public const int ManualGuestsUpperBound = 100;
 
     public const string SourceModeBase = "Base";
     public const string SourceModeCore = "Core";
     public const string SourceModeManual = "Manual";
+    /// <summary>매출기반 탭. 아직 계산 기능이 없어 기본 모드와 같은 값을 팀 단위로 표시합니다.</summary>
+    public const string SourceModeSales = "Sales";
 
     public const string CorePopulationKey = "RestaurantCorePopulation";
     public const string CoreExtraAgesKey = "RestaurantCoreExtraAges";
@@ -419,9 +422,8 @@ public static class PopulationGuestCalculator
                 adjustedGuestCount *= multipliers[i];
         }
 
-        int guestCount = populationBasis <= 0 || restaurantCount <= 0
-            ? 0
-            : Mathf.Clamp(Mathf.RoundToInt(adjustedGuestCount), MinimumGuests, maximumGuests);
+        int guestCount = Mathf.Clamp(
+            Mathf.RoundToInt(adjustedGuestCount), MinimumGuests, maximumGuests);
 
         return new PopulationGuestCalculation(populationBasis, baseGuestCount, guestCount);
     }

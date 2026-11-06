@@ -43,6 +43,7 @@ public static class BlockEditorProjectStorage
         BlockEditorPopulationConnector.PopulationRegionNameKey,
         BlockEditorPopulationConnector.PopulationUpdatedAtKey,
         "RestaurantCount",
+        BlockEditorPopulationConnector.RestaurantCountEstimatedKey,
         "RestaurantMalePopulation",
         "RestaurantFemalePopulation",
         PopulationGuestCalculator.CorePopulationKey,
@@ -743,7 +744,12 @@ public static class BlockEditorProjectStorage
                            PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationDetailKey, string.Empty));
         bool hasPopulation = PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) > 0;
 
-        if (hasSido && hasSigungu && hasDong && hasPopulation)
+        // 세종처럼 시/군/구가 없는 시도는 시/군/구 저장값이 없어도 정상이다.
+        bool sigunguSatisfied = hasSigungu ||
+            (PopulationRegionDatabase.TryLoad(out _) &&
+             !PopulationRegionDatabase.HasSigungu(PlayerPrefs.GetString(
+                 BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)));
+        if (hasSido && sigunguSatisfied && hasDong && hasPopulation)
             return;
 
         Debug.LogWarning(
@@ -785,6 +791,7 @@ public static class BlockEditorProjectStorage
         yield return Key(BlockEditorPopulationConnector.PopulationUpdatedAtKey, PrefKind.String);
         yield return Key(BlockEditorPopulationConnector.PopulationStatusKey, PrefKind.String);
         yield return Key("RestaurantCount", PrefKind.Int);
+        yield return Key(BlockEditorPopulationConnector.RestaurantCountEstimatedKey, PrefKind.Int);
         yield return Key("RestaurantMalePopulation", PrefKind.Int);
         yield return Key("RestaurantFemalePopulation", PrefKind.Int);
         yield return Key(PopulationGuestCalculator.CorePopulationKey, PrefKind.Int);

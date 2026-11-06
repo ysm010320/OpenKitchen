@@ -64,10 +64,18 @@ public static class PopulationRegionDatabase
         .Where(item => item.sido == sido).Select(item => item.sigungu)
         .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().OrderBy(value => value).ToList();
 
+    /// <summary>세종처럼 지역 데이터에 시/군/구가 없는 시도이면 false입니다.</summary>
+    public static bool HasSigungu(string sido) => regions
+        .Any(item => item.sido == sido && !string.IsNullOrWhiteSpace(item.sigungu));
+
     public static List<string> GetDongList(string sido, string sigungu) => regions
-        .Where(item => item.sido == sido && item.sigungu == sigungu).Select(item => item.dong)
+        .Where(item => item.sido == sido && IsSameSigungu(item.sigungu, sigungu)).Select(item => item.dong)
         .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().OrderBy(value => value).ToList();
 
     public static PopulationRegion Find(string sido, string sigungu, string dong) => regions
-        .FirstOrDefault(item => item.sido == sido && item.sigungu == sigungu && item.dong == dong);
+        .FirstOrDefault(item => item.sido == sido && IsSameSigungu(item.sigungu, sigungu) && item.dong == dong);
+
+    private static bool IsSameSigungu(string left, string right) => string.IsNullOrWhiteSpace(left)
+        ? string.IsNullOrWhiteSpace(right)
+        : left == right;
 }

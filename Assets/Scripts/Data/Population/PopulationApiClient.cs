@@ -23,6 +23,7 @@ public sealed class PopulationData
     public int femalePopulation;
     public AgeGenderData ageGender;
     public int restaurantCount;
+    public bool restaurantCountEstimated;
     public string updatedAt;
 }
 
@@ -92,7 +93,8 @@ public sealed class PopulationApiClient : MonoBehaviour
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
             request.timeout = 15;
-            request.SetRequestHeader("x-api-key", config.apiKey);
+            if (!string.IsNullOrWhiteSpace(config.apiKey))
+                request.SetRequestHeader("x-api-key", config.apiKey);
             UnityWebRequestAsyncOperation operation = null;
             bool useHttpClientFallback = false;
             string startError = null;
@@ -169,7 +171,8 @@ public sealed class PopulationApiClient : MonoBehaviour
         using (HttpRequestMessage message = new HttpRequestMessage(HttpMethod.Get, url))
         {
             client.Timeout = TimeSpan.FromSeconds(15);
-            message.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+            if (!string.IsNullOrWhiteSpace(apiKey))
+                message.Headers.TryAddWithoutValidation("x-api-key", apiKey);
             Task<HttpResponseMessage> sendTask = client.SendAsync(message);
             while (!sendTask.IsCompleted) yield return null;
 

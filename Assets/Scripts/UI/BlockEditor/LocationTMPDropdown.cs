@@ -3,6 +3,7 @@ using System.Reflection;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -12,6 +13,7 @@ using UnityEngine.InputSystem;
 /// - 같은 버튼 재클릭 시 목록만 닫힘 (선택값 유지)
 /// - 시도/시군구/읍면동 중 하나만 열리도록 배타 처리
 /// - 드롭다운 영역 밖 클릭 시 닫힘
+/// - 긴 이름은 한 줄로 잘라 표시하고, 마우스를 올리면 전체 이름을 보여 줌
 /// </summary>
 public sealed class LocationTMPDropdown : TMP_Dropdown
 {
@@ -49,7 +51,45 @@ public sealed class LocationTMPDropdown : TMP_Dropdown
         if (!Registered.Contains(this))
             Registered.Add(this);
 
+        if (Application.isPlaying)
+        {
+            ApplySingleLine(captionText);
+            ApplySingleLine(itemText);
+            EnsureItemTextFitsLine();
+        }
+
         EnsurePointerMonitor();
+    }
+
+    protected override void Start()
+    {
+        base.Start();
+        // OnEnable 시점에 EventSystem이 아직 없을 수 있어 한 번 더 확인한다.
+        if (Application.isPlaying)
+            EnsurePointerMonitor();
+    }
+
+    private static void ApplySingleLine(TMP_Text text)
+    {
+        if (text == null)
+            return;
+
+        // 글자 크기 자동 조절은 유지해 최소 크기로도 안 들어가는 이름만 잘리게 한다.
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Ellipsis;
+    }
+
+    /// <summary>글자 영역이 한 줄 높이보다 낮으면 말줄임이 글자 전체를 지우므로 높이를 맞춥니다.</summary>
+    private void EnsureItemTextFitsLine()
+    {
+        if (itemText == null)
+            return;
+
+        RectTransform rect = itemText.rectTransform;
+        float needed = itemText.GetPreferredValues("가", Mathf.Infinity, Mathf.Infinity).y + 2f;
+        float shortage = needed - rect.rect.height;
+        if (shortage > 0f)
+            rect.sizeDelta += new Vector2(0f, shortage);
     }
 
     protected override void OnDisable()
@@ -60,6 +100,10 @@ public sealed class LocationTMPDropdown : TMP_Dropdown
 
     public override void OnPointerClick(PointerEventData eventData)
     {
+        // 목록은 드롭다운의 자식이라 스크롤바를 놓을 때의 클릭도 여기로 올라온다.
+        if (IsPressInsideList(eventData))
+            return;
+
         if (IsExpanded)
         {
             ForceClose();
@@ -68,6 +112,42 @@ public sealed class LocationTMPDropdown : TMP_Dropdown
 
         CloseSiblings();
         Show();
+        ScrollToSelectedItem();
+    }
+
+    /// <summary>목록을 열 때 선택한 항목이 가운데에 오도록 스크롤합니다. 끝쪽 항목은 끝에서 멈춥니다.</summary>
+    private void ScrollToSelectedItem()
+    {
+        if (value < 0 || !(DropdownListField?.GetValue(this) is GameObject listRoot) || listRoot == null)
+            return;
+
+        ScrollRect scroll = listRoot.GetComponentInChildren<ScrollRect>();
+        if (scroll == null || scroll.content == null)
+            return;
+
+        DropdownItem[] items = scroll.content.GetComponentsInChildren<DropdownItem>();
+        if (value >= items.Length)
+            return;
+
+        RectTransform content = scroll.content;
+        RectTransform viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+        float scrollable = content.rect.height - viewport.rect.height;
+        if (scrollable <= 0f)
+            return;
+
+        RectTransform item = items[value].rectTransform;
+        float itemCenterY = content.InverseTransformPoint(item.TransformPoint(item.rect.center)).y;
+        float distanceFromTop = content.rect.yMax - itemCenterY;
+        scroll.verticalNormalizedPosition =
+            1f - Mathf.Clamp01((distanceFromTop - viewport.rect.height * 0.5f) / scrollable);
+    }
+
+    private bool IsPressInsideList(PointerEventData eventData)
+    {
+        GameObject pressed = eventData.pointerPressRaycast.gameObject;
+        return pressed != null &&
+               DropdownListField?.GetValue(this) is GameObject listRoot && listRoot != null &&
+               pressed.transform.IsChildOf(listRoot.transform);
     }
 
     public override void OnSubmit(BaseEventData eventData)
@@ -80,6 +160,7 @@ public sealed class LocationTMPDropdown : TMP_Dropdown
 
         CloseSiblings();
         Show();
+        ScrollToSelectedItem();
     }
 
     internal static void HandleOutsidePointerPress()
@@ -99,6 +180,77 @@ public sealed class LocationTMPDropdown : TMP_Dropdown
         RaycastResults.Clear();
         eventSystem.RaycastAll(pointerData, RaycastResults);
         CloseExpandedIfOutsideHit(RaycastResults);
+    }
+
+    internal static void UpdateHoverTooltip()
+    {
+        DropdownHoverTooltip.Tick(FindHoveredText(), GetPointerScreenPosition());
+    }
+
+    private static TMP_Text FindHoveredText()
+    {
+        Vector2 pointer = GetPointerScreenPosition();
+        for (int i = 0; i < Registered.Count; i++)
+        {
+            LocationTMPDropdown dropdown = Registered[i];
+            if (dropdown == null || !dropdown.IsActive())
+                continue;
+
+            TMP_Text text = dropdown.FindHoveredTextOnThis(pointer);
+            if (text != null)
+                return text;
+        }
+
+        return null;
+    }
+
+    private TMP_Text FindHoveredTextOnThis(Vector2 pointer)
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+            return null;
+
+        Canvas root = canvas.rootCanvas;
+        Camera eventCamera = root.renderMode == RenderMode.ScreenSpaceOverlay ? null : root.worldCamera;
+
+        if (IsExpanded && DropdownListField?.GetValue(this) is GameObject listRoot && listRoot != null)
+        {
+            if (!RectTransformUtility.RectangleContainsScreenPoint(
+                    (RectTransform)listRoot.transform, pointer, eventCamera) ||
+                !IsTopMostHit(listRoot.transform, pointer))
+                return null;
+
+            DropdownItem[] items = listRoot.GetComponentsInChildren<DropdownItem>();
+            for (int i = 0; i < items.Length; i++)
+            {
+                if (RectTransformUtility.RectangleContainsScreenPoint(
+                        items[i].rectTransform, pointer, eventCamera))
+                    return items[i].text;
+            }
+
+            return null;
+        }
+
+        if (value < 0 || options.Count == 0 ||
+            !RectTransformUtility.RectangleContainsScreenPoint(
+                (RectTransform)transform, pointer, eventCamera) ||
+            !IsTopMostHit(transform, pointer))
+            return null;
+
+        return captionText;
+    }
+
+    private static bool IsTopMostHit(Transform target, Vector2 pointer)
+    {
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+            return false;
+
+        var pointerData = new PointerEventData(eventSystem) { position = pointer };
+        RaycastResults.Clear();
+        eventSystem.RaycastAll(pointerData, RaycastResults);
+        return RaycastResults.Count > 0 && RaycastResults[0].gameObject != null &&
+               RaycastResults[0].gameObject.transform.IsChildOf(target);
     }
 
     internal static void CloseAllExpanded()
@@ -259,5 +411,6 @@ internal sealed class LocationDropdownPointerMonitor : MonoBehaviour
     private void LateUpdate()
     {
         LocationTMPDropdown.HandleOutsidePointerPress();
+        LocationTMPDropdown.UpdateHoverTooltip();
     }
 }

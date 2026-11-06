@@ -44,7 +44,6 @@ public class NewGameCreator : MonoBehaviour
         activeCreator = this;
         saveButton.onClick.RemoveListener(CreateProject);
         saveButton.onClick.AddListener(CreateProject);
-        EnsureGeneratedBackground();
         ApplyBlockEditorTheme();
     }
 
@@ -59,40 +58,6 @@ public class NewGameCreator : MonoBehaviour
         restaurantNameInput.richText = false;
         restaurantNameInput.onFocusSelectAll = false;
         restaurantNameInput.isRichTextEditingAllowed = true;
-    }
-
-    private void EnsureGeneratedBackground()
-    {
-        Canvas canvas = restaurantNameInput.GetComponentInParent<Canvas>();
-        InstallGeneratedBackground(canvas);
-    }
-
-    public static void InstallGeneratedBackground(Canvas canvas)
-    {
-        if (canvas == null || canvas.transform.Find("GeneratedRestaurantBackground") != null)
-            return;
-
-        // 블록 에디터 위저드 톤의 설문지 배경(MainMenuSurveyBackground)을 깐다. 없으면 #F5F5F5 단색.
-        GameObject backgroundObject = new GameObject(
-            "GeneratedRestaurantBackground",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image)
-        );
-        backgroundObject.transform.SetParent(canvas.transform, false);
-        backgroundObject.transform.SetAsFirstSibling();
-
-        RectTransform backgroundRect =
-            backgroundObject.GetComponent<RectTransform>();
-        backgroundRect.anchorMin = Vector2.zero;
-        backgroundRect.anchorMax = Vector2.one;
-        backgroundRect.offsetMin = Vector2.zero;
-        backgroundRect.offsetMax = Vector2.zero;
-
-        Image background = backgroundObject.GetComponent<Image>();
-        background.sprite = Resources.Load<Sprite>("UI/MainMenuSurveyBackground");
-        background.color = background.sprite != null ? Color.white : (Color)WizardSkin.Page;
-        background.raycastTarget = false;
     }
 
     private void ApplyBlockEditorTheme()

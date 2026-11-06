@@ -1203,10 +1203,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text baseModeText = null;
         TMP_Text coreModeText = null;
         TMP_Text manualModeText = null;
+        TMP_Text salesModeText = null;
         TMP_Text heatwaveText = null;
         Image baseModeImage = null;
         Image coreModeImage = null;
         Image manualModeImage = null;
+        Image salesModeImage = null;
         Image heatwaveImage = null;
         TMP_Text[] dayTexts = new TMP_Text[PopulationGuestCorrections.DayOfWeekFlags.Length];
         Image[] dayImages = new Image[PopulationGuestCorrections.DayOfWeekFlags.Length];
@@ -1233,6 +1235,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool isBase = mode == PopulationGuestCalculator.SourceModeBase;
             bool isCore = mode == PopulationGuestCalculator.SourceModeCore;
             bool isManual = mode == PopulationGuestCalculator.SourceModeManual;
+            bool isSales = mode == PopulationGuestCalculator.SourceModeSales;
             bool heatwave = corrections.Contains(PopulationGuestCorrections.WeatherHeatwaveFlag);
 
             baseModeText.text = (isBase ? "* " : string.Empty) + "기본";
@@ -1247,6 +1250,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
             manualModeText.text = (isManual ? "* " : string.Empty) + "직접선택";
             manualModeImage.color = isManual
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
+
+            salesModeText.text = (isSales ? "* " : string.Empty) + "매출기반";
+            salesModeImage.color = isSales
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
 
@@ -1452,7 +1460,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 Persist();
             }, OverlayFontSize(17f));
         SetRect(baseModeButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.74f), new Vector2(0.36f, 0.83f));
+            new Vector2(0.08f, 0.74f), new Vector2(0.28f, 0.83f));
         baseModeText = baseModeButton.GetComponentInChildren<TMP_Text>();
         baseModeImage = baseModeButton.GetComponent<Image>();
 
@@ -1463,7 +1471,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 Persist();
             }, OverlayFontSize(16f));
         SetRect(coreModeButton.GetComponent<RectTransform>(),
-            new Vector2(0.38f, 0.74f), new Vector2(0.66f, 0.83f));
+            new Vector2(0.293f, 0.74f), new Vector2(0.493f, 0.83f));
         coreModeText = coreModeButton.GetComponentInChildren<TMP_Text>();
         coreModeImage = coreModeButton.GetComponent<Image>();
 
@@ -1478,9 +1486,20 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 ShowDirectGuestCountInput(valueText);
             }, OverlayFontSize(17f));
         SetRect(manualModeButton.GetComponent<RectTransform>(),
-            new Vector2(0.68f, 0.74f), new Vector2(0.92f, 0.83f));
+            new Vector2(0.507f, 0.74f), new Vector2(0.707f, 0.83f));
         manualModeText = manualModeButton.GetComponentInChildren<TMP_Text>();
         manualModeImage = manualModeButton.GetComponent<Image>();
+
+        Button salesModeButton = CreateButton("Mode_Sales", popup, "매출기반",
+            WizardSkin.Option, () =>
+            {
+                mode = PopulationGuestCalculator.SourceModeSales;
+                Persist();
+            }, OverlayFontSize(17f));
+        SetRect(salesModeButton.GetComponent<RectTransform>(),
+            new Vector2(0.72f, 0.74f), new Vector2(0.92f, 0.83f));
+        salesModeText = salesModeButton.GetComponentInChildren<TMP_Text>();
+        salesModeImage = salesModeButton.GetComponent<Image>();
 
         TMP_Text coreHint = CreateText("CoreHint", popup,
             "핵심고객층: 20~60대 기본, 전국 대비 3%p 이상인 0·10·70대 이상을 포함합니다",
@@ -1650,7 +1669,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         int current = Mathf.Clamp(
             PlayerPrefs.GetInt(ManualGuestCountKey, fallback),
             PopulationGuestCalculator.MinimumGuests,
-            PopulationGuestCalculator.MaxGuestsUpperBound);
+            PopulationGuestCalculator.ManualGuestsUpperBound);
 
         RectTransform overlay = CreatePanel(GuestCountInputOverlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.75f));
@@ -1662,7 +1681,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popup, new Vector2(0.24f, 0.28f), new Vector2(0.76f, 0.72f));
 
         TMP_Text title = CreateText("Title", popup,
-            $"손님수 직접 입력 ({PopulationGuestCalculator.MinimumGuests}~{PopulationGuestCalculator.MaxGuestsUpperBound}명)",
+            $"손님수 직접 입력 ({PopulationGuestCalculator.MinimumGuests}~{PopulationGuestCalculator.ManualGuestsUpperBound}명)",
             OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
@@ -1694,7 +1713,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 int guests = Mathf.Clamp(
                     ParseNumber(input.text, current),
                     PopulationGuestCalculator.MinimumGuests,
-                    PopulationGuestCalculator.MaxGuestsUpperBound);
+                    PopulationGuestCalculator.ManualGuestsUpperBound);
                 PlayerPrefs.SetString(GuestSourceModeKey,
                     PopulationGuestCalculator.SourceModeManual);
                 PlayerPrefs.SetInt(ManualGuestCountKey, guests);
@@ -1714,7 +1733,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             PopulationGuestCalculator.SourceModeBase);
         if (mode != PopulationGuestCalculator.SourceModeBase &&
             mode != PopulationGuestCalculator.SourceModeCore &&
-            mode != PopulationGuestCalculator.SourceModeManual)
+            mode != PopulationGuestCalculator.SourceModeManual &&
+            mode != PopulationGuestCalculator.SourceModeSales)
             return PopulationGuestCalculator.SourceModeBase;
         return mode;
     }
@@ -2264,7 +2284,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     PlayerPrefs.GetInt(BaseGuestCountKey,
                         PopulationGuestCalculator.MinimumGuests)),
                 PopulationGuestCalculator.MinimumGuests,
-                PopulationGuestCalculator.MaxGuestsUpperBound);
+                PopulationGuestCalculator.ManualGuestsUpperBound);
             return $"{manual:N0}명 (직접)";
         }
 
@@ -2279,8 +2299,15 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         string suffix = mode == PopulationGuestCalculator.SourceModeCore
             ? " (핵심)"
-            : string.Empty;
-        return $"{PlayerPrefs.GetInt(BaseGuestCountKey, 0):N0}명{suffix}";
+            : mode == PopulationGuestCalculator.SourceModeSales
+                ? " (매출기반)"
+                : string.Empty;
+        return $"{PlayerPrefs.GetInt(BaseGuestCountKey, 0):N0}{GetGuestUnit(mode)}{suffix}";
+    }
+
+    private static string GetGuestUnit(string mode)
+    {
+        return mode == PopulationGuestCalculator.SourceModeSales ? "팀" : "명";
     }
 
     private static string FormatGuestSourceSummary()
@@ -2290,7 +2317,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             ? "직접선택"
             : mode == PopulationGuestCalculator.SourceModeCore
                 ? "핵심고객층"
-                : "기본";
+                : mode == PopulationGuestCalculator.SourceModeSales
+                    ? "매출기반"
+                    : "기본";
         HashSet<string> flags = LoadGuestCorrectionFlags();
         bool hourRange = UsesHourRangeInput();
         List<string> parts = new List<string> { modeLabel };
@@ -2549,7 +2578,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     Mathf.Max(calculation.BaseGuestCount,
                         PopulationGuestCalculator.MinimumGuests)),
                 PopulationGuestCalculator.MinimumGuests,
-                PopulationGuestCalculator.MaxGuestsUpperBound);
+                PopulationGuestCalculator.ManualGuestsUpperBound);
             float adjusted = manualBase;
             float[] multipliers = corrections.Multipliers;
             if (multipliers != null)
@@ -2560,7 +2589,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
             totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
                 PopulationGuestCalculator.MinimumGuests,
-                PopulationGuestCalculator.MaxGuestsUpperBound);
+                PopulationGuestCalculator.ManualGuestsUpperBound);
             PlayerPrefs.SetInt(ManualGuestCountKey, manualBase);
         }
 
@@ -2583,6 +2612,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         {
             string source = !string.IsNullOrEmpty(region) ? $"{region} · " : string.Empty;
             string correctionLabel = FormatGuestSourceSummary();
+            string restaurantEstimate = PlayerPrefs.GetInt(
+                BlockEditorPopulationConnector.RestaurantCountEstimatedKey, 0) == 1
+                ? " (추정치)"
+                : string.Empty;
             if (sourceMode == PopulationGuestCalculator.SourceModeManual)
             {
                 int manual = PlayerPrefs.GetInt(ManualGuestCountKey, totalGuests);
@@ -2595,15 +2628,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     $"{source}총인구 {totalPopulation:N0}명 · " +
                     $"핵심고객층({PopulationGuestCalculator.FormatCoreAgeDisplay()}) " +
                     $"{corePopulation:N0}명\n" +
-                    $"가맹점 {restaurantCount:N0}개 · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
+                    $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
                     $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
             }
             else
             {
+                string guestUnit = GetGuestUnit(sourceMode);
                 populationResultText.text =
                     $"{source}총인구 {totalPopulation:N0}명 (전체 연령)\n" +
-                    $"가맹점 {restaurantCount:N0}개 · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
-                    $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
+                    $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}{guestUnit} " +
+                    $"-> 적용 손님 {totalGuests:N0}{guestUnit} ({correctionLabel})";
             }
         }
 

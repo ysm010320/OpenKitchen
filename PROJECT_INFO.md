@@ -6,6 +6,91 @@ Unity 프로젝트. 위저드(`BlockEditorWizard`)로 시뮬레이션 설정을 
 
 ---
 
+## 진행 상황 (2026-11-06)
+
+키 없는 API 조회, 새 지역 목록, 위저드 드롭다운, 메인메뉴 화면 버그를 정리했다. 코드·씬은 Unity VCS에 **아직 체크인하지 않았다**(체크인 범위 결정 대기). 값은 Play 모드 기록으로 확인했고, 실제 마우스 조작·돌아가기 버튼·Quest 기기는 사용자 확인이 남았다.
+
+### API 키 (완료)
+
+조회 API는 키 없이 일반 사용자로 호출한다(`광성/unity_team/문서/API_사용가이드_유니티팀.md`).
+
+| 영역 | 내용 |
+|------|------|
+| **검사** | `ApiConfigLoader`는 `baseUrl`만 검사. 키가 비어도 오류 아님 |
+| **헤더** | `PopulationApiClient`·`IngredientApiClient`는 키가 있을 때만 `x-api-key` 전송 |
+| **주의** | `ApiConfig.txt` 작업본의 키가 비어 있다. 이 파일을 체크인할 때는 `ApiConfigLoader.cs`도 함께 올려야 한다 |
+
+### 지역 목록 교체 (완료)
+
+`dongCodeMap.json` **3627 → 3619**. 시도 16개. 옛 지역을 위한 예외 코드는 두지 않는다. 저장 프로젝트 3개는 모두 새 지역 기준이라 지운 것은 없다.
+
+| 변경 | 내용 |
+|------|------|
+| **광주+전남** | `전남광주통합특별시` 419개로 통합, 코드 전부 변경 |
+| **인천** | 중구·동구·서구 → 제물포구·영종구·서해구·검단구 |
+| **이름·코드 변경** | 달성 구지면 → 구지읍, 안양8동 → 명학동, 안양9동 → 병목안동 |
+| **제외** | 철원 근동·원동·원남·임남면, 고성 수동면, 혁신도시·성본산단 출장소 3곳, 화순읍민원출장소 |
+| **추가** | 세종 집현동 |
+
+세종은 시/군/구가 `null`이다(전국에서 세종 25개뿐). `PopulationRegionDatabase.HasSigungu(시도)`로 구분해 시/군/구 없이 읍/면/동을 보여 준다.
+
+### 손님 수·기본 손님수 탭 (완료)
+
+| 모드 | 단위 | 범위 |
+|------|------|------|
+| 기본·핵심고객층 | 명 | 5–1000 |
+| 직접선택 | 명 | 5–100 (`ManualGuestsUpperBound`) |
+| 매출기반 (`SourceModeSales`) | 팀 | 기본 모드와 같은 값 |
+
+- **매출기반 탭은 아직 기능이 없다.** 숫자는 기본 모드 계산이고 화면 단위만 팀이다. 시뮬레이션은 그 수만큼 사람을 스폰하고 결과 화면도 명이다.
+- 음식점 수가 0이어도 최종 손님은 5명이다(기본 손님 표시는 0).
+- 음식점 수가 추정치(`restaurantCountEstimated`)면 안내 칸에 `가맹점 N개 (추정치)`로 표시하고 프로젝트에 저장한다(`RestaurantCountEstimated`). 계산은 그대로다.
+
+### 위저드 드롭다운 (완료)
+
+씬의 드롭다운 4개(지역 3, 재료 1)를 `LocationTMPDropdown`으로 바꿨다.
+
+| 영역 | 내용 |
+|------|------|
+| **라벨** | 값을 고르기 전(`value = -1`)에는 첫 항목 대신 `시/도`·`시/군/구`·`읍/면/동` 표시. TMP `placeholder`를 런타임에 붙인다 |
+| **연쇄 선택** | 상위를 바꾸면 하위는 라벨로 돌아간다. 읍/면/동까지 골라야 인구를 조회한다 |
+| **열림** | 한 번에 하나. 바깥을 누르거나 같은 버튼을 다시 누르면 닫힘. 목록 안 클릭(스크롤바 포함)은 닫지 않음 |
+| **글자** | 닫힌 칸은 13–19 자동 크기, 13에서도 넘치면 말줄임. 목록은 14 고정, 넘치면 말줄임 |
+| **호버** | 잘린 이름 위에 0.35초 올리면 전체 이름 표시 (`DropdownHoverTooltip`) |
+| **스크롤** | 열 때 선택 항목이 가운데 오도록 이동. 끝쪽은 끝에서 멈춤 |
+
+주의: 목록 글자 영역(17)이 한 줄 높이(20.28)보다 낮으면 말줄임 모드에서 글자가 전부 사라진다. `EnsureItemTextFitsLine`이 높이를 맞춘다.
+
+### 메인메뉴 화면 (완료)
+
+위저드에서 돌아가면 메뉴가 작아지고 배경이 겹치고, 잠깐 삐뚤게 보이던 문제.
+
+| 원인 | 수정 |
+|------|------|
+| 위저드에서 XR이 켜져 있어, 돌아온 뒤 2프레임이 XR 시점으로 그려지고 FOV 99가 남음. XR 종료에 약 4.8초(에디터 1회 측정) 동안 멈춰서 눈에 띔 | **메인메뉴·위저드는 XR을 쓰지 않는다.** 씬 로드 즉시 첫 화면 전에 끈다(`HybridVRUIBootstrap.StopXrIfDesktopScene`). 그 외 씬에 들어갈 때 켠다 |
+| 코드가 만드는 `GeneratedRestaurantBackground`가 씬의 `RestaurantBackground`와 겹침. 같은 이미지를 가로로 늘려 양옆으로 드러남 (cs:51부터 존재) | 생성 코드 삭제. 씬 배경 1792×1008만 사용 |
+
+결과: 돌아가기 후 첫 프레임부터 FOV 60, 첫 화면까지 약 0.76초. 위저드는 Quest 조작 불가(PC 전용 전제). 시뮬레이션은 로드 후 XR이 켜지며 처음 3프레임은 일반 화면으로 그려진다.
+
+### 블록 에디터 (일부)
+
+`BlockEditor.unity`를 `Assets/Legacy/BlockEditor/`로 옮기고 빌드 목록에서 뺐다. 스크립트는 옮기지 않았다. `NodeWorkspaceManager`·`RunButton`·`TestSpawner`·`TMPUIRuntimeConverter`가 아직 위저드 씬에 붙어 있고, `BlockEditorWizardPanel`·`BlockEditorRestaurantProfile`·`FoodComplaintBlock`이 코드로 참조한다.
+
+### 결정·작업 대기
+
+- **체크인 범위:** 이 작업분만 골라야 한다. 폰트·`MainMenu.unity`·`VRSimulationScene.unity`·`manifest.json` 등 다른 변경이 같은 목록에 있다.
+- **최소 손님 수:** 5명 고정 대신 선택한 최소 팀 크기로 맞출지. 남은 인원이 최소 팀 크기보다 적으면 지금은 선택하지 않은 크기의 팀이 생긴다.
+- **블록 에디터 정리:** 위저드 씬 컴포넌트 제거 → 코드 참조 정리 → 스크립트·프리팹 이동 순서.
+- **옛 데이터 관리 코드 정리:** Prefs 마이그레이션, `Option A` 필터, HTTP 대체 요청 등 후보를 검토한다.
+- **로컬 DB·손님 모델:** `광성/unity_team` 코드는 타입이 충돌해 통째로 넣을 수 없다(`IngredientResponse`, `ApiConfig`). `sqlite-net-pcl` 설치도 필요. 손님 모델(`/customers`)을 쓰면 단위가 팀이라 시뮬레이션과 맞춰야 한다.
+- **대전 시간·요일:** 운영시간과 월–일 선택은 아직 손님 수에 안 들어간다. 전국으로 구현 예정, 보류 중.
+- **빌드 비율:** 16:9 고정 미설정. 약 1.85:1보다 넓으면 메뉴 양옆에 하늘이 보인다.
+- **빌드 시 API 키:** 빌드 전 클라이언트 키 교체 여부를 확인한다.
+
+코드: `ApiConfigLoader.cs`, `PopulationApiClient.cs`, `IngredientApiClient.cs`, `BlockEditorPopulationConnector.cs`, `PopulationRegionDatabase.cs`, `PopulationGuestCalculator.cs`, `WizardSimulationCompiler.cs`, `BlockEditorWizardPanel.cs`, `BlockEditorProjectStorage.cs`, `LocationTMPDropdown.cs`, `DropdownHoverTooltip.cs`, `HybridVRUIBootstrap.cs`, `NewGameCreator.cs`, `MainMenuManager.cs`, `BlockEditorWizard.unity`.
+
+---
+
 ## 진행 상황 (2026-10-20)
 
 프리셋 줄의 지역 정보가 안 보이던 버그와, 그 아래 생기던 큰 공백을 고쳤다. 원가율 탭 알림이 재료 선택 직후 글이 겹치던 문제도 고쳤다. 그 전날(2026-10-19)에는 시나리오명 라벨·글자수와 한글 Backspace 예외(`/main` **cs:127–129**)를 반영했다.
@@ -501,14 +586,14 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 
 | 데이터 | 어디서 | 어디에 쓰나 |
 |--------|--------|-------------|
-| 행정동 목록 | `Resources/Population/dongCodeMap.json` (**3627** 읍면동, 광주 96·전남 324 포함) | 시도→시군구→읍면동 드롭다운. 지역 코드만 고름 |
+| 행정동 목록 | `Resources/Population/dongCodeMap.json` (**3619** 읍면동, 시도 16개, 전남광주통합특별시 419 포함) | 시도→시군구→읍면동 드롭다운. 지역 코드만 고름 |
 | 선택 동 인구 | `GET /population/{10자리코드}` | `totalPopulation`, `ageGender`, `restaurantCount` |
 | 전국 인구 | `GET /population/national` (세션 캐시) | 핵심고객층 **비교 기준**. 드롭다운에 없음 |
 | 재료 카탈로그 | `Resources/Ingredients/ingredientCatalog.json` (115개) | `ingred_inputField` 목록. 시세 없는 17개 제외 |
 | 재료 시세 | `GET /ingredients/{source}/{itemCd}?region=전국` | 행별 원가. 품목당 1회 캐시 |
 | 위저드 설정 | PlayerPrefs | 손님 모드·보정 플래그·조리/식사 시간 → `CommandData` |
 
-주소·키: `Resources/ApiConfig.txt` (로컬 `UserSettings/PopulationApiConfig.local.json`). 헤더 `x-api-key`.
+주소·키: `Resources/ApiConfig.txt` (로컬 `UserSettings/PopulationApiConfig.local.json`). 키가 있을 때만 헤더 `x-api-key`를 보낸다. 없으면 일반 사용자로 조회.
 
 ---
 
@@ -536,7 +621,7 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 
 ### 2. 손님 수
 
-`populationBasis`는 모드에 따라 전체 인구(`totalPopulation`) 또는 핵심인구. 직접입력이면 유저가 넣은 수를 기본으로 쓰고 보정만 곱한다.
+`populationBasis`는 모드에 따라 전체 인구(`totalPopulation`) 또는 핵심인구. 매출기반 탭은 아직 기본 모드와 같은 계산이다. 직접입력이면 유저가 넣은 수(5–100)를 기본으로 쓰고 보정만 곱하며, 결과도 5–100으로 제한한다.
 
 ```
 기본손님 = round(populationBasis / restaurantCount)
@@ -546,7 +631,7 @@ Footer는 화면 가운데에서 80px 아래, 간격 24, 높이 296. 글자는 �
 최종손님 = clamp(round(기본손님 × 보정배율), 5, 1000)
 ```
 
-인구 또는 가맹점 수가 0이면 기본·최종 모두 0.
+인구 또는 가맹점 수가 0이면 기본은 0, 최종은 최소값 5.
 
 **시간대** (종일과 개별은 동시 불가. 개별은 최대 3개)
 
@@ -634,16 +719,16 @@ P > DemandCeiling    → ↓
 
 ## 인구 API
 
-로컬 DB가 아니라 REST. 클라: `PopulationApiClient` → `GET {baseUrl}/population/{regionCode}`, 헤더 `x-api-key`. 주소·키는 `Assets/Resources/ApiConfig.txt` (로컬 덮어쓰기 `UserSettings/PopulationApiConfig.local.json`).
+로컬 DB가 아니라 REST. 클라: `PopulationApiClient` → `GET {baseUrl}/population/{regionCode}`, 키가 있을 때만 헤더 `x-api-key`. 주소·키는 `Assets/Resources/ApiConfig.txt` (로컬 덮어쓰기 `UserSettings/PopulationApiConfig.local.json`).
 
 | 경로 | 용도 |
 |------|------|
 | `/population/{10자리 행정동코드}` | 선택 동의 인구·나이×성별·가맹점 수 (**현행**) |
 | `/population/national` | 보유 동 합산 전국. 드롭다운에 없음. 핵심고객층 비교 기준 (`GetNationalPopulation`, 세션 캐시) |
 
-응답(`PopulationData`): `regionCode`, `regionName`, `totalPopulation`, `malePopulation`, `femalePopulation`, `ageGender`(0대~90대·100세+ 남/여), `restaurantCount`, `updatedAt`.
+응답(`PopulationData`): `regionCode`, `regionName`, `totalPopulation`, `malePopulation`, `femalePopulation`, `ageGender`(0대~90대·100세+ 남/여), `restaurantCount`, `restaurantCountEstimated`, `updatedAt`.
 
-지역 목록: `Assets/Resources/Population/dongCodeMap.json` **3627** 읍면동. 시도→시군구→읍면동. **17개 시도 전부** (광주광역시 96, 전라남도 324 포함). 강원·전북은 `강원특별자치도`·`전북특별자치도`. national은 이 목록의 합이라 통계청 전국과 다를 수 있음.
+지역 목록: `Assets/Resources/Population/dongCodeMap.json` **3619** 읍면동. 시도→시군구→읍면동. **16개 시도** (`전남광주통합특별시` 419 포함). 세종은 시/군/구 없음. 강원·전북은 `강원특별자치도`·`전북특별자치도`. national은 이 목록의 합이라 통계청 전국과 다를 수 있음.
 
 손님 수 공식은 위 「데이터 사용 · 주요 공식」.
 
@@ -651,7 +736,7 @@ P > DemandCeiling    → ↓
 
 ## 손님·보정치
 
-- 소스 모드: 기본(전체 인구) / 핵심고객층 / 직접선택
+- 소스 모드: 기본(전체 인구) / 핵심고객층 / 직접선택 / 매출기반(기능 없음, 팀 단위 표시)
 - **현행 핵심:** `ResolveCoreAgeSelection` — 20~60대 기본 + `(동비율 − 전국비율) ≥ 3%p`인 0·10·70·80·90·100세+. 전국 실패 시 20~60대만. 공식은 위 「데이터 사용 · 주요 공식」
 - Prefs: `WizardGuestSourceMode`, `WizardGuestCorrectionFlags`, `WizardBaseGuestCount`, `WizardManualGuestCount`, `RestaurantCorePopulation`, `RestaurantCoreExtraAges` 등
 - **시간대** (1페이지 팝업):
@@ -766,6 +851,10 @@ Prefs 재배치(각 1회):
 - `Assets/Scripts/UI/BlockEditor/BlockEditorSceneBootstrap.cs`
 - `Assets/Scripts/UI/BlockEditor/BlockEditorRestaurantProfile.cs`
 - `Assets/Scripts/UI/BlockEditor/BlockEditorWizardPanel.cs`
+- `Assets/Scripts/UI/BlockEditor/LocationTMPDropdown.cs`
+- `Assets/Scripts/UI/BlockEditor/DropdownHoverTooltip.cs`
+- `Assets/Scripts/UI/HybridVRUIBootstrap.cs`
+- `Assets/Legacy/BlockEditor/BlockEditor.unity`
 - `Assets/Scripts/Data/Population/BlockEditorPopulationConnector.cs`
 - `Assets/Scripts/Data/Population/PopulationApiClient.cs`
 - `Assets/Resources/Population/dongCodeMap.json`
