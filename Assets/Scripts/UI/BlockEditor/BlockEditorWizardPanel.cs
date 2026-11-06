@@ -63,6 +63,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string CookTimeCompressKey = "WizardCookTimeCompress";
     private const string EatTimeCompressKey = "WizardEatTimeCompress";
     private const string ArrivalTimeCompressKey = "WizardArrivalTimeCompress";
+    private const string SalesLevelPercentKey = "WizardSalesLevelPercent";
+    private const string SalesUseDirectTeamsKey = "WizardSalesUseDirectTeams";
+    private const string SalesDirectTeamsKey = "WizardSalesDirectTeams";
+    private const int DefaultSalesLevelPercent = 100;
+    /// <summary>데이터 값이 아니라 사용자가 고르는 가정입니다. 근거 자료가 생기면 % 값을 바꿉니다.</summary>
+    private static readonly string[] SalesLevelLabels = { "한산한 편", "평균", "잘되는 편" };
+    private static readonly int[] SalesLevelPercents = { 60, 100, 150 };
     private const string SpawnIntervalValueKey = "RestaurantWizard_S0_R3_Value";
     private const string AutoArrivalOption = "시간대별 자동";
     private const float SecondsPerQuarterCompressed = 15f;
@@ -103,6 +110,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private TMP_Text stepCounter;
     private TMP_Text cardTitle;
     private TMP_Text cardDescription;
+    private TMP_Text liveGuestText;
+    /// <summary>직접 입력 창에서 아직 적용하지 않은 값입니다. 입력 중이 아니면 -1입니다.</summary>
+    private int manualGuestPreview = -1;
     private TMP_Text populationResultText;
     private RectTransform populationSpinner;
     private RectTransform guestRowSpinner;
@@ -1239,6 +1249,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text title = CreateText("Title", popup, "기본 손님수 설정", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
+        CreateLiveGuestLabel(popup, 0.90f, 0.98f);
 
         TMP_Text modeHint = CreateText("ModeHint", popup, "모드 (하나만 선택)",
             OverlayFontSize(15f), WizardSkin.InkSub,
@@ -1272,6 +1283,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Color weekdayTo = WizardSkin.Surface;
         float weekdayFade = 1f;
         TimeInputPanelHover dayPanelHover = null;
+        GameObject coreHintObject = null;
+        RectTransform salesLevelPanel = null;
+        TMP_Text[] salesLevelTexts = new TMP_Text[SalesLevelPercents.Length];
+        Image[] salesLevelImages = new Image[SalesLevelPercents.Length];
+        TMP_Text salesDirectText = null;
+        Image salesDirectImage = null;
         string dayMode = UsesWeekdayInput() ? DayInputModeWeekday : DayInputModeWeekPart;
         TMP_Text[] weatherTexts = new TMP_Text[PopulationGuestCorrections.WeatherBaseFlags.Length];
         Image[] weatherImages = new Image[PopulationGuestCorrections.WeatherBaseFlags.Length];
@@ -1304,6 +1321,22 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             salesModeImage.color = isSales
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
+
+            // 매출기반은 평일·주말을 안 쓰므로 그 자리에 가게 수준을 보여 준다.
+            weekPartPanel.gameObject.SetActive(!isSales);
+            coreHintObject.SetActive(!isSales);
+            salesLevelPanel.gameObject.SetActive(isSales);
+            bool useDirectTeams = UsesSalesDirectTeams();
+            int levelPercent = GetSalesLevelPercent();
+            for (int i = 0; i < SalesLevelPercents.Length; i++)
+            {
+                bool selected = !useDirectTeams && levelPercent == SalesLevelPercents[i];
+                salesLevelTexts[i].text = (selected ? "* " : string.Empty) +
+                    $"{SalesLevelLabels[i]} {SalesLevelPercents[i]}%";
+                salesLevelImages[i].color = selected ? WizardSkin.Blue : WizardSkin.Option;
+            }
+            salesDirectText.text = (useDirectTeams ? "* " : string.Empty) + "직접 입력";
+            salesDirectImage.color = useDirectTeams ? WizardSkin.Blue : WizardSkin.Option;
 
             bool weekPart = dayMode != DayInputModeWeekday;
 
@@ -1565,6 +1598,81 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(coreHint.rectTransform,
             new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.73f));
+        coreHintObject = coreHint.gameObject;
+
+        salesLevelPanel = CreatePanel("SalesLevelPanel", popup, WizardSkin.Field);
+        SetRect(salesLevelPanel, new Vector2(0.06f, 0.545f), new Vector2(0.94f, 0.73f));
+        WizardSkin.MakeRounded(salesLevelPanel.GetComponent<Image>(), 10);
+
+        TMP_Text salesLevelHint = CreateText("SalesLevelHint", salesLevelPanel,
+            "우리 가게 수준 (데이터가 아니라 가정이에요)",
+            OverlayFontSize(14f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(salesLevelHint.rectTransform, new Vector2(0.04f, 0.74f), new Vector2(0.96f, 0.97f));
+
+        for (int i = 0; i < SalesLevelPercents.Length; i++)
+        {
+            int percent = SalesLevelPercents[i];
+            Button levelButton = CreateButton("SalesLevel_" + percent, salesLevelPanel,
+                SalesLevelLabels[i], WizardSkin.Option, () =>
+                {
+                    PlayerPrefs.SetInt(SalesLevelPercentKey, percent);
+                    PlayerPrefs.SetInt(SalesUseDirectTeamsKey, 0);
+                    Persist();
+                }, OverlayFontSize(15f));
+            float left = 0.04f + i * 0.31f;
+            SetRect(levelButton.GetComponent<RectTransform>(),
+                new Vector2(left, 0.40f), new Vector2(left + 0.30f, 0.72f));
+            salesLevelTexts[i] = levelButton.GetComponentInChildren<TMP_Text>();
+            salesLevelImages[i] = levelButton.GetComponent<Image>();
+        }
+
+        RectTransform salesDirectBox = CreatePanel("SalesDirectInput", salesLevelPanel, WizardSkin.Surface);
+        SetRect(salesDirectBox, new Vector2(0.35f, 0.06f), new Vector2(0.86f, 0.36f));
+        TMP_Text salesDirectValue = CreateText("Text", salesDirectBox, string.Empty,
+            OverlayFontSize(16f), new Color32(40, 40, 45, 255),
+            TextAlignmentOptions.Center, FontStyles.Normal);
+        TMP_InputField salesDirectInput = ConfigureWizardNumericInput(
+            salesDirectBox,
+            salesDirectValue as TextMeshProUGUI,
+            GetSalesDirectTeams().ToString(),
+            TMP_InputField.ContentType.IntegerNumber);
+        // 포커스를 빼기 전에도 입력하는 대로 팀 수에 반영한다.
+        salesDirectInput.onValueChanged.AddListener(text =>
+        {
+            int saved = GetSalesDirectTeams();
+            int entered = Mathf.Clamp(ParseNumber(text, saved), MinimumSalesTeams,
+                PopulationGuestCalculator.ManualGuestsUpperBound);
+            if (entered == saved)
+                return;
+            PlayerPrefs.SetInt(SalesDirectTeamsKey, entered);
+            PlayerPrefs.SetInt(SalesUseDirectTeamsKey, 1);
+            Persist();
+        });
+        salesDirectInput.onEndEdit.AddListener(_ =>
+            salesDirectInput.SetTextWithoutNotify(GetSalesDirectTeams().ToString()));
+
+        TMP_Text salesDirectUnit = CreateText("Unit", salesLevelPanel, "팀",
+            OverlayFontSize(15f), WizardSkin.InkSub,
+            TextAlignmentOptions.Center, FontStyles.Normal);
+        SetRect(salesDirectUnit.rectTransform, new Vector2(0.87f, 0.06f), new Vector2(0.96f, 0.36f));
+
+        Button salesDirectButton = CreateButton("SalesDirect", salesLevelPanel, "직접 입력",
+            WizardSkin.Option, () =>
+            {
+                if (!UsesSalesDirectTeams() && TryCalculateSalesTeams(out int currentTeams))
+                {
+                    PlayerPrefs.SetInt(SalesDirectTeamsKey, currentTeams);
+                    salesDirectInput.SetTextWithoutNotify(currentTeams.ToString());
+                }
+                PlayerPrefs.SetInt(SalesUseDirectTeamsKey, 1);
+                Persist();
+                salesDirectInput.ActivateInputField();
+            }, OverlayFontSize(15f));
+        SetRect(salesDirectButton.GetComponent<RectTransform>(),
+            new Vector2(0.04f, 0.06f), new Vector2(0.34f, 0.36f));
+        salesDirectText = salesDirectButton.GetComponentInChildren<TMP_Text>();
+        salesDirectImage = salesDirectButton.GetComponent<Image>();
 
         weekPartPanel = CreatePanel("WeekPartPanel", popup, WizardSkin.Surface);
         SetRect(weekPartPanel, new Vector2(0.06f, 0.545f), new Vector2(0.94f, 0.67f));
@@ -1737,6 +1845,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
+        CreateLiveGuestLabel(popup, 0.88f, 0.98f);
 
         RectTransform inputBox = CreatePanel("Input", popup,
             WizardSkin.Field);
@@ -1749,6 +1858,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             inputText as TextMeshProUGUI,
             current.ToString(),
             TMP_InputField.ContentType.IntegerNumber);
+        // 입력하는 동안 적용될 인원을 미리 보여 준다.
+        void PreviewManualGuests(string text)
+        {
+            // 자동 저장이 저장된 값으로 덮어쓰지 않도록 입력 중인 값을 따로 기억한다.
+            manualGuestPreview = Mathf.Clamp(ParseNumber(text, current),
+                PopulationGuestCalculator.ManualGuestsLowerBound,
+                PopulationGuestCalculator.ManualGuestsUpperBound);
+            RefreshLiveGuestLabel();
+        }
+        input.onValueChanged.AddListener(PreviewManualGuests);
+        PreviewManualGuests(current.ToString());
 
         Button cancel = CreateButton("Cancel", popup, "취소",
             WizardSkin.Mute, () =>
@@ -1769,6 +1889,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 PlayerPrefs.SetString(GuestSourceModeKey,
                     PopulationGuestCalculator.SourceModeManual);
                 PlayerPrefs.SetInt(ManualGuestCountKey, guests);
+                manualGuestPreview = -1;
                 BlockEditorProjectStorage.ScheduleAutoSave();
                 UpdatePopulationCalculation();
                 valueText.text = FormatBaseGuestValueLabel() + "  ▼";
@@ -1903,6 +2024,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text title = CreateText("Title", popup, "시간대 선택", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
+        CreateLiveGuestLabel(popup, 0.90f, 0.98f);
 
         string inputMode = UsesHourRangeInput() ? TimeInputModeRange : TimeInputModeSlots;
         bool rangeLocked = GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales;
@@ -2220,6 +2342,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             hourMoved = true;
             (isOpen ? openHandle : closeHandle).SetAsLastSibling();
             PaintHourRange();
+            // 끄는 동안에도 손님 수가 바로 바뀌게 값을 먼저 반영한다.
+            PlayerPrefs.SetInt(DaejeonOpenQuarterKey, openQuarter);
+            PlayerPrefs.SetInt(DaejeonCloseQuarterKey, closeQuarter);
+            UpdatePopulationCalculation();
         }
 
         void ReleaseHourHandle()
@@ -2341,7 +2467,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         if (mode == PopulationGuestCalculator.SourceModeSales)
         {
             return TryCalculateSalesTeams(out int salesTeams)
-                ? $"{salesTeams:N0}팀 (매출기반)"
+                ? $"{salesTeams:N0}팀 (매출기반{(UsesSalesDirectTeams() ? " · 직접" : string.Empty)})"
                 : "매출기반";
         }
 
@@ -2377,6 +2503,45 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     public static bool TryCalculateSalesTeams(out int teams)
     {
         teams = 0;
+        if (UsesSalesDirectTeams())
+        {
+            teams = GetSalesDirectTeams();
+            return true;
+        }
+
+        if (!TryCalculateSalesAverage(out double average))
+            return false;
+
+        teams = RoundSalesTeams(average * GetSalesLevelPercent() / 100d);
+        return true;
+    }
+
+    private static int RoundSalesTeams(double value)
+    {
+        return Mathf.Max(MinimumSalesTeams, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+    }
+
+    private static bool UsesSalesDirectTeams()
+    {
+        return PlayerPrefs.GetInt(SalesUseDirectTeamsKey, 0) == 1;
+    }
+
+    private static int GetSalesDirectTeams()
+    {
+        return Mathf.Clamp(PlayerPrefs.GetInt(SalesDirectTeamsKey, MinimumSalesTeams),
+            MinimumSalesTeams, PopulationGuestCalculator.ManualGuestsUpperBound);
+    }
+
+    private static int GetSalesLevelPercent()
+    {
+        int percent = PlayerPrefs.GetInt(SalesLevelPercentKey, DefaultSalesLevelPercent);
+        return Array.IndexOf(SalesLevelPercents, percent) >= 0 ? percent : DefaultSalesLevelPercent;
+    }
+
+    /// <summary>가게 수준을 곱하기 전의 데이터 평균 팀 수입니다. 날씨 배율은 포함합니다.</summary>
+    private static bool TryCalculateSalesAverage(out double value)
+    {
+        value = 0d;
         CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
         if (model == null)
             return false;
@@ -2385,7 +2550,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         HashSet<string> flags = LoadGuestCorrectionFlags();
         int[] days = GetSalesDays(flags);
 
-        double value;
         bool found;
         if (UsesHourRangeInput())
         {
@@ -2407,8 +2571,62 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             return false;
 
         value *= PopulationGuestCorrections.GetCombinedWeatherMultiplier(flags);
-        teams = Mathf.Max(MinimumSalesTeams, (int)Math.Round(value, MidpointRounding.AwayFromZero));
         return true;
+    }
+
+    /// <summary>손님 수에 영향을 주는 창의 왼쪽 위에 적용될 손님 수를 실시간으로 보여 줍니다.</summary>
+    private void CreateLiveGuestLabel(RectTransform popup, float bottom, float top)
+    {
+        manualGuestPreview = -1;
+        liveGuestText = CreateText("LiveGuestCount", popup, FormatLiveGuestLabel(),
+            OverlayFontSize(17f), WizardSkin.Blue,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(liveGuestText.rectTransform, new Vector2(0.03f, bottom), new Vector2(0.34f, top));
+        liveGuestText.raycastTarget = false;
+    }
+
+    private void RefreshLiveGuestLabel()
+    {
+        if (liveGuestText == null)
+        {
+            manualGuestPreview = -1;
+            return;
+        }
+        liveGuestText.text = FormatLiveGuestLabel();
+    }
+
+    private string FormatLiveGuestLabel()
+    {
+        if (manualGuestPreview >= 0)
+            return $"손님 {CalculateManualAppliedGuests(manualGuestPreview):N0}명";
+
+        string mode = GetGuestSourceMode();
+        if (mode == PopulationGuestCalculator.SourceModeSales)
+        {
+            return TryCalculateSalesTeams(out int teams) ? $"손님 {teams:N0}팀" : "손님 -";
+        }
+        if (mode != PopulationGuestCalculator.SourceModeManual &&
+            PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
+            return "손님 -";
+        return $"손님 {PlayerPrefs.GetInt("WizardTotalGuestCount", 0):N0}명";
+    }
+
+    private static int CalculateManualAppliedGuests(int manualBase)
+    {
+        HashSet<string> flags = LoadGuestCorrectionFlags();
+        ApplyTimeInputMode(flags);
+        ApplyDayInputMode(flags);
+        float adjusted = manualBase;
+        float[] multipliers = PopulationGuestCorrections.FromFlags(flags).Multipliers;
+        if (multipliers != null)
+        {
+            for (int i = 0; i < multipliers.Length; i++)
+                adjusted *= multipliers[i];
+        }
+        // 입력은 1명부터 받지만, 고른 팀 크기보다 적으면 팀 크기에 맞춘다.
+        return Mathf.Clamp(Mathf.RoundToInt(adjusted),
+            PopulationGuestCalculator.GetMinimumGuests(),
+            PopulationGuestCalculator.ManualGuestsUpperBound);
     }
 
     private static string GetSpawnIntervalDescription()
@@ -2483,12 +2701,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return new[] { morning, morning, lunch, false, evening, lateNight };
     }
 
-    private static string FormatSalesConditionLabel()
+    private static string FormatSalesConditionLabel(string sourceLabel)
     {
         HashSet<string> flags = LoadGuestCorrectionFlags();
         List<string> parts = new List<string>
         {
-            "평균매출",
+            sourceLabel,
             FormatTimeSlotLabel().Replace('–', '-')
         };
 
@@ -2518,6 +2736,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private static string BuildSalesGuidance()
     {
+        if (UsesSalesDirectTeams())
+        {
+            string average = TryCalculateSalesAverage(out double dataAverage)
+                ? $"데이터 평균 {RoundSalesTeams(dataAverage):N0}팀 · "
+                : string.Empty;
+            return "직접 입력한 팀 수\n" +
+                   "요일·시간대·날씨를 바꿔도 이 팀 수로 입장해요.\n" +
+                   $"손님 {GetSalesDirectTeams():N0}팀 ({average}{FormatSalesConditionLabel("직접 입력")})";
+        }
+
         switch (BlockEditorPopulationConnector.CurrentCustomerStatus)
         {
             case BlockEditorPopulationConnector.CustomerModelStatus.None:
@@ -2535,10 +2763,21 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
         string estimated = model.estimated ? " (추정)" : string.Empty;
+        int percent = GetSalesLevelPercent();
+        if (percent != DefaultSalesLevelPercent && TryCalculateSalesAverage(out double average2))
+        {
+            string level = SalesLevelLabels[Array.IndexOf(SalesLevelPercents, percent)];
+            return "백반/한정식\n" +
+                   $"데이터 평균이 아니라, 평균의 {percent}%인 {level} 가게로 가정한 값이에요.\n" +
+                   "한 달 결제 건수를 요일·시간대 비율로 나눠, 하루 기준으로 환산한 값 → " +
+                   $"손님 {RoundSalesTeams(average2):N0}팀 → {teams:N0}팀{estimated} " +
+                   $"({FormatSalesConditionLabel($"{level} {percent}% 가정")})";
+        }
+
         return "백반/한정식\n" +
                "상위·하위 업종을 함께 평균한 값이에요. 가게에 맞게 조정해 주세요.\n" +
                "한 달 결제 건수를 요일·시간대 비율로 나눠, 하루 기준으로 환산한 값 → " +
-               $"손님 {teams:N0}팀{estimated} ({FormatSalesConditionLabel()})";
+               $"손님 {teams:N0}팀{estimated} ({FormatSalesConditionLabel("평균매출")})";
     }
 
     private static string FormatGuestSourceSummary()
@@ -2631,6 +2870,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
+        CreateLiveGuestLabel(popup, 0.84f, 0.94f);
 
         for (int i = 1; i <= 6; i++)
         {
@@ -2812,17 +3052,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                         PopulationGuestCalculator.ManualGuestsLowerBound)),
                 PopulationGuestCalculator.ManualGuestsLowerBound,
                 PopulationGuestCalculator.ManualGuestsUpperBound);
-            float adjusted = manualBase;
-            float[] multipliers = corrections.Multipliers;
-            if (multipliers != null)
-            {
-                for (int i = 0; i < multipliers.Length; i++)
-                    adjusted *= multipliers[i];
-            }
-
-            totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
-                PopulationGuestCalculator.ManualGuestsLowerBound,
-                PopulationGuestCalculator.ManualGuestsUpperBound);
+            totalGuests = CalculateManualAppliedGuests(manualBase);
             PlayerPrefs.SetInt(ManualGuestCountKey, manualBase);
         }
 
@@ -2890,6 +3120,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         PlayerPrefs.SetInt(BaseGuestCountKey, calculation.BaseGuestCount);
         PlayerPrefs.SetString(GuestSourceModeKey, sourceMode);
         BlockEditorProjectStorage.ScheduleAutoSave();
+        RefreshLiveGuestLabel();
     }
 
     private void SetPopulationSpinner(bool visible)

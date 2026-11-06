@@ -137,7 +137,7 @@ namespace Simulation.Compiler
                 }
 
                 totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
-                    PopulationGuestCalculator.ManualGuestsLowerBound,
+                    PopulationGuestCalculator.GetMinimumGuests(),
                     PopulationGuestCalculator.ManualGuestsUpperBound);
             }
             else

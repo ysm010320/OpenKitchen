@@ -284,7 +284,7 @@ public static class PopulationGuestCalculator
     /// <summary>매출기반 탭. 손님 모델의 팀 수를 표시하고, 그 팀 수만큼 시뮬레이션에 입장시킵니다.</summary>
     public const string SourceModeSales = "Sales";
 
-    /// <summary>기본·핵심고객층 모드의 최소 손님 수. 사용자가 고른 팀 크기 중 가장 큰 값입니다.</summary>
+    /// <summary>명 단위 모드의 최소 적용 손님 수. 사용자가 고른 팀 크기 중 가장 큰 값입니다.</summary>
     public static int GetMinimumGuests()
     {
         int largest = 0;
