@@ -30,6 +30,11 @@ namespace Simulation
         // 식사가 끝난 요리의 가격만 합산합니다.
         private int resultActualRevenue;
         private int resultPlannedGuestCount;
+        private int resultPlannedTeamCount;
+        private int resultArrivedTeamCount;
+        private int resultArrivedGuestCount;
+        private bool resultEndedByTimeLimit;
+        private bool simulationResultFinishing;
         // 시뮬레이션이 실제로 시작된 Time.time 값. 결과 저장 시점과의 차이로
         // 플레이 시간을 계산합니다.
         private float simulationStartTime = -1f;
@@ -43,6 +48,11 @@ namespace Simulation
             resultExpectedRevenue = 0;
             resultActualRevenue = 0;
             resultPlannedGuestCount = 0;
+            resultPlannedTeamCount = 0;
+            resultArrivedTeamCount = 0;
+            resultArrivedGuestCount = 0;
+            resultEndedByTimeLimit = false;
+            simulationResultFinishing = false;
             foreach (CommandData command in commands)
             {
                 if (command == null) continue;
@@ -81,28 +91,7 @@ namespace Simulation
         /// </summary>
         private static string ReadSelectedTimeSlotLabel()
         {
-            string raw = PlayerPrefs.GetString("WizardGuestCorrectionFlags", string.Empty);
-            HashSet<string> flags = new HashSet<string>();
-            if (!string.IsNullOrWhiteSpace(raw))
-            {
-                foreach (string part in raw.Split(','))
-                {
-                    string flag = part.Trim();
-                    if (!string.IsNullOrEmpty(flag)) flags.Add(flag);
-                }
-            }
-
-            if (flags.Count == 0 || flags.Contains(PopulationGuestCorrections.TimeAllFlag))
-                return "종일";
-
-            List<string> labels = new List<string>();
-            foreach (string flag in PopulationGuestCorrections.TimePartialFlags)
-            {
-                if (flags.Contains(flag))
-                    labels.Add(PopulationGuestCorrections.GetTimeSlotLabel(flag));
-            }
-
-            return labels.Count > 0 ? string.Join(", ", labels) : "종일";
+            return BlockEditorWizardPanel.FormatTimeSlotLabel();
         }
 
         private void RecordAcceptedOrder(TableOrderData order)
@@ -206,6 +195,10 @@ namespace Simulation
                 expectedRevenue = resultExpectedRevenue,
                 actualRevenue = resultActualRevenue,
                 plannedGuestCount = resultPlannedGuestCount,
+                plannedTeamCount = resultPlannedTeamCount,
+                arrivedTeamCount = resultArrivedTeamCount,
+                arrivedGuestCount = resultArrivedGuestCount,
+                endedByTimeLimit = resultEndedByTimeLimit,
                 timeSlotLabel = ReadSelectedTimeSlotLabel(),
                 playSeconds = simulationStartTime >= 0f
                     ? Mathf.Max(0f, Time.time - simulationStartTime)

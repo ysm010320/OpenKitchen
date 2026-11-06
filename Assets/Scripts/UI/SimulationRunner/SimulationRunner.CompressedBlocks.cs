@@ -17,7 +17,9 @@ namespace Simulation
             int maxSize = Mathf.Clamp(cmd.maxTeamSize, minSize, 6);
             int legacyTeamCount = Mathf.Clamp(cmd.teamCount, 1, 20);
             int targetGuestCount = Mathf.Max(0, cmd.totalGuestCount);
-            bool percentMode = targetGuestCount > 0;
+            int targetTeamCount = Mathf.Max(0, cmd.totalTeamCount);
+            bool teamCountMode = targetTeamCount > 0;
+            bool percentMode = !teamCountMode && targetGuestCount > 0;
 
             List<int> allowedSizes = new List<int>();
             if (cmd.allowedTeamSizes != null)
@@ -39,45 +41,77 @@ namespace Simulation
                 }
             }
 
+            // 팀 수 모드는 고른 팀 크기를 그대로 지키고, 예정 인원을 알 수 있게 미리 뽑습니다.
+            List<int> plannedTeamSizes = new List<int>(targetTeamCount);
+            int plannedGuestCount = 0;
+            for (int i = 0; i < targetTeamCount; i++)
+            {
+                int plannedSize = FitTeamSizeToTables(
+                    allowedSizes[Random.Range(0, allowedSizes.Count)]);
+                plannedTeamSizes.Add(plannedSize);
+                plannedGuestCount += plannedSize;
+            }
+            if (teamCountMode)
+                resultPlannedGuestCount += plannedGuestCount;
+
+            // 시간대별 자동은 매출기반 전용이라 팀 수가 정해져 있습니다.
+            bool scheduledArrival = teamCountMode && cmd.arrivalDurationSeconds > 0f;
+            resultPlannedTeamCount = plannedTeamSizes.Count;
+            float[] arrivalTimes = null;
+            float arrivalStartTime = Time.time;
+            if (scheduledArrival)
+            {
+                arrivalTimes = BuildArrivalTimes(
+                    plannedTeamSizes.Count, cmd.arrivalDurationSeconds, cmd.arrivalWeights);
+                StartCoroutine(EndSimulationAtTimeLimit(cmd.arrivalDurationSeconds));
+            }
+
             expectedTableOrderCount = 0;
-            initialConfiguredGuestCount = percentMode
-                ? targetGuestCount
-                : 0;
+            initialConfiguredGuestCount = teamCountMode
+                ? plannedGuestCount
+                : percentMode ? targetGuestCount : 0;
             arrivalSequenceCompleted = false;
             int spawnedGuestCount = 0;
             int createdTeamCount = 0;
 
             while (
-                percentMode
-                    ? spawnedGuestCount < targetGuestCount
-                    : createdTeamCount < legacyTeamCount
+                teamCountMode
+                    ? createdTeamCount < plannedTeamSizes.Count
+                    : percentMode
+                        ? spawnedGuestCount < targetGuestCount
+                        : createdTeamCount < legacyTeamCount
             )
             {
-                currentTeamGuests.Clear();
-                int remaining = percentMode
-                    ? targetGuestCount - spawnedGuestCount
-                    : 6;
-
-                List<int> candidates = allowedSizes.FindAll(
-                    size => size <= remaining
-                );
-
-                int teamSize = candidates.Count > 0
-                    ? candidates[Random.Range(0, candidates.Count)]
-                    : Mathf.Clamp(remaining, 1, 6);
-
-                // 빈 좌석이 생기기 전에 손님부터 생성하면 입구에 계속 쌓이거나
-                // 좌석 수보다 큰 팀이 영원히 대기합니다. 입장 전에 맞는 테이블을 확보합니다.
-                int maximumCapacity = 0;
-                foreach (RestaurantTable candidateTable in restaurantTables.Values)
+                if (scheduledArrival)
                 {
-                    if (candidateTable != null)
-                        maximumCapacity = Mathf.Max(
-                            maximumCapacity,
-                            Mathf.Min(candidateTable.capacity, candidateTable.seats.Count));
+                    float untilArrival =
+                        arrivalStartTime + arrivalTimes[createdTeamCount] - Time.time;
+                    if (untilArrival > 0f)
+                        yield return new WaitForSeconds(untilArrival);
                 }
-                if (maximumCapacity > 0)
-                    teamSize = Mathf.Min(teamSize, maximumCapacity);
+
+                currentTeamGuests.Clear();
+                int teamSize;
+                if (teamCountMode)
+                {
+                    teamSize = plannedTeamSizes[createdTeamCount];
+                }
+                else
+                {
+                    int remaining = percentMode
+                        ? targetGuestCount - spawnedGuestCount
+                        : 6;
+
+                    List<int> candidates = allowedSizes.FindAll(
+                        size => size <= remaining
+                    );
+
+                    // 빈 좌석이 생기기 전에 손님부터 생성하면 입구에 계속 쌓이거나
+                    // 좌석 수보다 큰 팀이 영원히 대기합니다. 입장 전에 맞는 테이블을 확보합니다.
+                    teamSize = FitTeamSizeToTables(candidates.Count > 0
+                        ? candidates[Random.Range(0, candidates.Count)]
+                        : Mathf.Clamp(remaining, 1, 6));
+                }
 
                 RestaurantTable table = FindBestAvailableTable(teamSize);
                 while (table == null)
@@ -105,7 +139,19 @@ namespace Simulation
                 }
 
                 guestTeams.Add(team);
+                resultArrivedTeamCount++;
+                resultArrivedGuestCount += team.Count;
                 Debug.Log($"[GuestArrival] {team.Count}명 팀이 입장했습니다.");
+
+                if (scheduledArrival)
+                {
+                    // 정해진 시각을 지키도록 앞 팀의 착석을 기다리지 않습니다.
+                    expectedTableOrderCount++;
+                    spawnedGuestCount += team.Count;
+                    createdTeamCount++;
+                    StartCoroutine(SeatScheduledTeam(team, table));
+                    continue;
+                }
 
                 yield return StartCoroutine(MoveTeamToTable(team, table));
                 table.ShowOrderButton(GetKoreanUIFont());
@@ -117,9 +163,11 @@ namespace Simulation
                     $"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다."
                 );
 
-                bool hasMoreTeams = percentMode
-                    ? spawnedGuestCount < targetGuestCount
-                    : createdTeamCount < legacyTeamCount;
+                bool hasMoreTeams = teamCountMode
+                    ? createdTeamCount < plannedTeamSizes.Count
+                    : percentMode
+                        ? spawnedGuestCount < targetGuestCount
+                        : createdTeamCount < legacyTeamCount;
 
                 if (hasMoreTeams)
                 {
@@ -136,6 +184,78 @@ namespace Simulation
 
             initialConfiguredGuestCount = spawnedGuestCount;
             arrivalSequenceCompleted = true;
+        }
+
+        private IEnumerator SeatScheduledTeam(List<TestGuest> team, RestaurantTable table)
+        {
+            yield return StartCoroutine(MoveTeamToTable(team, table));
+            table.ShowOrderButton(GetKoreanUIFont());
+            Debug.Log($"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다.");
+        }
+
+        /// <summary>
+        /// 팀마다 입장 시각을 정합니다. 비중을 팀 수만큼 나눠 구간마다 한 팀을 랜덤 시각에 넣어서,
+        /// 손님 많은 시간대에 더 몰리되 간격은 일정하지 않게 합니다.
+        /// </summary>
+        private static float[] BuildArrivalTimes(int teamCount, float duration, float[] weights)
+        {
+            float[] times = new float[teamCount];
+            int slotCount = weights != null ? weights.Length : 0;
+            float total = 0f;
+            for (int i = 0; i < slotCount; i++)
+                total += Mathf.Max(0f, weights[i]);
+
+            for (int team = 0; team < teamCount; team++)
+            {
+                float share = (team + Random.value) / teamCount;
+                if (total <= 0f)
+                {
+                    times[team] = share * duration;
+                    continue;
+                }
+
+                float target = share * total;
+                float passed = 0f;
+                int slot = 0;
+                while (slot < slotCount - 1 && passed + Mathf.Max(0f, weights[slot]) < target)
+                {
+                    passed += Mathf.Max(0f, weights[slot]);
+                    slot++;
+                }
+
+                float weight = Mathf.Max(0f, weights[slot]);
+                float inSlot = weight > 0f ? Mathf.Clamp01((target - passed) / weight) : 0f;
+                times[team] = (slot + inSlot) / slotCount * duration;
+            }
+            return times;
+        }
+
+        /// <summary>시간이 끝나면 남은 손님을 기다리지 않고 결과 화면으로 넘어갑니다.</summary>
+        private IEnumerator EndSimulationAtTimeLimit(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+            if (simulationResultFinishing)
+                yield break;
+
+            simulationResultFinishing = true;
+            resultEndedByTimeLimit = true;
+            SaveSimulationResultReport();
+            Debug.Log("[SimulationRunner] 운영시간 종료 - ResultScene 이동");
+            UnityEngine.SceneManagement.SceneManager.LoadScene("ResultScene");
+        }
+
+        /// <summary>팀 크기를 가장 큰 테이블의 좌석 수 이내로 맞춥니다.</summary>
+        private int FitTeamSizeToTables(int teamSize)
+        {
+            int maximumCapacity = 0;
+            foreach (RestaurantTable candidateTable in restaurantTables.Values)
+            {
+                if (candidateTable != null)
+                    maximumCapacity = Mathf.Max(
+                        maximumCapacity,
+                        Mathf.Min(candidateTable.capacity, candidateTable.seats.Count));
+            }
+            return maximumCapacity > 0 ? Mathf.Min(teamSize, maximumCapacity) : teamSize;
         }
 
         private IEnumerator ExecuteAutoSeatBlock(CommandData cmd)

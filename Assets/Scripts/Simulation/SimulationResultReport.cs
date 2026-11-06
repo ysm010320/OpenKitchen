@@ -28,6 +28,10 @@ namespace Simulation
         public int expectedRevenue;
         public int actualRevenue;
         public int plannedGuestCount;
+        public int plannedTeamCount;
+        public int arrivedTeamCount;
+        public int arrivedGuestCount;
+        public bool endedByTimeLimit;
         public string timeSlotLabel;
         public float playSeconds;
         public int resolvedComplaints;

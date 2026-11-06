@@ -148,12 +148,22 @@ namespace Simulation.Compiler
             float maxInterval = Mathf.Clamp(
                 PlayerPrefs.GetFloat("WizardSpawnInterval", 8f), 1f, 30f);
             int[] teamSizes = ParseTeamSizes();
+            int salesTeamCount =
+                sourceMode == PopulationGuestCalculator.SourceModeSales &&
+                BlockEditorWizardPanel.TryCalculateSalesTeams(out int salesTeams)
+                    ? salesTeams
+                    : 0;
+            BlockEditorWizardPanel.TryGetArrivalSchedule(
+                out float arrivalDuration, out float[] arrivalWeights);
 
             CommandData arrival = new CommandData("GuestArrival")
             {
                 totalPopulation = Mathf.Max(1, totalPopulation),
                 guestPercent = 100f,
-                totalGuestCount = totalGuests,
+                totalGuestCount = salesTeamCount > 0 ? 0 : totalGuests,
+                totalTeamCount = salesTeamCount,
+                arrivalDurationSeconds = arrivalDuration,
+                arrivalWeights = arrivalWeights,
                 allowedTeamSizes = teamSizes,
                 minTeamSize = teamSizes.Min(),
                 maxTeamSize = teamSizes.Max(),

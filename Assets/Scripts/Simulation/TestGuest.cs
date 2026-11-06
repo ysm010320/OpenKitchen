@@ -798,6 +798,9 @@ namespace Simulation
             }
         }
 
+        private const float StuckWalkSeconds = 3f;
+        private const float MinimumWalkProgress = 0.02f;
+
         private IEnumerator MovePathRoutine(
             Vector3[] path,
             System.Action onComplete
@@ -830,9 +833,23 @@ namespace Simulation
                     startRootY - 0.25f,
                     startRootY + 0.25f);
                 Vector3 segmentStart = transform.position;
+                float closestDistance = HorizontalDistance(transform.position, target);
+                float lastProgressTime = Time.time;
 
                 while (HorizontalDistance(transform.position, target) > 0.1f)
                 {
+                    // 다른 손님이나 의자에 막혀 더 가까워지지 못하면 목적지로 옮겨 입장 흐름이 멈추지 않게 합니다.
+                    float currentDistance = HorizontalDistance(transform.position, target);
+                    if (currentDistance < closestDistance - MinimumWalkProgress)
+                    {
+                        closestDistance = currentDistance;
+                        lastProgressTime = Time.time;
+                    }
+                    else if (Time.time - lastProgressTime > StuckWalkSeconds)
+                    {
+                        break;
+                    }
+
                     Vector3 flatDelta = target - transform.position;
                     flatDelta.y = 0f;
                     float segmentLength = new Vector3(

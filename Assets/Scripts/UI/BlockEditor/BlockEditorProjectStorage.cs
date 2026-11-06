@@ -770,6 +770,7 @@ public static class BlockEditorProjectStorage
         yield return Key("WizardDaejeonOpenQuarter", PrefKind.Int);
         yield return Key("WizardDaejeonCloseQuarter", PrefKind.Int);
         yield return Key("WizardTimeInputMode", PrefKind.String);
+        yield return Key("WizardArrivalTimeCompress", PrefKind.Int);
         yield return Key("WizardDayInputMode", PrefKind.String);
         yield return Key("WizardBaseGuestCount", PrefKind.Int);
         yield return Key("WizardManualGuestCount", PrefKind.Int);

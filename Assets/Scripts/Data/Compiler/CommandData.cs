@@ -84,6 +84,12 @@ namespace Simulation.Compiler
 
         [Header("GuestArrival 블록 값")]
         public int teamCount;
+        /// <summary>0보다 크면 인원 대신 이 팀 수만큼 입장시킵니다. 매출기반 모드에서 씁니다.</summary>
+        public int totalTeamCount;
+        /// <summary>0보다 크면 이 시간 동안 시간대 비율로 입장시키고, 시간이 끝나면 시뮬레이션을 끝냅니다.</summary>
+        public float arrivalDurationSeconds;
+        /// <summary>입장 시간을 같은 길이로 나눈 칸별 비중입니다. 비어 있으면 고르게 나눕니다.</summary>
+        public float[] arrivalWeights;
         public int minTeamSize;
         public int maxTeamSize;
         public float teamInterval;
@@ -132,6 +138,7 @@ namespace Simulation.Compiler
             spawnInterval = 5f;
 
             teamCount = 1;
+            totalTeamCount = 0;
             minTeamSize = 3;
             maxTeamSize = 4;
             teamInterval = 2f;

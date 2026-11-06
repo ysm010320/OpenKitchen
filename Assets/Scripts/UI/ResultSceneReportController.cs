@@ -149,6 +149,14 @@ namespace Simulation.UI
                 $"전체 주문: {report.totalOrders}건\n" +
                 $"완료한 주문: {report.completedOrders}건 ({successRate:0.#}%)\n" +
                 $"미완료·실패한 주문: {report.failedOrders}건";
+            if (report.endedByTimeLimit)
+            {
+                int missedTeams = Mathf.Max(0, report.plannedTeamCount - report.arrivedTeamCount);
+                int missedGuests = Mathf.Max(0, report.plannedGuestCount - report.arrivedGuestCount);
+                ordersText.text += missedTeams > 0
+                    ? $"\n운영시간 종료로 입장하지 못한 손님: {missedGuests}명 ({missedTeams}팀)"
+                    : "\n운영시간 종료로 시뮬레이션을 마쳤어요.";
+            }
             ReparentInto(ordersText.rectTransform, page.transform,
                 new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.45f));
 

@@ -185,6 +185,10 @@ namespace Simulation
                     FindObjectsSortMode.None).Length == 0);
             yield return null;
 
+            if (simulationResultFinishing)
+                yield break;
+
+            simulationResultFinishing = true;
             SaveSimulationResultReport();
             Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene 이동");
             SceneManager.LoadScene("ResultScene");

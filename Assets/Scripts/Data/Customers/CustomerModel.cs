@@ -93,6 +93,69 @@ public static class CustomerCalc
         return TryGetTeams(model, upjongCd, days, shares, out teams);
     }
 
+    /// <summary>운영시간에 들어가는 15분 칸을 시간 순서대로 돌려줍니다.</summary>
+    public static int[] GetQuartersForHours(int openQuarter, int closeQuarter)
+    {
+        int end = closeQuarter <= openQuarter ? closeQuarter + QuartersPerDay : closeQuarter;
+        int[] quarters = new int[end - openQuarter];
+        for (int i = 0; i < quarters.Length; i++)
+            quarters[i] = (openQuarter + i) % QuartersPerDay;
+        return quarters;
+    }
+
+    /// <summary>고른 Times 구간에 들어가는 15분 칸을 시간 순서대로 돌려줍니다.</summary>
+    public static int[] GetQuartersForBands(bool[] bands)
+    {
+        var quarters = new System.Collections.Generic.List<int>();
+        for (int band = 0; band < Times.Length; band++)
+        {
+            if (bands == null || band >= bands.Length || !bands[band]) continue;
+            for (int q = BandStartQuarters[band]; q < BandEndQuarters[band]; q++)
+                quarters.Add(q % QuartersPerDay);
+        }
+        return quarters.ToArray();
+    }
+
+    /// <summary>
+    /// 15분 칸별 입장 비중입니다. 데이터가 없으면 null을 돌려주고, 이때는 시간 전체에 고르게 나눕니다.
+    /// </summary>
+    public static float[] GetArrivalWeights(CustomerModel model, string upjongCd, int[] days, int[] quarters)
+    {
+        if (quarters == null || quarters.Length == 0)
+            return null;
+
+        double[] bandTeams = new double[Times.Length];
+        for (int band = 0; band < bandTeams.Length; band++)
+        {
+            bool[] oneBand = new bool[Times.Length];
+            oneBand[band] = true;
+            if (!TryGetTeamsForBands(model, upjongCd, days, oneBand, out bandTeams[band]))
+                return null;
+        }
+
+        float[] weights = new float[quarters.Length];
+        double total = 0d;
+        for (int i = 0; i < quarters.Length; i++)
+        {
+            int band = GetBandOfQuarter(quarters[i]);
+            double weight = bandTeams[band] / (BandEndQuarters[band] - BandStartQuarters[band]);
+            weights[i] = (float)weight;
+            total += weight;
+        }
+        return total > 0d ? weights : null;
+    }
+
+    private static int GetBandOfQuarter(int quarter)
+    {
+        int unwrapped = quarter < BandStartQuarters[0] ? quarter + QuartersPerDay : quarter;
+        for (int band = 0; band < Times.Length; band++)
+        {
+            if (unwrapped >= BandStartQuarters[band] && unwrapped < BandEndQuarters[band])
+                return band;
+        }
+        return Times.Length - 1;
+    }
+
     private static bool TryGetTeams(CustomerModel model, string upjongCd, int[] days,
         double[] bandShares, out double teams)
     {

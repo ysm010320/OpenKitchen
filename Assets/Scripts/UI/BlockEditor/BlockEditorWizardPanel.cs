@@ -62,6 +62,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string MenuEatTimesJsonKey = "WizardMenuEatTimesJson";
     private const string CookTimeCompressKey = "WizardCookTimeCompress";
     private const string EatTimeCompressKey = "WizardEatTimeCompress";
+    private const string ArrivalTimeCompressKey = "WizardArrivalTimeCompress";
+    private const string SpawnIntervalValueKey = "RestaurantWizard_S0_R3_Value";
+    private const string AutoArrivalOption = "시간대별 자동";
+    private const float SecondsPerQuarterCompressed = 15f;
+    private const float SecondsPerQuarterRealTime = 900f;
     private const int MinCookMinutes = 1;
     private const int MaxCookMinutes = 1440;
     private const int DefaultCookMinutes = 10;
@@ -417,8 +422,18 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         // 직접선택 모드는 인구 API 값을 쓰지 않고 사용자가 입력한 손님
         // 수를 그대로 사용하므로, API 연동이 안 되는 환경(빌드 등)에서도
         // 이 지역 인구수 체크에 막히면 안 됩니다.
-        if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeManual &&
-            PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
+        string sourceMode = GetGuestSourceMode();
+        if (sourceMode == PopulationGuestCalculator.SourceModeSales)
+        {
+            // 매출기반은 인구 대신 손님 모델로 팀 수를 정합니다.
+            if (!TryCalculateSalesTeams(out _))
+            {
+                ShowNoticeOverlay(BuildSalesGuidance());
+                return;
+            }
+        }
+        else if (sourceMode != PopulationGuestCalculator.SourceModeManual &&
+                 PlayerPrefs.GetInt(BlockEditorPopulationConnector.PopulationKey, 0) <= 0)
         {
             ShowNoticeOverlay("선택 지역의 실제 인구수가 없습니다.");
             return;
@@ -502,7 +517,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     BlockEditorPopulationConnector.PopulationStatusKey,
                     "왼쪽에서 시·군·구를 선택해 주세요");
                 string baseGuestValue = FormatBaseGuestValueLabel();
-                if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeManual &&
+                string rowSourceMode = GetGuestSourceMode();
+                if (rowSourceMode != PopulationGuestCalculator.SourceModeManual &&
+                    rowSourceMode != PopulationGuestCalculator.SourceModeSales &&
                     databasePopulation <= 0)
                     baseGuestValue = populationStatus;
                 string[] populationRow = new[] {
@@ -513,7 +530,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     populationRow,
                     new[] { "시간대", "시간대 선택" },
                     new[] { "팀 크기 복수 선택", "1명", "2명", "3명", "4명", "5명", "6명" },
-                    new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초" }
+                    rowSourceMode == PopulationGuestCalculator.SourceModeSales
+                        ? new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초", AutoArrivalOption }
+                        : new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초" }
                 };
             case 1:
                 return new List<string[]> {
@@ -746,7 +765,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 options,
                 selectedIndex,
                 applySelection,
-                null));
+                label == "다음 팀 최대 간격" ? GetSpawnIntervalDescription() : null));
             bool adjustable = options.Length > 1;
             minusButton.interactable = adjustable;
             plusButton.interactable = adjustable;
@@ -1772,7 +1791,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return mode;
     }
 
-    private static string FormatTimeSlotLabel()
+    public static string FormatTimeSlotLabel()
     {
         EnsureDefaultTimeSlotFlag();
         if (UsesHourRangeInput())
@@ -1802,9 +1821,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return $"{labels.Count}개 선택";
     }
 
+    /// <summary>운영시간은 매출기반 모드에서만 쓰고, 명 단위 모드는 시간대 버튼 배율만 씁니다.</summary>
     private static bool UsesHourRangeInput()
     {
-        return PlayerPrefs.GetString(TimeInputModeKey, TimeInputModeRange) != TimeInputModeSlots;
+        return GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales &&
+               PlayerPrefs.GetString(TimeInputModeKey, TimeInputModeRange) != TimeInputModeSlots;
     }
 
     /// <summary>요일은 매출기반 모드에서만 쓰고, 나머지 모드는 평일·주말만 씁니다.</summary>
@@ -1884,6 +1905,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
 
         string inputMode = UsesHourRangeInput() ? TimeInputModeRange : TimeInputModeSlots;
+        bool rangeLocked = GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales;
+        // 매출기반은 시간압축 줄이 하나 더 있어 창을 위아래로 늘린다.
+        if (!rangeLocked)
+            SetRect(popup, new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.86f));
+        bool hourFlashing = false;
         TimeInputPanelHover panelHover = null;
         Color slotsFrom = WizardSkin.Surface;
         Color slotsTo = WizardSkin.Surface;
@@ -1893,19 +1919,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         float rangeFade = 1f;
 
         RectTransform slotsPanel = CreatePanel("SlotsPanel", popup, WizardSkin.Surface);
-        SetRect(slotsPanel, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.88f));
+        SetRect(slotsPanel, new Vector2(0.06f, rangeLocked ? 0.50f : 0.56f), new Vector2(0.94f, 0.88f));
         Image slotsImage = slotsPanel.GetComponent<Image>();
         WizardSkin.MakeRounded(slotsImage, 10);
         WizardSkin.NoEffects(slotsPanel.gameObject);
 
         RectTransform rangePanel = CreatePanel("RangePanel", popup, WizardSkin.Surface);
-        SetRect(rangePanel, new Vector2(0.06f, 0.22f), new Vector2(0.94f, 0.48f));
+        SetRect(rangePanel,
+            new Vector2(0.06f, rangeLocked ? 0.22f : 0.32f),
+            new Vector2(0.94f, rangeLocked ? 0.48f : 0.54f));
         Image rangeImage = rangePanel.GetComponent<Image>();
         WizardSkin.MakeRounded(rangeImage, 10);
         WizardSkin.NoEffects(rangePanel.gameObject);
 
         TMP_Text hint = CreateText("Hint", slotsPanel,
-            "종일은 단독 · 아침/점심/저녁/심야는 최대 3개",
+            rangeLocked
+                ? "종일은 단독 · 최대 3개 · 손님 수 배율로 적용돼요"
+                : "종일은 단독 · 아침/점심/저녁/심야는 최대 3개",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(hint.rectTransform, new Vector2(0.06f, 0.78f), new Vector2(0.94f, 0.96f));
@@ -2017,7 +2047,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             closeQuarter = savedClose;
         }
 
-        TMP_Text hourHint = CreateText("HourHint", rangePanel, "운영시간 (15분 단위)",
+        TMP_Text hourHint = CreateText("HourHint", rangePanel,
+            rangeLocked ? "운영시간 (매출기반 모드에서만 선택)" : "운영시간 (15분 단위)",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(hourHint.rectTransform, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.92f));
@@ -2053,8 +2084,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         void PaintHourRange()
         {
             hourRangeText.text = FormatHourRange(openQuarter, closeQuarter);
-            hourFillEarly.color = WizardSkin.Blue;
-            hourFillLate.color = WizardSkin.Blue;
+            Color hourFillColor = rangeLocked ? WizardSkin.Option : WizardSkin.Blue;
+            hourFillEarly.color = hourFillColor;
+            hourFillLate.color = hourFillColor;
             if (openQuarter < closeQuarter)
             {
                 PlaceHourSpan(hourFillEarly.rectTransform,
@@ -2083,8 +2115,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
             MovePanelColor(slotsImage, ref slotsFrom, ref slotsTo, ref slotsFade,
                 slotsSelected ? WizardSkin.Field : slotsHot ? hover : surface, snap);
-            MovePanelColor(rangeImage, ref rangeFrom, ref rangeTo, ref rangeFade,
-                rangeSelected ? WizardSkin.Field : rangeHot ? hover : surface, snap);
+            if (!hourFlashing)
+            {
+                MovePanelColor(rangeImage, ref rangeFrom, ref rangeTo, ref rangeFade,
+                    rangeSelected ? WizardSkin.Field : rangeHot && !rangeLocked ? hover : surface, snap);
+            }
             if (slotsSelected) WizardSkin.SoftShadow(slotsPanel.gameObject, 0.32f, 4f);
             else WizardSkin.NoEffects(slotsPanel.gameObject);
             if (rangeSelected) WizardSkin.SoftShadow(rangePanel.gameObject, 0.32f, 4f);
@@ -2111,7 +2146,24 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         void TickPanelColors()
         {
             AdvancePanelColor(slotsImage, slotsFrom, slotsTo, ref slotsFade);
-            AdvancePanelColor(rangeImage, rangeFrom, rangeTo, ref rangeFade);
+            if (!hourFlashing)
+                AdvancePanelColor(rangeImage, rangeFrom, rangeTo, ref rangeFade);
+        }
+
+        void RejectRangePanel()
+        {
+            if (hourFlashing) return;
+            hourFlashing = true;
+            StartCoroutine(FlashRangePanel());
+        }
+
+        IEnumerator FlashRangePanel()
+        {
+            rangeImage.color = WizardSkin.Red;
+            yield return new WaitForSecondsRealtime(0.18f);
+            hourFlashing = false;
+            if (rangePanel != null)
+                PaintModePanels(true);
         }
 
         static void AdvancePanelColor(Image image, Color from, Color to, ref float fade)
@@ -2138,12 +2190,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void SelectRange()
         {
+            if (rangeLocked)
+            {
+                RejectRangePanel();
+                return;
+            }
             inputMode = TimeInputModeRange;
             RememberInputMode();
         }
 
         void MoveHourHandle(bool isOpen, int quarter)
         {
+            if (rangeLocked)
+            {
+                RejectRangePanel();
+                return;
+            }
+
             if (inputMode != TimeInputModeRange)
                 SelectRange();
 
@@ -2190,6 +2253,30 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         slotsClick.OnClick = SelectSlots;
         TimeInputPanelClick rangeClick = rangePanel.gameObject.AddComponent<TimeInputPanelClick>();
         rangeClick.OnClick = SelectRange;
+
+        bool arrivalCompress = PlayerPrefs.GetInt(ArrivalTimeCompressKey, 1) == 1;
+        Button arrivalCompressButton = null;
+        void RefreshArrivalCompressVisual()
+        {
+            arrivalCompressButton.GetComponentInChildren<TMP_Text>().text =
+                arrivalCompress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
+            arrivalCompressButton.GetComponent<Image>().color = arrivalCompress
+                ? WizardSkin.Blue
+                : WizardSkin.Option;
+        }
+
+        arrivalCompressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
+            WizardSkin.Option, () =>
+            {
+                arrivalCompress = !arrivalCompress;
+                PlayerPrefs.SetInt(ArrivalTimeCompressKey, arrivalCompress ? 1 : 0);
+                BlockEditorProjectStorage.ScheduleAutoSave();
+                RefreshArrivalCompressVisual();
+            }, OverlayFontSize(16f));
+        SetRect(arrivalCompressButton.GetComponent<RectTransform>(),
+            new Vector2(0.06f, 0.19f), new Vector2(0.94f, 0.29f));
+        RefreshArrivalCompressVisual();
+        arrivalCompressButton.gameObject.SetActive(!rangeLocked);
 
         Button close = CreateButton("Close", popup, "확인",
             WizardSkin.Blue, () =>
@@ -2287,7 +2374,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const int MinimumSalesTeams = 1;
 
     /// <summary>매출기반 손님 팀 수. 표 값에 날씨 배율만 곱해 반올림하고, 최소 1팀으로 맞춥니다.</summary>
-    private static bool TryCalculateSalesTeams(out int teams)
+    public static bool TryCalculateSalesTeams(out int teams)
     {
         teams = 0;
         CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
@@ -2296,13 +2383,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         EnsureDefaultTimeSlotFlag();
         HashSet<string> flags = LoadGuestCorrectionFlags();
-        List<int> days = new List<int>();
-        string[] dayFlags = PopulationGuestCorrections.DaejeonDayFlags;
-        for (int i = 0; i < dayFlags.Length; i++)
-        {
-            if (flags.Contains(dayFlags[i]))
-                days.Add(i);
-        }
+        int[] days = GetSalesDays(flags);
 
         double value;
         bool found;
@@ -2314,12 +2395,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 closeQuarter = DefaultCloseQuarter;
             }
             found = CustomerCalc.TryGetTeamsForHours(model, CustomerCalc.BaekbanCode,
-                days.ToArray(), openQuarter, closeQuarter, out value);
+                days, openQuarter, closeQuarter, out value);
         }
         else
         {
             found = CustomerCalc.TryGetTeamsForBands(model, CustomerCalc.BaekbanCode,
-                days.ToArray(), GetSlotBands(flags), out value);
+                days, GetSlotBands(flags), out value);
         }
 
         if (!found)
@@ -2328,6 +2409,64 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         value *= PopulationGuestCorrections.GetCombinedWeatherMultiplier(flags);
         teams = Mathf.Max(MinimumSalesTeams, (int)Math.Round(value, MidpointRounding.AwayFromZero));
         return true;
+    }
+
+    private static string GetSpawnIntervalDescription()
+    {
+        return GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales
+            ? $"{AutoArrivalOption}: 운영시간 동안 손님 많은 시간대에 더 몰리게 입장해요. 시간압축은 시간대 창에서 정해요."
+            : $"{AutoArrivalOption}은 매출기반 모드에서만 고를 수 있어요.";
+    }
+
+    /// <summary>
+    /// 매출기반 모드에서 다음 팀 간격이 시간대별 자동이면 입장 시간과 시간대 비중을 돌려줍니다.
+    /// 지역 데이터가 없으면 비중은 null이고, 이때는 시간 전체에 고르게 나눕니다.
+    /// </summary>
+    public static bool TryGetArrivalSchedule(out float durationSeconds, out float[] weights)
+    {
+        durationSeconds = 0f;
+        weights = null;
+        if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales ||
+            PlayerPrefs.GetString(SpawnIntervalValueKey, string.Empty) != AutoArrivalOption)
+            return false;
+
+        EnsureDefaultTimeSlotFlag();
+        HashSet<string> flags = LoadGuestCorrectionFlags();
+        int[] quarters;
+        if (UsesHourRangeInput())
+        {
+            if (!TryGetSavedHourRange(out int openQuarter, out int closeQuarter))
+            {
+                openQuarter = DefaultOpenQuarter;
+                closeQuarter = DefaultCloseQuarter;
+            }
+            quarters = CustomerCalc.GetQuartersForHours(openQuarter, closeQuarter);
+        }
+        else
+        {
+            quarters = CustomerCalc.GetQuartersForBands(GetSlotBands(flags));
+        }
+
+        float secondsPerQuarter = PlayerPrefs.GetInt(ArrivalTimeCompressKey, 1) == 1
+            ? SecondsPerQuarterCompressed
+            : SecondsPerQuarterRealTime;
+        durationSeconds = quarters.Length * secondsPerQuarter;
+        weights = CustomerCalc.GetArrivalWeights(
+            BlockEditorPopulationConnector.CurrentCustomerModel,
+            CustomerCalc.BaekbanCode, GetSalesDays(flags), quarters);
+        return durationSeconds > 0f;
+    }
+
+    private static int[] GetSalesDays(HashSet<string> flags)
+    {
+        List<int> days = new List<int>();
+        string[] dayFlags = PopulationGuestCorrections.DaejeonDayFlags;
+        for (int i = 0; i < dayFlags.Length; i++)
+        {
+            if (flags.Contains(dayFlags[i]))
+                days.Add(i);
+        }
+        return days.ToArray();
     }
 
     /// <summary>시간대 버튼을 손님 모델 구간으로 바꿉니다. 14~18시는 종일에만 포함됩니다.</summary>

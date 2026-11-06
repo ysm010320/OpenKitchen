@@ -281,7 +281,7 @@ public static class PopulationGuestCalculator
     public const string SourceModeBase = "Base";
     public const string SourceModeCore = "Core";
     public const string SourceModeManual = "Manual";
-    /// <summary>매출기반 탭. 화면에는 손님 모델의 팀 수를 표시합니다. 시뮬레이션 생성은 아직 기존 인원 기준입니다.</summary>
+    /// <summary>매출기반 탭. 손님 모델의 팀 수를 표시하고, 그 팀 수만큼 시뮬레이션에 입장시킵니다.</summary>
     public const string SourceModeSales = "Sales";
 
     /// <summary>기본·핵심고객층 모드의 최소 손님 수. 사용자가 고른 팀 크기 중 가장 큰 값입니다.</summary>
