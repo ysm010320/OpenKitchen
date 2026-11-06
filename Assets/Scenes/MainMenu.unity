@@ -4568,7 +4568,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4711796895326122721, guid: 899fd424aacb75e49b543d1e777375f1, type: 3}
       propertyPath: m_Text
-      value: Block-Simu
+      value: OpenKitchen
       objectReference: {fileID: 0}
     - target: {fileID: 4711796895326122721, guid: 899fd424aacb75e49b543d1e777375f1, type: 3}
       propertyPath: m_Color.b
@@ -13882,7 +13882,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: SimuBlock
+  m_text: OpenKitchen
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: face299c596c01041ad4080979aa1313, type: 2}
   m_sharedMaterial: {fileID: 1678948605}
