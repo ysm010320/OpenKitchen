@@ -26,7 +26,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private static readonly string[] StepDescriptions =
     {
-        "지역 인구와 보정치로 실제 생성 인원을 계산해요.",
+        "왼쪽에서 지역을 고르면 손님 수를 계산해요.",
         "입장한 손님을 빈 테이블에 자동으로 배정해요.",
         "메뉴별 조리시간을 확인해요.",
         "음식을 서빙한 뒤 손님이 식사하는 시간을 정해요.",
@@ -465,7 +465,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             $"<size=55%><color=#48484A>진행 단계</color></size>\n" +
             $"<b>{currentStep + 1}</b><size=60%><color=#48484A> / {StepTitles.Length}</color></size>";
         cardTitle.text = StepTitles[currentStep];
-        cardDescription.text = StepDescriptions[currentStep];
+        string selectedRegion = currentStep == 0 ? GetSelectedRegionLabel() : string.Empty;
+        cardDescription.text = string.IsNullOrEmpty(selectedRegion)
+            ? StepDescriptions[currentStep]
+            : selectedRegion;
         if (sectionLabel != null)
         {
             sectionLabel.text = $"SECTION {currentStep + 1:00}";
@@ -536,6 +539,29 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     new[] { "불만 메시지", "음식이 너무 늦게 나와요!" }
                 };
         }
+    }
+
+    /// <summary>읍면동까지 고른 지역 이름입니다. 고르는 중이면 빈 문자열입니다.</summary>
+    private static string GetSelectedRegionLabel()
+    {
+        if (string.IsNullOrEmpty(PlayerPrefs.GetString(
+                BlockEditorPopulationConnector.RegionCodeKey, string.Empty)))
+            return string.Empty;
+
+        List<string> parts = new List<string>();
+        string[] keys =
+        {
+            BlockEditorRestaurantProfile.LocationSidoKey,
+            BlockEditorRestaurantProfile.LocationSigunguKey,
+            BlockEditorRestaurantProfile.LocationDetailKey
+        };
+        for (int i = 0; i < keys.Length; i++)
+        {
+            string part = PlayerPrefs.GetString(keys[i], string.Empty);
+            if (!string.IsNullOrWhiteSpace(part))
+                parts.Add(part.Trim());
+        }
+        return string.Join(" ", parts);
     }
 
     private static string GuideForSelectedOption(string option)
@@ -1672,10 +1698,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void ShowDirectGuestCountInput(TMP_Text valueText)
     {
         int fallback = PlayerPrefs.GetInt(BaseGuestCountKey,
-            PopulationGuestCalculator.MinimumGuests);
+            PopulationGuestCalculator.GetMinimumGuests());
         int current = Mathf.Clamp(
             PlayerPrefs.GetInt(ManualGuestCountKey, fallback),
-            PopulationGuestCalculator.MinimumGuests,
+            PopulationGuestCalculator.GetMinimumGuests(),
             PopulationGuestCalculator.ManualGuestsUpperBound);
 
         RectTransform overlay = CreatePanel(GuestCountInputOverlayName, wizardRoot,
@@ -1688,7 +1714,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popup, new Vector2(0.24f, 0.28f), new Vector2(0.76f, 0.72f));
 
         TMP_Text title = CreateText("Title", popup,
-            $"손님수 직접 입력 ({PopulationGuestCalculator.MinimumGuests}~{PopulationGuestCalculator.ManualGuestsUpperBound}명)",
+            $"손님수 직접 입력 ({PopulationGuestCalculator.GetMinimumGuests()}~{PopulationGuestCalculator.ManualGuestsUpperBound}명)",
             OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
@@ -1719,7 +1745,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             {
                 int guests = Mathf.Clamp(
                     ParseNumber(input.text, current),
-                    PopulationGuestCalculator.MinimumGuests,
+                    PopulationGuestCalculator.GetMinimumGuests(),
                     PopulationGuestCalculator.ManualGuestsUpperBound);
                 PlayerPrefs.SetString(GuestSourceModeKey,
                     PopulationGuestCalculator.SourceModeManual);
@@ -2237,8 +2263,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             int manual = Mathf.Clamp(
                 PlayerPrefs.GetInt(ManualGuestCountKey,
                     PlayerPrefs.GetInt(BaseGuestCountKey,
-                        PopulationGuestCalculator.MinimumGuests)),
-                PopulationGuestCalculator.MinimumGuests,
+                        PopulationGuestCalculator.GetMinimumGuests())),
+                PopulationGuestCalculator.GetMinimumGuests(),
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             return $"{manual:N0}명 (직접)";
         }
@@ -2370,7 +2396,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
         string estimated = model.estimated ? " (추정)" : string.Empty;
-        return $"{model.regionName} · 백반/한정식\n" +
+        return "백반/한정식\n" +
                "상위·하위 업종을 함께 평균한 값이에요. 가게에 맞게 조정해 주세요.\n" +
                "한 달 결제 건수를 요일·시간대 비율로 나눠, 하루 기준으로 환산한 값 → " +
                $"손님 {teams:N0}팀{estimated} ({FormatSalesConditionLabel()})";
@@ -2487,6 +2513,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 PlayerPrefs.SetString(key, string.Join(",", selected.OrderBy(v => v)));
                 valueText.text = FormatTeamSizes(PlayerPrefs.GetString(key)) + "  ▼";
                 BlockEditorProjectStorage.ScheduleAutoSave();
+                // 최소 손님 수가 팀 크기를 따르므로 안내 칸도 함께 갱신한다.
+                UpdatePopulationCalculation();
                 bool isSelected = selected.Contains(size);
                 optionText.text = (isSelected ? "* " : string.Empty) + size + "명";
                 optionImage.color = isSelected
@@ -2496,7 +2524,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            WizardSkin.Blue, () => Destroy(overlay.gameObject),
+            WizardSkin.Blue, () =>
+            {
+                Destroy(overlay.gameObject);
+                // 직접선택 값이 새 최소 손님 수로 올라갈 수 있어 Q1-1도 다시 그린다.
+                if (currentStep == 0) RefreshCurrentStep();
+            },
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
@@ -2642,8 +2675,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             int manualBase = Mathf.Clamp(
                 PlayerPrefs.GetInt(ManualGuestCountKey,
                     Mathf.Max(calculation.BaseGuestCount,
-                        PopulationGuestCalculator.MinimumGuests)),
-                PopulationGuestCalculator.MinimumGuests,
+                        PopulationGuestCalculator.GetMinimumGuests())),
+                PopulationGuestCalculator.GetMinimumGuests(),
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             float adjusted = manualBase;
             float[] multipliers = corrections.Multipliers;
@@ -2654,13 +2687,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             }
 
             totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
-                PopulationGuestCalculator.MinimumGuests,
+                PopulationGuestCalculator.GetMinimumGuests(),
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             PlayerPrefs.SetInt(ManualGuestCountKey, manualBase);
         }
 
-        string region = PlayerPrefs.GetString(
-            BlockEditorPopulationConnector.PopulationRegionNameKey, string.Empty);
         bool populationMissing = databasePopulation <= 0 &&
             sourceMode != PopulationGuestCalculator.SourceModeManual;
         // 불러오는 중에는 안내(파랑), 실패했을 때만 경고(빨강)로 보여준다.
@@ -2689,7 +2720,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
         else
         {
-            string source = !string.IsNullOrEmpty(region) ? $"{region} · " : string.Empty;
             string correctionLabel = FormatGuestSourceSummary();
             string restaurantEstimate = PlayerPrefs.GetInt(
                 BlockEditorPopulationConnector.RestaurantCountEstimatedKey, 0) == 1
@@ -2699,12 +2729,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             {
                 int manual = PlayerPrefs.GetInt(ManualGuestCountKey, totalGuests);
                 populationResultText.text =
-                    $"{source}직접 입력 손님 {manual:N0}명 · 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
+                    $"직접 입력 손님 {manual:N0}명 · 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
             }
             else if (sourceMode == PopulationGuestCalculator.SourceModeCore)
             {
                 populationResultText.text =
-                    $"{source}총인구 {totalPopulation:N0}명 · " +
+                    $"총인구 {totalPopulation:N0}명 · " +
                     $"핵심고객층({PopulationGuestCalculator.FormatCoreAgeDisplay()}) " +
                     $"{corePopulation:N0}명\n" +
                     $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
@@ -2713,7 +2743,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             else
             {
                 populationResultText.text =
-                    $"{source}총인구 {totalPopulation:N0}명 (전체 연령)\n" +
+                    $"총인구 {totalPopulation:N0}명 (전체 연령)\n" +
                     $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
                     $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
             }
