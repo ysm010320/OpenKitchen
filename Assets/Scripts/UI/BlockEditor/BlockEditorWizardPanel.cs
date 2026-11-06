@@ -1219,6 +1219,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         Image weekPartPanelImage = null;
         Image weekdayPanelImage = null;
         bool weekdayFlashing = false;
+        bool weekPartFlashing = false;
         Color weekPartFrom = WizardSkin.Surface;
         Color weekPartTo = WizardSkin.Surface;
         float weekPartFade = 1f;
@@ -1236,6 +1237,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool isCore = mode == PopulationGuestCalculator.SourceModeCore;
             bool isManual = mode == PopulationGuestCalculator.SourceModeManual;
             bool isSales = mode == PopulationGuestCalculator.SourceModeSales;
+            dayMode = isSales ? DayInputModeWeekday : DayInputModeWeekPart;
             bool heatwave = corrections.Contains(PopulationGuestCorrections.WeatherHeatwaveFlag);
 
             baseModeText.text = (isBase ? "* " : string.Empty) + "기본";
@@ -1271,12 +1273,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     : WizardSkin.Option;
             }
 
-            bool regionDayEnabled = PopulationGuestCorrections.IsFloatingWeekdayRegion(
-                PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty));
             for (int i = 0; i < PopulationGuestCorrections.DaejeonDayFlags.Length; i++)
             {
                 string flag = PopulationGuestCorrections.DaejeonDayFlags[i];
-                bool selected = !weekPart && regionDayEnabled && corrections.Contains(flag);
+                bool selected = !weekPart && corrections.Contains(flag);
                 string label = PopulationGuestCorrections.GetDaejeonDayLabel(flag);
                 if (regionDayTexts[i] == null) continue;
                 regionDayTexts[i].text = (selected ? "* " : string.Empty) + label;
@@ -1316,8 +1316,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool weekdayHot = dayPanelHover != null && dayPanelHover.RangeHot;
             Color surface = WizardSkin.Surface;
             Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
-            MoveDayPanelColor(weekPartPanelImage, ref weekPartFrom, ref weekPartTo, ref weekPartFade,
-                weekPart ? WizardSkin.Field : weekPartHot ? hover : surface, snap);
+            if (!weekPartFlashing)
+            {
+                MoveDayPanelColor(weekPartPanelImage, ref weekPartFrom, ref weekPartTo, ref weekPartFade,
+                    weekPart ? WizardSkin.Field : weekPartHot ? hover : surface, snap);
+            }
             if (!weekdayFlashing)
             {
                 MoveDayPanelColor(weekdayPanelImage, ref weekdayFrom, ref weekdayTo, ref weekdayFade,
@@ -1348,7 +1351,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void TickDayPanels()
         {
-            AdvanceDayPanelColor(weekPartPanelImage, weekPartFrom, weekPartTo, ref weekPartFade);
+            if (!weekPartFlashing)
+                AdvanceDayPanelColor(weekPartPanelImage, weekPartFrom, weekPartTo, ref weekPartFade);
             if (!weekdayFlashing)
                 AdvanceDayPanelColor(weekdayPanelImage, weekdayFrom, weekdayTo, ref weekdayFade);
         }
@@ -1362,20 +1366,30 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void SelectWeekPart()
         {
-            dayMode = DayInputModeWeekPart;
-            Persist();
+            if (mode == PopulationGuestCalculator.SourceModeSales)
+                RejectWeekPartPanel();
         }
 
         void SelectWeekday()
         {
-            if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
-                PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)))
-            {
+            if (mode != PopulationGuestCalculator.SourceModeSales)
                 RejectWeekdayPanel();
-                return;
-            }
-            dayMode = DayInputModeWeekday;
-            Persist();
+        }
+
+        void RejectWeekPartPanel()
+        {
+            if (weekPartFlashing) return;
+            weekPartFlashing = true;
+            StartCoroutine(FlashWeekPartPanel());
+        }
+
+        IEnumerator FlashWeekPartPanel()
+        {
+            if (weekPartPanelImage != null)
+                weekPartPanelImage.color = WizardSkin.Red;
+            yield return new WaitForSecondsRealtime(0.18f);
+            weekPartFlashing = false;
+            PaintDayPanels(true);
         }
 
         Coroutine regionDayFlash = null;
@@ -1404,12 +1418,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void Persist()
         {
-            if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
-                    PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty))
-                && dayMode == DayInputModeWeekday)
-                dayMode = DayInputModeWeekPart;
-            PlayerPrefs.SetString(DayInputModeKey, dayMode);
             PlayerPrefs.SetString(GuestSourceModeKey, mode);
+            PlayerPrefs.SetString(DayInputModeKey,
+                mode == PopulationGuestCalculator.SourceModeSales
+                    ? DayInputModeWeekday
+                    : DayInputModeWeekPart);
             SaveGuestCorrectionFlags(corrections);
             BlockEditorProjectStorage.ScheduleAutoSave();
             RefreshVisuals();
@@ -1520,7 +1533,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         WizardSkin.MakeRounded(weekdayPanelImage, 10);
         WizardSkin.NoEffects(weekdayPanel.gameObject);
 
-        TMP_Text weekPartHint = CreateText("WeekPartHint", weekPartPanel, "평일·주말",
+        TMP_Text weekPartHint = CreateText("WeekPartHint", weekPartPanel,
+            "평일·주말 (기본·핵심고객층·직접선택 모드)",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(weekPartHint.rectTransform,
@@ -1540,7 +1554,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 WizardSkin.Option,
                 () =>
                 {
-                    dayMode = DayInputModeWeekPart;
+                    if (mode == PopulationGuestCalculator.SourceModeSales)
+                    {
+                        RejectWeekPartPanel();
+                        return;
+                    }
                     ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags);
                 },
                 OverlayFontSize(16f));
@@ -1550,7 +1568,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             dayImages[i] = dayButton.GetComponent<Image>();
         }
 
-        TMP_Text regionDayHint = CreateText("RegionDayHint", weekdayPanel, "요일 (지원 지역: 대전)",
+        TMP_Text regionDayHint = CreateText("RegionDayHint", weekdayPanel, "요일 (매출기반 모드)",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(regionDayHint.rectTransform,
@@ -1575,13 +1593,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             regionDayImages[i] = regionDayButton.GetComponent<Image>();
             regionDayButton.onClick.AddListener(() =>
             {
-                if (!PopulationGuestCorrections.IsFloatingWeekdayRegion(
-                    PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty)))
+                if (mode != PopulationGuestCalculator.SourceModeSales)
                 {
                     RejectWeekdayPanel();
                     return;
                 }
-                dayMode = DayInputModeWeekday;
                 ToggleExclusiveFlag(flag, PopulationGuestCorrections.DaejeonDayFlags);
             });
         }
@@ -1646,15 +1662,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.15f), new Vector2(0.70f, 0.23f));
-
-        Action resetOpenDayPanel = () =>
-        {
-            dayMode = DayInputModeWeekPart;
-            RefreshVisuals();
-        };
-        OpenDayPanelBinding.Reset = resetOpenDayPanel;
-        OpenDayPanelBinding binding = popup.gameObject.AddComponent<OpenDayPanelBinding>();
-        binding.Owned = resetOpenDayPanel;
 
         // mode hint was set earlier at high Y — keep title/modeHint as originally placed
         SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.89f));
@@ -1771,25 +1778,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private static bool UsesHourRangeInput()
     {
-        if (!IsDaejeonHourRegion()) return false;
         return PlayerPrefs.GetString(TimeInputModeKey, TimeInputModeRange) != TimeInputModeSlots;
     }
 
+    /// <summary>요일은 매출기반 모드에서만 쓰고, 나머지 모드는 평일·주말만 씁니다.</summary>
     private static bool UsesWeekdayInput()
     {
-        if (!IsDaejeonHourRegion()) return false;
-        return PlayerPrefs.GetString(DayInputModeKey, DayInputModeWeekPart) == DayInputModeWeekday;
-    }
-
-    public static void ResetWeekdayModeOutsideRegion()
-    {
-        string sido = PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty);
-        if (PopulationGuestCorrections.IsFloatingWeekdayRegion(sido))
-            return;
-        if (PlayerPrefs.GetString(DayInputModeKey, DayInputModeWeekPart) != DayInputModeWeekday)
-            return;
-        PlayerPrefs.SetString(DayInputModeKey, DayInputModeWeekPart);
-        OpenDayPanelBinding.Reset?.Invoke();
+        return GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales;
     }
 
     public static void ApplyTimeInputMode(HashSet<string> flags)
@@ -1807,12 +1802,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             : PopulationGuestCorrections.DaejeonDayFlags;
         for (int i = 0; i < unused.Length; i++)
             flags.Remove(unused[i]);
-    }
-
-    private static bool IsDaejeonHourRegion()
-    {
-        return PopulationGuestCorrections.IsFloatingWeekdayRegion(
-            PlayerPrefs.GetString(BlockEditorRestaurantProfile.LocationSidoKey, string.Empty));
     }
 
     private static bool TryGetSavedHourRange(out int openQuarter, out int closeQuarter)
@@ -1868,9 +1857,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
 
-        bool hourRegion = IsDaejeonHourRegion();
         string inputMode = UsesHourRangeInput() ? TimeInputModeRange : TimeInputModeSlots;
-        bool hourFlashing = false;
         TimeInputPanelHover panelHover = null;
         Color slotsFrom = WizardSkin.Surface;
         Color slotsTo = WizardSkin.Surface;
@@ -1998,13 +1985,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         int openQuarter = DefaultOpenQuarter;
         int closeQuarter = DefaultCloseQuarter;
-        if (hourRegion && TryGetSavedHourRange(out int savedOpen, out int savedClose))
+        if (TryGetSavedHourRange(out int savedOpen, out int savedClose))
         {
             openQuarter = savedOpen;
             closeQuarter = savedClose;
         }
 
-        TMP_Text hourHint = CreateText("HourHint", rangePanel, "운영시간 (지원 지역: 대전)",
+        TMP_Text hourHint = CreateText("HourHint", rangePanel, "운영시간 (15분 단위)",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(hourHint.rectTransform, new Vector2(0.06f, 0.68f), new Vector2(0.94f, 0.92f));
@@ -2040,9 +2027,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         void PaintHourRange()
         {
             hourRangeText.text = FormatHourRange(openQuarter, closeQuarter);
-            Color fill = hourRegion ? WizardSkin.Blue : WizardSkin.Option;
-            hourFillEarly.color = fill;
-            hourFillLate.color = fill;
+            hourFillEarly.color = WizardSkin.Blue;
+            hourFillLate.color = WizardSkin.Blue;
             if (openQuarter < closeQuarter)
             {
                 PlaceHourSpan(hourFillEarly.rectTransform,
@@ -2061,29 +2047,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             PlaceHourHandle(closeHandle, closeQuarter);
         }
 
-        void RejectHourDrag()
-        {
-            openQuarter = DefaultOpenQuarter;
-            closeQuarter = DefaultCloseQuarter;
-            PaintHourRange();
-            RejectRangePanel();
-        }
-
-        void RejectRangePanel()
-        {
-            if (hourFlashing) return;
-            hourFlashing = true;
-            StartCoroutine(FlashRangePanel());
-        }
-
-        IEnumerator FlashRangePanel()
-        {
-            rangeImage.color = WizardSkin.Red;
-            yield return new WaitForSecondsRealtime(0.18f);
-            hourFlashing = false;
-            PaintModePanels();
-        }
-
         void PaintModePanels(bool snap = false)
         {
             bool slotsSelected = inputMode == TimeInputModeSlots;
@@ -2094,11 +2057,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
             MovePanelColor(slotsImage, ref slotsFrom, ref slotsTo, ref slotsFade,
                 slotsSelected ? WizardSkin.Field : slotsHot ? hover : surface, snap);
-            if (!hourFlashing)
-            {
-                MovePanelColor(rangeImage, ref rangeFrom, ref rangeTo, ref rangeFade,
-                    rangeSelected ? WizardSkin.Field : rangeHot ? hover : surface, snap);
-            }
+            MovePanelColor(rangeImage, ref rangeFrom, ref rangeTo, ref rangeFade,
+                rangeSelected ? WizardSkin.Field : rangeHot ? hover : surface, snap);
             if (slotsSelected) WizardSkin.SoftShadow(slotsPanel.gameObject, 0.32f, 4f);
             else WizardSkin.NoEffects(slotsPanel.gameObject);
             if (rangeSelected) WizardSkin.SoftShadow(rangePanel.gameObject, 0.32f, 4f);
@@ -2125,8 +2085,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         void TickPanelColors()
         {
             AdvancePanelColor(slotsImage, slotsFrom, slotsTo, ref slotsFade);
-            if (!hourFlashing)
-                AdvancePanelColor(rangeImage, rangeFrom, rangeTo, ref rangeFade);
+            AdvancePanelColor(rangeImage, rangeFrom, rangeTo, ref rangeFade);
         }
 
         static void AdvancePanelColor(Image image, Color from, Color to, ref float fade)
@@ -2138,8 +2097,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void RememberInputMode()
         {
-            if (!hourRegion && inputMode == TimeInputModeRange)
-                inputMode = TimeInputModeSlots;
             PlayerPrefs.SetString(TimeInputModeKey, inputMode);
             BlockEditorProjectStorage.ScheduleAutoSave();
             PaintModePanels();
@@ -2155,23 +2112,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void SelectRange()
         {
-            if (!hourRegion)
-            {
-                RejectRangePanel();
-                return;
-            }
             inputMode = TimeInputModeRange;
             RememberInputMode();
         }
 
         void MoveHourHandle(bool isOpen, int quarter)
         {
-            if (!hourRegion)
-            {
-                RejectHourDrag();
-                return;
-            }
-
             if (inputMode != TimeInputModeRange)
                 SelectRange();
 
@@ -2189,10 +2135,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void ReleaseHourHandle()
         {
-            if (!hourRegion || !hourMoved) return;
+            if (!hourMoved) return;
             PlayerPrefs.SetInt(DaejeonOpenQuarterKey, openQuarter);
             PlayerPrefs.SetInt(DaejeonCloseQuarterKey, closeQuarter);
             BlockEditorProjectStorage.ScheduleAutoSave();
+            // 운영시간은 매출기반 손님 수에 쓰이므로 안내 칸도 함께 갱신한다.
+            UpdatePopulationCalculation();
             valueText.text = FormatTimeSlotLabel() + "  ▼";
         }
 
@@ -2277,6 +2225,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private static string FormatBaseGuestValueLabel()
     {
         string mode = GetGuestSourceMode();
+        if (mode == PopulationGuestCalculator.SourceModeSales)
+        {
+            return TryCalculateSalesTeams(out int salesTeams)
+                ? $"{salesTeams:N0}팀 (매출기반)"
+                : "매출기반";
+        }
+
         if (mode == PopulationGuestCalculator.SourceModeManual)
         {
             int manual = Mathf.Clamp(
@@ -2299,15 +2254,126 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         string suffix = mode == PopulationGuestCalculator.SourceModeCore
             ? " (핵심)"
-            : mode == PopulationGuestCalculator.SourceModeSales
-                ? " (매출기반)"
-                : string.Empty;
-        return $"{PlayerPrefs.GetInt(BaseGuestCountKey, 0):N0}{GetGuestUnit(mode)}{suffix}";
+            : string.Empty;
+        return $"{PlayerPrefs.GetInt(BaseGuestCountKey, 0):N0}명{suffix}";
     }
 
-    private static string GetGuestUnit(string mode)
+    private const int MinimumSalesTeams = 1;
+
+    /// <summary>매출기반 손님 팀 수. 표 값에 날씨 배율만 곱해 반올림하고, 최소 1팀으로 맞춥니다.</summary>
+    private static bool TryCalculateSalesTeams(out int teams)
     {
-        return mode == PopulationGuestCalculator.SourceModeSales ? "팀" : "명";
+        teams = 0;
+        CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
+        if (model == null)
+            return false;
+
+        EnsureDefaultTimeSlotFlag();
+        HashSet<string> flags = LoadGuestCorrectionFlags();
+        List<int> days = new List<int>();
+        string[] dayFlags = PopulationGuestCorrections.DaejeonDayFlags;
+        for (int i = 0; i < dayFlags.Length; i++)
+        {
+            if (flags.Contains(dayFlags[i]))
+                days.Add(i);
+        }
+
+        double value;
+        bool found;
+        if (UsesHourRangeInput())
+        {
+            if (!TryGetSavedHourRange(out int openQuarter, out int closeQuarter))
+            {
+                openQuarter = DefaultOpenQuarter;
+                closeQuarter = DefaultCloseQuarter;
+            }
+            found = CustomerCalc.TryGetTeamsForHours(model, CustomerCalc.BaekbanCode,
+                days.ToArray(), openQuarter, closeQuarter, out value);
+        }
+        else
+        {
+            found = CustomerCalc.TryGetTeamsForBands(model, CustomerCalc.BaekbanCode,
+                days.ToArray(), GetSlotBands(flags), out value);
+        }
+
+        if (!found)
+            return false;
+
+        value *= PopulationGuestCorrections.GetCombinedWeatherMultiplier(flags);
+        teams = Mathf.Max(MinimumSalesTeams, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+        return true;
+    }
+
+    /// <summary>시간대 버튼을 손님 모델 구간으로 바꿉니다. 14~18시는 종일에만 포함됩니다.</summary>
+    private static bool[] GetSlotBands(HashSet<string> flags)
+    {
+        bool morning = flags.Contains(PopulationGuestCorrections.TimeMorningFlag);
+        bool lunch = flags.Contains(PopulationGuestCorrections.TimeLunchFlag);
+        bool evening = flags.Contains(PopulationGuestCorrections.TimeEveningFlag);
+        bool lateNight = flags.Contains(PopulationGuestCorrections.TimeLateNightFlag);
+        if (flags.Contains(PopulationGuestCorrections.TimeAllFlag) ||
+            !(morning || lunch || evening || lateNight))
+            return new[] { true, true, true, true, true, true };
+
+        return new[] { morning, morning, lunch, false, evening, lateNight };
+    }
+
+    private static string FormatSalesConditionLabel()
+    {
+        HashSet<string> flags = LoadGuestCorrectionFlags();
+        List<string> parts = new List<string>
+        {
+            "평균매출",
+            FormatTimeSlotLabel().Replace('–', '-')
+        };
+
+        string[] dayFlags = PopulationGuestCorrections.DaejeonDayFlags;
+        string dayLabel = "전체 요일";
+        for (int i = 0; i < dayFlags.Length; i++)
+        {
+            if (!flags.Contains(dayFlags[i])) continue;
+            dayLabel = PopulationGuestCorrections.GetDaejeonDayLabel(dayFlags[i]);
+            break;
+        }
+        parts.Add(dayLabel);
+
+        string[] weatherFlags = PopulationGuestCorrections.WeatherBaseFlags;
+        for (int i = 0; i < weatherFlags.Length; i++)
+        {
+            if (!flags.Contains(weatherFlags[i])) continue;
+            parts.Add(PopulationGuestCorrections.GetWeatherLabel(weatherFlags[i]));
+            break;
+        }
+        if (flags.Contains(PopulationGuestCorrections.WeatherHeatwaveFlag))
+            parts.Add(PopulationGuestCorrections.GetWeatherLabel(
+                PopulationGuestCorrections.WeatherHeatwaveFlag));
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string BuildSalesGuidance()
+    {
+        switch (BlockEditorPopulationConnector.CurrentCustomerStatus)
+        {
+            case BlockEditorPopulationConnector.CustomerModelStatus.None:
+                return "왼쪽에서 지역을 선택하면 손님 데이터를 불러옵니다.";
+            case BlockEditorPopulationConnector.CustomerModelStatus.Loading:
+                return "손님 데이터를 불러오는 중…";
+            case BlockEditorPopulationConnector.CustomerModelStatus.NotFound:
+                return "이 지역은 손님 데이터가 없어요.";
+            case BlockEditorPopulationConnector.CustomerModelStatus.Failed:
+                return "손님 데이터를 불러올 수 없어요.";
+        }
+
+        if (!TryCalculateSalesTeams(out int teams))
+            return "이 지역은 백반/한정식 데이터가 없어요.";
+
+        CustomerModel model = BlockEditorPopulationConnector.CurrentCustomerModel;
+        string estimated = model.estimated ? " (추정)" : string.Empty;
+        return $"{model.regionName} · 백반/한정식\n" +
+               "상위·하위 업종을 함께 평균한 값이에요. 가게에 맞게 조정해 주세요.\n" +
+               "한 달 결제 건수를 요일·시간대 비율로 나눠, 하루 기준으로 환산한 값 → " +
+               $"손님 {teams:N0}팀{estimated} ({FormatSalesConditionLabel()})";
     }
 
     private static string FormatGuestSourceSummary()
@@ -2600,9 +2666,22 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         // 불러오는 중에는 안내(파랑), 실패했을 때만 경고(빨강)로 보여준다.
         bool populationLoading = PlayerPrefs.GetString(
             BlockEditorPopulationConnector.PopulationStatusKey, string.Empty).Contains("불러오는 중");
-        SetPopulationSpinner(populationLoading && currentStep == 0);
-        if (currentStep == 0) SetNoteTone(populationMissing && !populationLoading);
-        if (populationMissing)
+        bool isSalesMode = sourceMode == PopulationGuestCalculator.SourceModeSales;
+        BlockEditorPopulationConnector.CustomerModelStatus customerStatus =
+            BlockEditorPopulationConnector.CurrentCustomerStatus;
+        bool salesWarning = customerStatus == BlockEditorPopulationConnector.CustomerModelStatus.NotFound ||
+                            customerStatus == BlockEditorPopulationConnector.CustomerModelStatus.Failed;
+        bool loading = isSalesMode
+            ? customerStatus == BlockEditorPopulationConnector.CustomerModelStatus.Loading
+            : populationLoading;
+        SetPopulationSpinner(loading && currentStep == 0);
+        if (currentStep == 0)
+            SetNoteTone(isSalesMode ? salesWarning : populationMissing && !populationLoading);
+        if (isSalesMode)
+        {
+            populationResultText.text = BuildSalesGuidance();
+        }
+        else if (populationMissing)
         {
             populationResultText.text = PlayerPrefs.GetString(
                 BlockEditorPopulationConnector.PopulationStatusKey,
@@ -2633,11 +2712,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             }
             else
             {
-                string guestUnit = GetGuestUnit(sourceMode);
                 populationResultText.text =
                     $"{source}총인구 {totalPopulation:N0}명 (전체 연령)\n" +
-                    $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}{guestUnit} " +
-                    $"-> 적용 손님 {totalGuests:N0}{guestUnit} ({correctionLabel})";
+                    $"가맹점 {restaurantCount:N0}개{restaurantEstimate} · 기본 손님 {calculation.BaseGuestCount:N0}명 " +
+                    $"-> 적용 손님 {totalGuests:N0}명 ({correctionLabel})";
             }
         }
 
@@ -3035,18 +3113,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             float t = Mathf.InverseLerp(rect.xMin, rect.xMax, local.x);
             int quarter = Mathf.Clamp(Mathf.FloorToInt(t * HourQuarterCount), 0, HourQuarterCount - 1);
             OnMove(quarter);
-        }
-    }
-
-    private sealed class OpenDayPanelBinding : MonoBehaviour
-    {
-        public static Action Reset;
-        public Action Owned;
-
-        void OnDestroy()
-        {
-            if (Reset == Owned)
-                Reset = null;
         }
     }
 

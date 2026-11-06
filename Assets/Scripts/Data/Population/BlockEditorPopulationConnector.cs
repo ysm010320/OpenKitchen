@@ -25,11 +25,21 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
     private TMP_Dropdown sigunguDropdown;
     private TMP_Dropdown dongDropdown;
     private PopulationApiClient apiClient;
+    private CustomerApiClient customerClient;
+    private static string customerRegionCode;
+    private string customerLoadingCode;
+    private int customerRequestId;
     private bool listenersBound;
     private bool initialized;
     private bool suppressDropdownEvents;
     private static bool populationFetchInProgress;
     private int populationRequestId;
+
+    public enum CustomerModelStatus { None, Loading, Ready, NotFound, Failed }
+
+    /// <summary>현재 지역의 손님 모델. 아직 받지 못했거나 데이터가 없으면 null입니다.</summary>
+    public static CustomerModel CurrentCustomerModel { get; private set; }
+    public static CustomerModelStatus CurrentCustomerStatus { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -105,6 +115,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
         if (HasValidPopulationCacheFromPrefs() || HasValidPopulationCacheForCurrentSelection())
         {
+            RequestCustomerModel(PlayerPrefs.GetString(RegionCodeKey, string.Empty));
             RefreshWizard();
             return;
         }
@@ -191,6 +202,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
         if (HasValidPopulationCacheFromPrefs() || HasValidPopulationCacheForCurrentSelection())
         {
+            RequestCustomerModel(PlayerPrefs.GetString(RegionCodeKey, string.Empty));
             RefreshWizard();
             return;
         }
@@ -216,6 +228,9 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
 
         if (apiClient == null)
             apiClient = gameObject.AddComponent<PopulationApiClient>();
+
+        if (customerClient == null)
+            customerClient = gameObject.AddComponent<CustomerApiClient>();
 
         sidoDropdown = FindDropdown("Location_sido_Dropdown");
         sigunguDropdown = FindDropdown("Location_sigungu_Dropdown");
@@ -356,6 +371,8 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             return;
         }
 
+        RequestCustomerModel(region.regionCode);
+
         if (!forceRefresh &&
             (HasValidPopulationCacheFromPrefs() || HasValidPopulationCacheForCurrentSelection()))
         {
@@ -397,6 +414,81 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CorePopulationKey);
         PlayerPrefs.DeleteKey(PopulationGuestCalculator.CoreExtraAgesKey);
         BlockEditorProjectStorage.ScheduleAutoSave();
+        ClearCustomerModel();
+    }
+
+    /// <summary>지역의 손님 모델을 받아 둡니다. 실패해도 인구 조회와 위저드에는 영향이 없습니다.</summary>
+    private void RequestCustomerModel(string regionCode)
+    {
+        if (customerClient == null || string.IsNullOrWhiteSpace(regionCode))
+            return;
+        if (regionCode == customerRegionCode || regionCode == customerLoadingCode)
+            return;
+
+        ClearCustomerModel();
+        customerLoadingCode = regionCode;
+        CurrentCustomerStatus = CustomerModelStatus.Loading;
+        RefreshWizard();
+        int requestId = customerRequestId;
+        customerClient.Get(regionCode,
+            model =>
+            {
+                if (!IsCurrentCustomerRequest(requestId))
+                    return;
+                CurrentCustomerModel = model;
+                LogCustomerModel(model);
+                FinishCustomerRequest(regionCode, CustomerModelStatus.Ready);
+            },
+            () =>
+            {
+                if (!IsCurrentCustomerRequest(requestId))
+                    return;
+                Debug.Log($"[손님 모델] 이 지역은 데이터가 없습니다. regionCode={regionCode}");
+                FinishCustomerRequest(regionCode, CustomerModelStatus.NotFound);
+            },
+            message =>
+            {
+                if (!IsCurrentCustomerRequest(requestId))
+                    return;
+                Debug.LogWarning($"[손님 모델] regionCode={regionCode}, {message}");
+                // 연결 실패는 다음에 다시 시도할 수 있게 지역 코드를 기억하지 않는다.
+                FinishCustomerRequest(null, CustomerModelStatus.Failed);
+            });
+    }
+
+    private bool IsCurrentCustomerRequest(int requestId)
+    {
+        return this != null && requestId == customerRequestId;
+    }
+
+    private void FinishCustomerRequest(string regionCode, CustomerModelStatus status)
+    {
+        customerLoadingCode = null;
+        customerRegionCode = regionCode;
+        CurrentCustomerStatus = status;
+        RefreshWizard();
+    }
+
+    private void ClearCustomerModel()
+    {
+        customerRequestId++;
+        customerLoadingCode = null;
+        customerRegionCode = null;
+        CurrentCustomerModel = null;
+        CurrentCustomerStatus = CustomerModelStatus.None;
+    }
+
+    private static void LogCustomerModel(CustomerModel model)
+    {
+        const string day = "화";
+        const string time = "12~14";
+        CustomerCalc.Result baekban = CustomerCalc.Query(model, CustomerCalc.BaekbanCode, day, time);
+        CustomerCalc.Result korean = CustomerCalc.Query(model, CustomerCalc.KoreanFoodCode, day, time);
+        string baekbanText = baekban.available ? $"{baekban.teams:0.00}팀" : "값 없음";
+        string koreanText = korean.available ? $"{korean.teams:0.00}팀" : "값 없음";
+        string estimated = model.estimated ? " (추정)" : string.Empty;
+        Debug.Log($"[손님 모델] {model.regionName}{estimated} · {day} {time} · " +
+                  $"백반/한정식 {baekbanText} · 한식(평균) {koreanText}");
     }
 
     private PopulationRegion ResolveRegionForRequest()
@@ -531,8 +623,6 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
         else
             SaveLocationPref(BlockEditorRestaurantProfile.LocationSigunguKey, Current(sigunguDropdown));
         SaveLocationPref(BlockEditorRestaurantProfile.LocationDetailKey, Current(dongDropdown));
-        BlockEditorWizardPanel.ResetWeekdayModeOutsideRegion();
-
         if (scheduleAutoSave)
             BlockEditorProjectStorage.ScheduleAutoSave();
     }

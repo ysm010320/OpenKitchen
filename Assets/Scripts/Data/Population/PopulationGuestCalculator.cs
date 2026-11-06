@@ -82,7 +82,7 @@ public readonly struct PopulationGuestCorrections
         DayWeekendFlag
     };
 
-    /// <summary>유동인구 요일. 평일/주말과 따로 저장하고 손님 수 배율에는 넣지 않습니다.</summary>
+    /// <summary>매출기반 모드의 요일. 평일/주말과 따로 저장하고 손님 수 배율에는 넣지 않습니다.</summary>
     public static readonly string[] DaejeonDayFlags =
     {
         DaejeonDayMon,
@@ -92,12 +92,6 @@ public readonly struct PopulationGuestCorrections
         DaejeonDayFri,
         DaejeonDaySat,
         DaejeonDaySun
-    };
-
-    /// <summary>아래쪽 요일을 고를 수 있는 시도. 데이터가 늘면 여기만 추가합니다.</summary>
-    public static readonly string[] FloatingWeekdayRegions =
-    {
-        "대전광역시"
     };
 
     /// <summary>상호 배타 날씨(맑음/비/폭우/폭설).</summary>
@@ -161,17 +155,20 @@ public readonly struct PopulationGuestCorrections
         return string.Empty;
     }
 
-    public static bool IsFloatingWeekdayRegion(string sido)
+    /// <summary>날씨 배율만 곱한 값입니다. 시간대·요일 배율은 포함하지 않습니다.</summary>
+    public static float GetCombinedWeatherMultiplier(ICollection<string> flags)
     {
-        if (string.IsNullOrWhiteSpace(sido))
-            return false;
-        string name = sido.Trim();
-        for (int i = 0; i < FloatingWeekdayRegions.Length; i++)
+        if (flags == null) return 1f;
+
+        float multiplier = 1f;
+        for (int i = 0; i < WeatherBaseFlags.Length; i++)
         {
-            if (FloatingWeekdayRegions[i] == name)
-                return true;
+            if (flags.Contains(WeatherBaseFlags[i]))
+                multiplier *= GetWeatherMultiplier(WeatherBaseFlags[i]);
         }
-        return false;
+        if (flags.Contains(WeatherHeatwaveFlag))
+            multiplier *= WeatherHeatwaveMultiplier;
+        return multiplier;
     }
 
     public static string GetDaejeonDayLabel(string flag)
