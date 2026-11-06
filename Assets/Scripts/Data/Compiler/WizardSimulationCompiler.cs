@@ -126,8 +126,8 @@ namespace Simulation.Compiler
                 int manualBase = Mathf.Clamp(
                     PlayerPrefs.GetInt("WizardManualGuestCount",
                         Mathf.Max(guestCalculation.BaseGuestCount,
-                            PopulationGuestCalculator.GetMinimumGuests())),
-                    PopulationGuestCalculator.GetMinimumGuests(),
+                            PopulationGuestCalculator.ManualGuestsLowerBound)),
+                    PopulationGuestCalculator.ManualGuestsLowerBound,
                     PopulationGuestCalculator.ManualGuestsUpperBound);
                 float adjusted = manualBase;
                 if (corrections.Multipliers != null)
@@ -137,7 +137,7 @@ namespace Simulation.Compiler
                 }
 
                 totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
-                    PopulationGuestCalculator.GetMinimumGuests(),
+                    PopulationGuestCalculator.ManualGuestsLowerBound,
                     PopulationGuestCalculator.ManualGuestsUpperBound);
             }
             else

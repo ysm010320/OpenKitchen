@@ -1698,10 +1698,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void ShowDirectGuestCountInput(TMP_Text valueText)
     {
         int fallback = PlayerPrefs.GetInt(BaseGuestCountKey,
-            PopulationGuestCalculator.GetMinimumGuests());
+            PopulationGuestCalculator.ManualGuestsLowerBound);
         int current = Mathf.Clamp(
             PlayerPrefs.GetInt(ManualGuestCountKey, fallback),
-            PopulationGuestCalculator.GetMinimumGuests(),
+            PopulationGuestCalculator.ManualGuestsLowerBound,
             PopulationGuestCalculator.ManualGuestsUpperBound);
 
         RectTransform overlay = CreatePanel(GuestCountInputOverlayName, wizardRoot,
@@ -1714,7 +1714,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(popup, new Vector2(0.24f, 0.28f), new Vector2(0.76f, 0.72f));
 
         TMP_Text title = CreateText("Title", popup,
-            $"손님수 직접 입력 ({PopulationGuestCalculator.GetMinimumGuests()}~{PopulationGuestCalculator.ManualGuestsUpperBound}명)",
+            $"손님수 직접 입력 ({PopulationGuestCalculator.ManualGuestsLowerBound}~{PopulationGuestCalculator.ManualGuestsUpperBound}명)",
             OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
@@ -1745,7 +1745,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             {
                 int guests = Mathf.Clamp(
                     ParseNumber(input.text, current),
-                    PopulationGuestCalculator.GetMinimumGuests(),
+                    PopulationGuestCalculator.ManualGuestsLowerBound,
                     PopulationGuestCalculator.ManualGuestsUpperBound);
                 PlayerPrefs.SetString(GuestSourceModeKey,
                     PopulationGuestCalculator.SourceModeManual);
@@ -2263,8 +2263,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             int manual = Mathf.Clamp(
                 PlayerPrefs.GetInt(ManualGuestCountKey,
                     PlayerPrefs.GetInt(BaseGuestCountKey,
-                        PopulationGuestCalculator.GetMinimumGuests())),
-                PopulationGuestCalculator.GetMinimumGuests(),
+                        PopulationGuestCalculator.ManualGuestsLowerBound)),
+                PopulationGuestCalculator.ManualGuestsLowerBound,
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             return $"{manual:N0}명 (직접)";
         }
@@ -2524,12 +2524,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Button close = CreateButton("Close", popup, "확인",
-            WizardSkin.Blue, () =>
-            {
-                Destroy(overlay.gameObject);
-                // 직접선택 값이 새 최소 손님 수로 올라갈 수 있어 Q1-1도 다시 그린다.
-                if (currentStep == 0) RefreshCurrentStep();
-            },
+            WizardSkin.Blue, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
             new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.22f));
@@ -2675,8 +2670,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             int manualBase = Mathf.Clamp(
                 PlayerPrefs.GetInt(ManualGuestCountKey,
                     Mathf.Max(calculation.BaseGuestCount,
-                        PopulationGuestCalculator.GetMinimumGuests())),
-                PopulationGuestCalculator.GetMinimumGuests(),
+                        PopulationGuestCalculator.ManualGuestsLowerBound)),
+                PopulationGuestCalculator.ManualGuestsLowerBound,
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             float adjusted = manualBase;
             float[] multipliers = corrections.Multipliers;
@@ -2687,7 +2682,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             }
 
             totalGuests = Mathf.Clamp(Mathf.RoundToInt(adjusted),
-                PopulationGuestCalculator.GetMinimumGuests(),
+                PopulationGuestCalculator.ManualGuestsLowerBound,
                 PopulationGuestCalculator.ManualGuestsUpperBound);
             PlayerPrefs.SetInt(ManualGuestCountKey, manualBase);
         }

@@ -268,13 +268,14 @@ public readonly struct PopulationGuestCorrections
 public static class PopulationGuestCalculator
 {
     private const string SelectedTeamSizesKey = "WizardSelectedTeamSizes";
-    private const int DefaultMinimumGuests = 3;
+    private const int DefaultMinimumGuests = 4;
     private const int MinimumTeamSize = 1;
     private const int MaximumTeamSize = 6;
 
     public const int MaxGuestsLowerBound = 5;
     public const int MaxGuestsUpperBound = 1000;
     public const int DefaultMaximumGuests = 80;
+    public const int ManualGuestsLowerBound = 1;
     public const int ManualGuestsUpperBound = 100;
 
     public const string SourceModeBase = "Base";
@@ -283,17 +284,17 @@ public static class PopulationGuestCalculator
     /// <summary>매출기반 탭. 화면에는 손님 모델의 팀 수를 표시합니다. 시뮬레이션 생성은 아직 기존 인원 기준입니다.</summary>
     public const string SourceModeSales = "Sales";
 
-    /// <summary>최소 손님 수. 사용자가 고른 팀 크기 중 가장 작은 값입니다.</summary>
+    /// <summary>기본·핵심고객층 모드의 최소 손님 수. 사용자가 고른 팀 크기 중 가장 큰 값입니다.</summary>
     public static int GetMinimumGuests()
     {
-        int minimum = int.MaxValue;
+        int largest = 0;
         foreach (string part in PlayerPrefs.GetString(SelectedTeamSizesKey, string.Empty).Split(','))
         {
             if (int.TryParse(part, out int size) &&
-                size >= MinimumTeamSize && size <= MaximumTeamSize && size < minimum)
-                minimum = size;
+                size >= MinimumTeamSize && size <= MaximumTeamSize && size > largest)
+                largest = size;
         }
-        return minimum == int.MaxValue ? DefaultMinimumGuests : minimum;
+        return largest > 0 ? largest : DefaultMinimumGuests;
     }
 
     public const string CorePopulationKey = "RestaurantCorePopulation";
