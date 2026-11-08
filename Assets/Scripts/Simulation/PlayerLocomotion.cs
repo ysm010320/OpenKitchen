@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
 
@@ -62,7 +63,53 @@ namespace Simulation
 
         [Header("카메라 높이 조절")]
         public bool applyCameraHeight = true;
-        public float cameraHeight = 0.413f;
+
+        [Tooltip("PC 모드에서 식당 바닥부터 눈까지의 높이(m). 기존 눈높이 1.556m + 0.3m")]
+        public float cameraHeight = 1.856f;
+
+        [Header("XR 바닥 높이 맞춤")]
+        [Tooltip("XR 실행 중에만 카메라의 부모(TrackingSpace)를 내려서 헤드셋의 바닥을 식당 바닥에 맞춥니다. " +
+                 "그러면 눈높이 = 식당 바닥 + 실제로 헤드셋을 쓴 높이가 됩니다. PC 모드에는 영향이 없습니다.")]
+        public bool alignXrFloor = true;
+
+        [Tooltip("식당 바닥의 월드 Y 높이")]
+        public float xrFloorWorldY = -0.6261f;
+
+        [Tooltip("XR 눈높이에 추가로 더하는 높이(m). 실제로 쓴 높이 + 이 값이 됩니다.")]
+        public float xrExtraHeight = 0.3f;
+
+        [Header("손님과의 충돌")]
+        [Tooltip("걷는 손님과 이 간격(m)보다 가까워지면 플레이어를 밀어냅니다.")]
+        [Min(0f)] public float guestPushPadding = 0.05f;
+
+        [Tooltip("한 프레임에 밀려나는 최대 거리(m)")]
+        [Min(0.01f)] public float maxGuestPushPerFrame = 0.25f;
+
+        [Header("손님 사이 끼임 탈출")]
+        [Tooltip("이동 입력을 넣는데 이 시간(초) 동안 못 움직이면 사방이 막혔는지 검사합니다.")]
+        [Min(0.1f)] public float stuckDetectSeconds = 1f;
+
+        [Tooltip("이 거리(m)보다 적게 움직였으면 못 움직인 것으로 봅니다.")]
+        [Min(0.01f)] public float stuckMoveThreshold = 0.05f;
+
+        [Tooltip("각 방향으로 이 거리(m)만큼 비어 있어야 빠져나갈 수 있는 방향으로 봅니다.")]
+        [Min(0.1f)] public float escapeProbeDistance = 0.5f;
+
+        [Tooltip("통과했던 손님과 이 간격(m) 이상 떨어지면 충돌을 다시 켭니다.")]
+        [Min(0f)] public float escapeReleasePadding = 0.1f;
+
+        // 충돌 캡슐 바닥이 식당 바닥 메시에 걸리지 않게 띄우는 높이(m)
+        private const float CapsuleFloorClearance = 0.05f;
+        private const int EscapeProbeDirectionCount = 8;
+        private readonly Collider[] guestPushBuffer = new Collider[16];
+        private readonly Collider[] escapeProbeBuffer = new Collider[32];
+        private readonly List<Collider> escapeBlockingGuests = new List<Collider>();
+        private readonly List<Collider> escapeIgnoredGuests = new List<Collider>();
+        private float stuckTimer;
+        private Vector3 stuckAnchorPosition;
+
+        private Transform xrTrackingSpace;
+        private float xrTrackingSpaceOriginalLocalY;
 
         private CharacterController characterController;
         private float locomotionRootY;
@@ -96,6 +143,24 @@ namespace Simulation
                 xrCamera = Camera.main.transform;
             }
 
+            // 카메라의 부모가 리그 자신이 아닐 때만(예: OVR TrackingSpace) 바닥 맞춤에 사용합니다.
+            if (xrCamera != null && xrCamera.parent != null && xrCamera.parent != transform)
+            {
+                xrTrackingSpace = xrCamera.parent;
+                xrTrackingSpaceOriginalLocalY = xrTrackingSpace.localPosition.y;
+            }
+
+            // 플레이어를 따라다니는 몸 모델의 CharacterController에 자기 자신이 걸리지 않게 합니다.
+            foreach (CharacterController other in FindObjectsByType<CharacterController>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (other != characterController)
+                {
+                    Physics.IgnoreCollision(characterController, other, true);
+                }
+            }
+
+            ApplyXrFloorOffset();
             ApplyCameraHeight();
         }
 
@@ -108,15 +173,28 @@ namespace Simulation
         /// </summary>
         private void Update()
         {
-            if (!isInteractivePhase) return;
-
-            ApplyCameraHeight();
+            // XR은 씬 로드 몇 프레임 뒤에 켜지므로, 이동 가능 단계와 상관없이 매 프레임 확인합니다.
+            ApplyXrFloorOffset();
 
             // 조이스틱으로 실제 이동할 때만 갱신하면, 가만히 서서 고개를 숙이거나
             // 몸을 기울여 테이블/주방 쪽으로 다가가는 실제 VR 머리 움직임에는
             // 충돌 캡슐이 못 따라가서 그 부분만 충돌이 안 되는 것처럼 보입니다.
             // 이동 여부와 상관없이 매 프레임 카메라 위치에 맞춰 갱신합니다.
             RefreshCharacterController();
+
+            // 이동할 수 없는 단계에서도 손님이 지나가면 밀려나야 합니다.
+            PushAwayFromMovingGuests();
+
+            // 이동할 수 없는 단계에서도 멀어진 손님과의 충돌은 다시 켜야 합니다.
+            RestoreEscapedGuestCollisions();
+
+            if (!isInteractivePhase)
+            {
+                stuckTimer = 0f;
+                return;
+            }
+
+            ApplyCameraHeight();
 
             float h = 0f;
             float v = 0f;
@@ -197,7 +275,8 @@ namespace Simulation
             if (Mathf.Abs(v) <= stickDeadzone) v = 0f;
 
             // 입력이 일정 크기 이상일 때만 이동 처리
-            if (Mathf.Abs(h) > 0.1f || Mathf.Abs(v) > 0.1f)
+            bool hasMoveInput = Mathf.Abs(h) > 0.1f || Mathf.Abs(v) > 0.1f;
+            if (hasMoveInput)
             {
                 Transform cameraRef = xrCamera != null ? xrCamera : transform;
 
@@ -222,6 +301,8 @@ namespace Simulation
 
                 MovePlayer(moveDir * moveSpeed * Time.deltaTime);
             }
+
+            UpdateStuckEscape(hasMoveInput);
 
             if (turnMode == TurnMode.Snap)
             {
@@ -272,23 +353,256 @@ namespace Simulation
             transform.RotateAround(pivot, Vector3.up, degrees);
         }
 
+        /// <summary>
+        /// XR 실행 중: TrackingSpace를 (식당 바닥 - 리그 높이)만큼 내려,
+        /// FloorLevel 트래킹의 바닥이 식당 바닥과 같아지게 합니다.
+        /// PC 모드: TrackingSpace를 식당 바닥 + cameraHeight 위치로 옮깁니다.
+        /// Meta 리그가 카메라 위치를 되돌려도 Quest Link 연결 여부와 상관없이 같은 눈높이가 됩니다.
+        /// </summary>
+        private void ApplyXrFloorOffset()
+        {
+            if (xrTrackingSpace == null) return;
+
+            float scaleY = Mathf.Approximately(transform.lossyScale.y, 0f) ? 1f : transform.lossyScale.y;
+            bool xrActive = XRSettings.isDeviceActive;
+            bool shouldApply = xrActive ? alignXrFloor : applyCameraHeight;
+            float heightFromFloor = xrActive ? xrExtraHeight : cameraHeight;
+
+            Vector3 local = xrTrackingSpace.localPosition;
+            local.y = shouldApply
+                ? (xrFloorWorldY + heightFromFloor - transform.position.y) / scaleY
+                : xrTrackingSpaceOriginalLocalY;
+            xrTrackingSpace.localPosition = local;
+        }
+
         private void RefreshCharacterController()
         {
             if (characterController == null || xrCamera == null) return;
 
+            // 리그 높이가 아니라 식당 바닥부터 머리까지를 캡슐로 잡습니다.
+            // 리그 기준으로 잡으면 캡슐이 손님 머리 위에 떠서 충돌하지 않습니다.
             Vector3 localCamera = transform.InverseTransformPoint(xrCamera.position);
-            float height = Mathf.Max(1f, localCamera.y);
+            float scaleY = Mathf.Approximately(transform.lossyScale.y, 0f) ? 1f : transform.lossyScale.y;
+            float floorLocalY = (xrFloorWorldY + CapsuleFloorClearance - transform.position.y) / scaleY;
+            float height = Mathf.Max(1f, localCamera.y - floorLocalY);
             characterController.height = height;
             characterController.center = new Vector3(
                 localCamera.x,
-                height * 0.5f,
+                floorLocalY + height * 0.5f,
                 localCamera.z
             );
         }
 
         /// <summary>
-        /// XR 카메라의 로컬 Y 위치를
-        /// cameraHeight 값으로 유지함
+        /// 손님이 우선이므로, 걷고 있는 손님이 가까이 오면 플레이어를 옆으로 밀어냅니다.
+        /// CharacterController.Move를 쓰기 때문에 벽을 뚫고 밀리지는 않습니다.
+        /// </summary>
+        private void PushAwayFromMovingGuests()
+        {
+            if (characterController == null || !characterController.enabled) return;
+
+            Vector3 playerCenter = transform.TransformPoint(characterController.center);
+            Vector3 lossy = transform.lossyScale;
+            float playerRadius = characterController.radius *
+                                 Mathf.Max(Mathf.Abs(lossy.x), Mathf.Abs(lossy.z));
+
+            int count = Physics.OverlapSphereNonAlloc(
+                playerCenter,
+                playerRadius + 1f,
+                guestPushBuffer,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            Vector3 push = Vector3.zero;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = guestPushBuffer[i];
+                if (hit == null) continue;
+
+                TestGuest guest = hit.GetComponentInParent<TestGuest>();
+                if (guest == null || !guest.isMoving) continue;
+
+                // 손님 한 명을 두 번 계산하지 않도록 몸통 캡슐만 사용합니다.
+                CapsuleCollider capsule = guest.GetComponent<CapsuleCollider>();
+                if (capsule == null || hit != capsule) continue;
+
+                Vector3 guestScale = guest.transform.lossyScale;
+                float guestRadius = capsule.radius *
+                                    Mathf.Max(Mathf.Abs(guestScale.x), Mathf.Abs(guestScale.z));
+
+                Vector3 away = playerCenter - capsule.bounds.center;
+                away.y = 0f;
+                float distance = away.magnitude;
+                if (distance < 0.001f)
+                {
+                    away = -guest.transform.forward;
+                    away.y = 0f;
+                    distance = 0f;
+                }
+
+                float overlap = playerRadius + guestRadius + guestPushPadding - distance;
+                if (overlap <= 0f) continue;
+
+                push += away.normalized * overlap;
+            }
+
+            if (push.sqrMagnitude < 0.000001f) return;
+
+            characterController.Move(Vector3.ClampMagnitude(push, maxGuestPushPerFrame));
+
+            Vector3 grounded = transform.position;
+            grounded.y = locomotionRootY;
+            transform.position = grounded;
+        }
+
+        /// <summary>
+        /// 이동 입력을 넣는데도 제자리에 머물면 사방이 막혔는지 주기적으로 검사합니다.
+        /// </summary>
+        private void UpdateStuckEscape(bool hasMoveInput)
+        {
+            if (!hasMoveInput ||
+                characterController == null ||
+                !characterController.enabled ||
+                escapeIgnoredGuests.Count > 0)
+            {
+                stuckTimer = 0f;
+                return;
+            }
+
+            Vector3 current = transform.position;
+            current.y = 0f;
+
+            if (stuckTimer <= 0f)
+            {
+                stuckAnchorPosition = current;
+            }
+            else if ((current - stuckAnchorPosition).sqrMagnitude >
+                     stuckMoveThreshold * stuckMoveThreshold)
+            {
+                stuckTimer = 0f;
+                return;
+            }
+
+            stuckTimer += Time.deltaTime;
+            if (stuckTimer < stuckDetectSeconds) return;
+
+            stuckTimer = 0f;
+            TryEscapeFromGuests();
+        }
+
+        /// <summary>
+        /// 8방향 모두 막혔고 막은 것 중에 손님이 있을 때만, 그 손님들과의 충돌을 잠시 끕니다.
+        /// 한 방향이라도 비어 있으면 손님 쪽으로 계속 밀어도 통과되지 않습니다.
+        /// 벽, 테이블, 정문 차단벽의 충돌은 그대로 유지됩니다.
+        /// </summary>
+        private void TryEscapeFromGuests()
+        {
+            GetPlayerCapsule(out Vector3 bottom, out Vector3 top, out float radius);
+
+            // 턱처럼 넘을 수 있는 높이와 바닥은 막힌 것으로 치지 않습니다.
+            bottom.y = Mathf.Min(top.y, bottom.y + characterController.stepOffset);
+
+            escapeBlockingGuests.Clear();
+
+            for (int i = 0; i < EscapeProbeDirectionCount; i++)
+            {
+                float angle = i * 360f / EscapeProbeDirectionCount;
+                Vector3 offset = Quaternion.Euler(0f, angle, 0f) * Vector3.forward * escapeProbeDistance;
+
+                int count = Physics.OverlapCapsuleNonAlloc(
+                    bottom + offset,
+                    top + offset,
+                    radius,
+                    escapeProbeBuffer,
+                    Physics.AllLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                bool blocked = false;
+                for (int j = 0; j < count; j++)
+                {
+                    Collider hit = escapeProbeBuffer[j];
+                    if (!BlocksPlayer(hit)) continue;
+
+                    blocked = true;
+
+                    if (hit.GetComponentInParent<TestGuest>() != null &&
+                        !escapeBlockingGuests.Contains(hit))
+                    {
+                        escapeBlockingGuests.Add(hit);
+                    }
+                }
+
+                if (!blocked) return;
+            }
+
+            foreach (Collider guestCollider in escapeBlockingGuests)
+            {
+                Physics.IgnoreCollision(characterController, guestCollider, true);
+                escapeIgnoredGuests.Add(guestCollider);
+            }
+        }
+
+        private bool BlocksPlayer(Collider hit)
+        {
+            return hit != null &&
+                   hit != characterController &&
+                   !hit.transform.IsChildOf(transform) &&
+                   !Physics.GetIgnoreLayerCollision(gameObject.layer, hit.gameObject.layer) &&
+                   !Physics.GetIgnoreCollision(characterController, hit);
+        }
+
+        /// <summary>
+        /// 통과했던 손님들에게서 모두 떨어지면 충돌을 다시 켭니다.
+        /// </summary>
+        private void RestoreEscapedGuestCollisions()
+        {
+            if (escapeIgnoredGuests.Count == 0 || characterController == null) return;
+
+            GetPlayerCapsule(out Vector3 bottom, out Vector3 top, out float radius);
+
+            int count = Physics.OverlapCapsuleNonAlloc(
+                bottom,
+                top,
+                radius + escapeReleasePadding,
+                escapeProbeBuffer,
+                Physics.AllLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                if (escapeIgnoredGuests.Contains(escapeProbeBuffer[i])) return;
+            }
+
+            foreach (Collider guestCollider in escapeIgnoredGuests)
+            {
+                if (guestCollider != null)
+                {
+                    Physics.IgnoreCollision(characterController, guestCollider, false);
+                }
+            }
+
+            escapeIgnoredGuests.Clear();
+        }
+
+        private void GetPlayerCapsule(out Vector3 bottom, out Vector3 top, out float radius)
+        {
+            Vector3 lossy = transform.lossyScale;
+            Vector3 center = transform.TransformPoint(characterController.center);
+
+            radius = characterController.radius *
+                     Mathf.Max(Mathf.Abs(lossy.x), Mathf.Abs(lossy.z));
+
+            float halfHeight = Mathf.Max(
+                radius,
+                characterController.height * 0.5f * Mathf.Abs(lossy.y));
+
+            bottom = center + Vector3.down * (halfHeight - radius);
+            top = center + Vector3.up * (halfHeight - radius);
+        }
+
+        /// <summary>
+        /// TrackingSpace가 없는 카메라의 PC 눈높이를
+        /// 식당 바닥 + cameraHeight로 유지함
         ///
         /// applyCameraHeight가 false이거나
         /// xrCamera가 없으면 적용하지 않음
@@ -296,7 +610,7 @@ namespace Simulation
         private void ApplyCameraHeight()
         {
             if (!applyCameraHeight || XRSettings.isDeviceActive) return;
-            if (xrCamera == null) return;
+            if (xrCamera == null || xrTrackingSpace != null) return;
 
 #if ENABLE_INPUT_SYSTEM
             // Quest Link/OpenXR 세션 상태가 전환되는 순간에도 추적 카메라의
@@ -310,8 +624,9 @@ namespace Simulation
             }
 #endif
 
+            float scaleY = Mathf.Approximately(transform.lossyScale.y, 0f) ? 1f : transform.lossyScale.y;
             Vector3 pos = xrCamera.localPosition;
-            pos.y = cameraHeight;
+            pos.y = (xrFloorWorldY + cameraHeight - transform.position.y) / scaleY;
             xrCamera.localPosition = pos;
         }
     }

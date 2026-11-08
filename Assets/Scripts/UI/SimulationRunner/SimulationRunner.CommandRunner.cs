@@ -208,6 +208,9 @@ namespace Simulation
         /// </summary>
         private void SendRemainingGuestsHome()
         {
+            // 줄에 선 손님은 문을 지나지 않고 그대로 돌아갑니다.
+            AbandonAllQueuedTeams();
+
             Vector3 exitPosition = guestSpawnPoint != null
                 ? guestSpawnPoint.position
                 : transform.position;

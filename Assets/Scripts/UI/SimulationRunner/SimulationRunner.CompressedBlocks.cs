@@ -83,13 +83,14 @@ namespace Simulation
             int spawnedGuestCount = 0;
             int createdTeamCount = 0;
 
-            while (
+            bool HasMoreArrivals() =>
                 teamCountMode
                     ? createdTeamCount < plannedTeamSizes.Count
                     : percentMode
                         ? spawnedGuestCount < targetGuestCount
-                        : createdTeamCount < legacyTeamCount
-            )
+                        : createdTeamCount < legacyTeamCount;
+
+            while (HasMoreArrivals())
             {
                 if (scheduledArrival)
                 {
@@ -100,6 +101,7 @@ namespace Simulation
                 }
 
                 currentTeamGuests.Clear();
+                PickOutdoorSpawnForNewTeam();
                 int teamSize;
                 if (teamCountMode)
                 {
@@ -122,29 +124,85 @@ namespace Simulation
                         : Mathf.Clamp(remaining, 1, 6));
                 }
 
-                RestaurantTable table = FindBestAvailableTable(teamSize);
-                while (table == null)
+                RestaurantTable table = FindTableForNewArrival(teamSize);
+
+                if (HasOutdoorArrivalRoute)
                 {
-                    yield return new WaitForSeconds(0.5f);
-                    table = FindBestAvailableTable(teamSize);
+                    // 이 팀까지 서면 줄 정원을 넘을 때는 자리가 날 때까지 기다렸다가 스폰합니다.
+                    while (table == null && !CanJoinGuestQueue(teamSize))
+                    {
+                        yield return new WaitForSeconds(guestQueueCheckInterval);
+                        table = FindTableForNewArrival(teamSize);
+                    }
+                }
+                else
+                {
+                    while (table == null)
+                    {
+                        yield return new WaitForSeconds(0.5f);
+                        table = FindBestAvailableTable(teamSize);
+                    }
                 }
 
-                List<TestGuest> team = new List<TestGuest>(teamSize);
-
-                for (int i = 0; i < teamSize; i++)
+                if (table == null)
                 {
-                    TestGuest guest = CreatePopulationGuest(
-                        Random.value < 0.5f,
-                        activeGuests.Count
-                    );
-                    if (guest == null)
+                    List<TestGuest> queuedTeam = CreateQueuedGuestTeam(teamSize);
+                    JoinGuestQueue(queuedTeam);
+                    resultArrivedTeamCount++;
+                    resultArrivedGuestCount += queuedTeam.Count;
+                    spawnedGuestCount += teamSize;
+                    createdTeamCount++;
+                    Debug.Log($"[GuestQueue] {queuedTeam.Count}명 팀이 문 앞 줄에 섭니다.");
+
+                    if (!scheduledArrival && HasMoreArrivals())
                     {
-                        continue;
+                        yield return new WaitForSeconds(Random.Range(
+                            Mathf.Max(0f, cmd.teamInterval),
+                            Mathf.Max(cmd.teamInterval, cmd.maxTeamInterval)));
                     }
 
-                    activeGuests.Add(guest);
-                    currentTeamGuests.Add(guest);
-                    team.Add(guest);
+                    continue;
+                }
+
+                // 걸어오는 동안 다른 팀이 같은 테이블을 고르지 못하게 바로 예약합니다.
+                table.Reserve();
+
+                List<TestGuest> team;
+                QueuedGuestTeam doorEntry = null;
+
+                if (HasOutdoorArrivalRoute)
+                {
+                    // 바로 입장하는 팀도 문 왼쪽에 줄을 선 뒤 앞사람부터 한 명씩 들어갑니다.
+                    team = CreateQueuedGuestTeam(teamSize);
+                    foreach (TestGuest guest in team)
+                    {
+                        activeGuests.Add(guest);
+                        currentTeamGuests.Add(guest);
+                    }
+
+                    doorEntry = JoinGuestQueue(team);
+                    BeginTeamDoorEntry(doorEntry);
+                }
+                else
+                {
+                    team = new List<TestGuest>(teamSize);
+
+                    for (int i = 0; i < teamSize; i++)
+                    {
+                        TestGuest guest = CreatePopulationGuest(
+                            Random.value < 0.5f,
+                            activeGuests.Count,
+                            i
+                        );
+                        if (guest == null)
+                        {
+                            continue;
+                        }
+
+                        activeGuests.Add(guest);
+                        currentTeamGuests.Add(guest);
+                        team.Add(guest);
+                    }
                 }
 
                 guestTeams.Add(team);
@@ -158,11 +216,12 @@ namespace Simulation
                     expectedTableOrderCount++;
                     spawnedGuestCount += team.Count;
                     createdTeamCount++;
-                    StartCoroutine(SeatScheduledTeam(team, table));
+                    StartCoroutine(SeatScheduledTeam(team, table, doorEntry));
                     continue;
                 }
 
-                yield return StartCoroutine(MoveTeamToTable(team, table));
+                yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+                EndFrontDoorTransit(team);
                 table.ShowOrderButton(GetKoreanUIFont());
                 expectedTableOrderCount++;
                 spawnedGuestCount += team.Count;
@@ -172,13 +231,7 @@ namespace Simulation
                     $"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다."
                 );
 
-                bool hasMoreTeams = teamCountMode
-                    ? createdTeamCount < plannedTeamSizes.Count
-                    : percentMode
-                        ? spawnedGuestCount < targetGuestCount
-                        : createdTeamCount < legacyTeamCount;
-
-                if (hasMoreTeams)
+                if (HasMoreArrivals())
                 {
                     float nextArrivalDelay = Random.Range(
                         Mathf.Max(0f, cmd.teamInterval),
@@ -191,13 +244,39 @@ namespace Simulation
                 }
             }
 
+            // 줄에 남은 팀이 입장하거나 돌아갈 때까지 주문 처리 흐름을 끝내지 않습니다.
+            while (guestQueue.Count > 0)
+            {
+                yield return null;
+            }
+
             initialConfiguredGuestCount = spawnedGuestCount;
             arrivalSequenceCompleted = true;
         }
 
-        private IEnumerator SeatScheduledTeam(List<TestGuest> team, RestaurantTable table)
+        /// <summary>줄을 거치는 팀은 줄에서 자리로 곧장 가고, 그 외에는 대기 위치를 거쳐 앉습니다.</summary>
+        private IEnumerator SeatArrivingTeam(
+            List<TestGuest> team,
+            RestaurantTable table,
+            QueuedGuestTeam doorEntry)
         {
+            if (doorEntry != null)
+            {
+                yield return StartCoroutine(EnterTeamToTable(doorEntry, table));
+                yield break;
+            }
+
+            yield return StartCoroutine(WaitForTeamArrival(team));
             yield return StartCoroutine(MoveTeamToTable(team, table));
+        }
+
+        private IEnumerator SeatScheduledTeam(
+            List<TestGuest> team,
+            RestaurantTable table,
+            QueuedGuestTeam doorEntry)
+        {
+            yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+            EndFrontDoorTransit(team);
             table.ShowOrderButton(GetKoreanUIFont());
             Debug.Log($"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다.");
         }
@@ -272,6 +351,12 @@ namespace Simulation
             foreach (List<TestGuest> team in guestTeams)
             {
                 if (team.Count == 0 || team[0] == null || team[0].currentTableId >= 0)
+                {
+                    continue;
+                }
+
+                // 줄을 거쳐 입장 중인 팀은 입장 흐름이 직접 자리까지 안내합니다.
+                if (team == frontDoorTransitTeam)
                 {
                     continue;
                 }

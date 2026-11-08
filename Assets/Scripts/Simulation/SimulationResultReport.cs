@@ -31,6 +31,8 @@ namespace Simulation
         public int plannedTeamCount;
         public int arrivedTeamCount;
         public int arrivedGuestCount;
+        public int lostTeamCount;
+        public int lostGuestCount;
         public bool endedByTimeLimit;
         public string timeSlotLabel;
         public float playSeconds;

@@ -42,6 +42,7 @@ namespace Simulation
                 fCount + mCount;
 
             currentTeamGuests.Clear();
+            PickOutdoorSpawnForNewTeam();
 
             for (int i = 0; i < totalToSpawn; i++)
             {
@@ -118,6 +119,9 @@ namespace Simulation
                     GetRestaurantFloorHeight(guestObj.transform.position)
                 );
 
+                // 바깥 스폰점이 있으면 거기서 생성해 문을 지나 지금 위치(대기 위치)까지 걸어오게 합니다.
+                BeginOutdoorArrival(guest, i);
+
                 activeGuests.Add(guest);
                 currentTeamGuests.Add(guest);
             }
@@ -128,6 +132,9 @@ namespace Simulation
             {
                 guestTeams.Add(new List<TestGuest>(currentTeamGuests));
             }
+
+            // 팀 전원이 대기 위치에 도착한 뒤에 인사 대화를 시작합니다.
+            yield return StartCoroutine(WaitForTeamArrival(currentTeamGuests));
 
             yield return new WaitForSeconds(1f);
 

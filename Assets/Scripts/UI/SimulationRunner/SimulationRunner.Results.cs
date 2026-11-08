@@ -33,6 +33,9 @@ namespace Simulation
         private int resultPlannedTeamCount;
         private int resultArrivedTeamCount;
         private int resultArrivedGuestCount;
+        // 문 앞 줄에서 오래 기다리다 입장하지 못하고 돌아간 손님입니다.
+        private int resultLostTeamCount;
+        private int resultLostGuestCount;
         private bool resultEndedByTimeLimit;
         private bool simulationResultFinishing;
         // 운영시간 제한이 있으면 손님이 다 나가도 끝내지 않고 시간이 끝날 때 끝냅니다.
@@ -53,6 +56,8 @@ namespace Simulation
             resultPlannedTeamCount = 0;
             resultArrivedTeamCount = 0;
             resultArrivedGuestCount = 0;
+            resultLostTeamCount = 0;
+            resultLostGuestCount = 0;
             resultEndedByTimeLimit = false;
             simulationResultFinishing = false;
             simulationTimeLimitActive = false;
@@ -182,6 +187,8 @@ namespace Simulation
             foreach (TableOrderData order in tableOrders.Values)
                 RecordOrderResult(order, false);
 
+            CountWaitingQueuedGuests(out int waitingTeams, out int waitingGuests);
+
             SimulationResultReport report = new SimulationResultReport
             {
                 restaurantName = PlayerPrefs.GetString(
@@ -201,6 +208,9 @@ namespace Simulation
                 plannedTeamCount = resultPlannedTeamCount,
                 arrivedTeamCount = resultArrivedTeamCount,
                 arrivedGuestCount = resultArrivedGuestCount,
+                // 시뮬레이션이 끝날 때까지 줄에 남아 있던 손님도 입장하지 못한 손님입니다.
+                lostTeamCount = resultLostTeamCount + waitingTeams,
+                lostGuestCount = resultLostGuestCount + waitingGuests,
                 endedByTimeLimit = resultEndedByTimeLimit,
                 timeSlotLabel = ReadSelectedTimeSlotLabel(),
                 playSeconds = simulationStartTime >= 0f

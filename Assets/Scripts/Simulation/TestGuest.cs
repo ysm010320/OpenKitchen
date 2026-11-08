@@ -40,6 +40,53 @@ namespace Simulation
         private float floorHeightY;
         private Vector3 entrancePosition;
         private bool hasEntrancePosition;
+
+        // 바깥 스폰점에서 문을 통해 들어오는 경로(퇴장 시 역순으로 사용)
+        private bool hasOutdoorRoute;
+        private Vector3 outdoorSpawnPosition;
+        private Vector3 doorOutsidePosition;
+        private Vector3 doorInsidePosition;
+
+        // 정문을 한 점에 몰리지 않고 지나가도록 팀 순번에 따라 통로를 나눕니다.
+        // 입장은 왼쪽(-X), 퇴장은 오른쪽(+X) 절반을 사용합니다.
+        private const float DoorLaneInnerOffset = 0.25f;
+        private const float DoorLaneOuterOffset = 0.75f;
+        private int doorLaneIndex;
+
+        /// <summary>바깥 스폰점에서 대기 위치까지 걸어오는 중이면 true</summary>
+        public bool IsArriving { get; private set; }
+
+        /// <summary>정문을 지나 입장하거나 퇴장하는 중인지 여부입니다. 자동문이 사용합니다.</summary>
+        public bool IsUsingFrontDoor =>
+            (IsArriving && !isWaitingForDoorTurn) ||
+            (State == GuestState.Leaving && !leftQueueWithoutEntering);
+
+        // 입장이 정해졌지만 앞 팀원이 들어갈 때까지 줄 자리에서 기다리는 중이면 true
+        private bool isWaitingForDoorTurn;
+        private bool holdsFrontDoorOpen;
+
+        /// <summary>팀 입장이 시작되어 거리와 상관없이 문을 열어 두어야 하면 true</summary>
+        public bool KeepsFrontDoorOpen => IsArriving && holdsFrontDoorOpen;
+
+        /// <summary>대기 줄의 자리로 걸어가는 중이면 true</summary>
+        public bool IsWalkingToQueueSlot { get; private set; }
+
+        // 줄 서러 가는 중 다른 손님과 이 시간(초) 이상 맞닿으면 줄에 설 때까지 서로 밀어내지 않습니다.
+        private const float CrowdContactLimitSeconds = 1f;
+        private bool crowdPassThroughAllowed;
+        private bool crowdCollisionOff;
+        private float crowdContactTime;
+
+        /// <summary>문 앞 대기 줄에 서 있거나 줄로 걸어가는 중이면 true</summary>
+        public bool IsInGuestQueue { get; private set; }
+
+        /// <summary>퇴장 중이고 아직 정문 밖으로 나가지 못했으면 true</summary>
+        public bool IsStillInsideWhileLeaving =>
+            State == GuestState.Leaving && stillInsideWhileLeaving;
+
+        private bool stillInsideWhileLeaving;
+        private bool leftQueueWithoutEntering;
+
         private GuestPlacementSettings placementSettings = GuestPlacementSettings.Default;
 
         private GuestPlacementSettings Placement =>
@@ -619,13 +666,15 @@ namespace Simulation
         /// </summary>
         public void LeaveRestaurant(
             Vector3 exitPosition,
-            System.Action onComplete
+            System.Action onComplete,
+            System.Action onExitedDoor = null
         )
         {
             StopAllCoroutines();
             RemoveEatingUtensils();
             DetachFromChair();
             IsSeated = false;
+            stillInsideWhileLeaving = true;
             SetState(GuestState.Leaving);
             RestoreMovementControllers();
 
@@ -637,16 +686,237 @@ namespace Simulation
 
             // 입장할 때 X축 방향으로 먼저 이동한 뒤 Z축으로 좌석에
             // 접근했으므로, 퇴장은 그 경로를 역순(Z → X)으로 되돌아갑니다.
-            Vector3[] path =
+            Vector3 firstPoint = new Vector3(
+                transform.position.x,
+                transform.position.y,
+                exitPosition.z
+            );
+
+            if (hasOutdoorRoute)
             {
-                new Vector3(
-                    transform.position.x,
-                    transform.position.y,
-                    exitPosition.z
-                ),
-                exitPosition
+                // 바깥에서 들어온 손님은 대기 위치 → 문 안쪽 → 문 바깥 → 처음 스폰점으로 나갑니다.
+                // 문 바깥까지 나간 시점을 대기 줄 입장 조건으로 사용합니다.
+                Vector3[] insidePath =
+                {
+                    firstPoint,
+                    exitPosition,
+                    GetDoorLanePoint(doorInsidePosition, false),
+                    GetDoorLanePoint(doorOutsidePosition, false)
+                };
+                Vector3[] outsidePath = { outdoorSpawnPosition };
+
+                StartCoroutine(MovePathRoutine(insidePath, () =>
+                {
+                    stillInsideWhileLeaving = false;
+                    onExitedDoor?.Invoke();
+                    StartCoroutine(MovePathRoutine(outsidePath, onComplete));
+                }));
+                return;
+            }
+
+            Vector3[] path = { firstPoint, exitPosition };
+            StartCoroutine(MovePathRoutine(path, () =>
+            {
+                onExitedDoor?.Invoke();
+                onComplete?.Invoke();
+            }));
+        }
+
+        /// <summary>
+        /// 바깥 스폰점에서 문(바깥 → 안쪽)을 지나 대기 위치까지 걸어오게 합니다.
+        /// 퇴장할 때는 같은 경로를 거꾸로 걸어 처음 스폰점으로 나갑니다.
+        /// </summary>
+        public void ArriveFromOutdoor(
+            Vector3 spawnPosition,
+            Vector3 doorOutside,
+            Vector3 doorInside,
+            Vector3 arrivalPosition,
+            System.Action onComplete = null,
+            int teamMemberIndex = 0,
+            float startDelay = 0f)
+        {
+            hasOutdoorRoute = true;
+            outdoorSpawnPosition = spawnPosition;
+            doorOutsidePosition = doorOutside;
+            doorInsidePosition = doorInside;
+            doorLaneIndex = teamMemberIndex;
+            IsArriving = true;
+
+            StartCoroutine(EnterThroughDoorRoutine(startDelay, arrivalPosition, onComplete));
+        }
+
+        private Vector3 GetDoorLanePoint(Vector3 doorPoint, bool entering)
+        {
+            float offset = doorLaneIndex % 2 == 0 ? DoorLaneInnerOffset : DoorLaneOuterOffset;
+            return doorPoint + Vector3.right * (entering ? -offset : offset);
+        }
+
+        private IEnumerator EnterThroughDoorRoutine(
+            float startDelay,
+            Vector3 arrivalPosition,
+            System.Action onComplete)
+        {
+            if (startDelay > 0f)
+            {
+                yield return new WaitForSeconds(startDelay);
+            }
+
+            Vector3 laneOutside = GetDoorLanePoint(doorOutsidePosition, true);
+            Vector3 laneInside = GetDoorLanePoint(doorInsidePosition, true);
+            Vector3[] path = { laneOutside, laneInside, arrivalPosition };
+
+            yield return MovePathRoutine(path, null);
+            IsArriving = false;
+            onComplete?.Invoke();
+        }
+
+        /// <summary>도착이 너무 오래 걸리면 대기 위치로 바로 옮겨 입장 흐름이 멈추지 않게 합니다.</summary>
+        public void FinishArrivalImmediately(Vector3 arrivalPosition)
+        {
+            if (!IsArriving) return;
+
+            StopAllCoroutines();
+            isMoving = false;
+            StopCharacterAnimation();
+            transform.position = arrivalPosition;
+            floorHeightY = arrivalPosition.y;
+            isWaitingForDoorTurn = false;
+            IsArriving = false;
+        }
+
+        /// <summary>문으로 바로 걷지 않고 대기 줄로 갈 손님의 입장·퇴장 경로를 기억합니다.</summary>
+        public void PrepareOutdoorRoute(
+            Vector3 spawnPosition,
+            Vector3 doorOutside,
+            Vector3 doorInside,
+            int teamMemberIndex)
+        {
+            hasOutdoorRoute = true;
+            outdoorSpawnPosition = spawnPosition;
+            doorOutsidePosition = doorOutside;
+            doorInsidePosition = doorInside;
+            doorLaneIndex = teamMemberIndex;
+            IsInGuestQueue = true;
+        }
+
+        /// <summary>대기 줄의 자리로 걸어갑니다. 줄에 서 있는 동안 자동문은 열리지 않습니다.</summary>
+        public void WalkToQueueSlot(
+            Vector3 slotPosition,
+            Vector3? lanePoint,
+            Vector3 faceDirection,
+            System.Action onArrived,
+            float startDelay = 0f)
+        {
+            StopAllCoroutines();
+            IsWalkingToQueueSlot = true;
+            ResetCrowdPassThrough(true);
+
+            Vector3[] path = lanePoint.HasValue
+                ? new[] { lanePoint.Value, slotPosition }
+                : new[] { slotPosition };
+
+            StartCoroutine(WalkToQueueSlotRoutine(path, startDelay, faceDirection, onArrived));
+        }
+
+        private IEnumerator WalkToQueueSlotRoutine(
+            Vector3[] path,
+            float startDelay,
+            Vector3 faceDirection,
+            System.Action onArrived)
+        {
+            if (startDelay > 0f)
+            {
+                yield return new WaitForSeconds(startDelay);
+            }
+
+            yield return MovePathRoutine(path, null);
+
+            IsWalkingToQueueSlot = false;
+            ResetCrowdPassThrough(false);
+
+            faceDirection.y = 0f;
+            if (faceDirection.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.LookRotation(faceDirection);
+            }
+
+            onArrived?.Invoke();
+        }
+
+        private void ResetCrowdPassThrough(bool allowed)
+        {
+            crowdPassThroughAllowed = allowed;
+            crowdCollisionOff = false;
+            crowdContactTime = 0f;
+        }
+
+        /// <summary>대기 줄에서 호출되어 정문을 지난 뒤 자기 테이블 자리로 곧장 가서 앉습니다.</summary>
+        public void EnterFromQueueToSeat(
+            Vector3 lanePoint,
+            int tableId,
+            int seatIdx,
+            Transform seatTransform,
+            System.Action onSeated)
+        {
+            StopAllCoroutines();
+            isMoving = false;
+            StopCharacterAnimation();
+            IsInGuestQueue = false;
+            IsWalkingToQueueSlot = false;
+            ResetCrowdPassThrough(false);
+            isWaitingForDoorTurn = false;
+            IsArriving = true;
+
+            StartCoroutine(EnterDoorThenSeatRoutine(lanePoint, tableId, seatIdx, seatTransform, onSeated));
+        }
+
+        private IEnumerator EnterDoorThenSeatRoutine(
+            Vector3 lanePoint,
+            int tableId,
+            int seatIdx,
+            Transform seatTransform,
+            System.Action onSeated)
+        {
+            Vector3[] toDoor =
+            {
+                lanePoint,
+                GetDoorLanePoint(doorOutsidePosition, true),
+                GetDoorLanePoint(doorInsidePosition, true)
             };
 
+            yield return MovePathRoutine(toDoor, null);
+
+            IsArriving = false;
+            MoveToSeat(tableId, seatIdx, seatTransform, () => Sit(onSeated));
+        }
+
+        /// <summary>팀 입장이 시작되면 마지막 손님이 들어갈 때까지 문을 열어 둡니다.</summary>
+        public void HoldFrontDoorOpenForTeam()
+        {
+            isWaitingForDoorTurn = false;
+            holdsFrontDoorOpen = true;
+        }
+
+        /// <summary>입장이 정해진 팀원이 자기 차례까지 줄 자리에서 기다리게 합니다. 자동문은 열리지 않습니다.</summary>
+        public void MarkWaitingForDoorTurn()
+        {
+            IsInGuestQueue = false;
+            isWaitingForDoorTurn = true;
+            IsArriving = true;
+        }
+
+        /// <summary>대기를 포기하고 문을 지나지 않은 채 처음 스폰점으로 돌아갑니다.</summary>
+        public void LeaveQueue(Vector3 lanePoint, System.Action onComplete)
+        {
+            StopAllCoroutines();
+            IsInGuestQueue = false;
+            IsWalkingToQueueSlot = false;
+            ResetCrowdPassThrough(false);
+            leftQueueWithoutEntering = true;
+            stillInsideWhileLeaving = false;
+            SetState(GuestState.Leaving);
+
+            Vector3[] path = { lanePoint, outdoorSpawnPosition };
             StartCoroutine(MovePathRoutine(path, onComplete));
         }
 
@@ -978,6 +1248,12 @@ namespace Simulation
                     continue;
                 }
 
+                // 손님이 우선입니다. 플레이어는 피하지 않고 PlayerLocomotion이 밀어냅니다.
+                if (hit.collider is CharacterController)
+                {
+                    continue;
+                }
+
                 // 손님끼리는 아래의 군중 분리 로직이 담당합니다. 먼저 앉은 손님을
                 // 고정 장애물로 취급하면 뒤 손님이 좌석 앞에서 무한 회피합니다.
                 TestGuest hitGuest = hit.collider.GetComponentInParent<TestGuest>();
@@ -1021,7 +1297,7 @@ namespace Simulation
         private Vector3 GetCrowdSeparatedDirection(Vector3 desiredDirection)
         {
             float radius = Placement.guestSeparationRadius;
-            if (radius <= 0.01f) return desiredDirection;
+            if (radius <= 0.01f || crowdCollisionOff) return desiredDirection;
 
             Collider[] nearby = Physics.OverlapSphere(
                 transform.position + Vector3.up * 0.65f,
@@ -1060,7 +1336,18 @@ namespace Simulation
 
             if (separation.sqrMagnitude < 0.001f)
             {
+                crowdContactTime = 0f;
                 return desiredDirection;
+            }
+
+            if (crowdPassThroughAllowed)
+            {
+                crowdContactTime += Time.deltaTime;
+                if (crowdContactTime >= CrowdContactLimitSeconds)
+                {
+                    crowdCollisionOff = true;
+                    return desiredDirection;
+                }
             }
 
             return (desiredDirection +

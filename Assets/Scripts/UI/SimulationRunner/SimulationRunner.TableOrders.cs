@@ -819,10 +819,10 @@ namespace Simulation
                 leavingGuest.LeaveRestaurant(exitPosition, () =>
                 {
                     if (leavingGuest != null) Destroy(leavingGuest.gameObject);
-                    leavingGuests--;
-                });
+                }, () => leavingGuests--);
             }
 
+            // 손님 전원이 정문을 나가면 테이블을 비웁니다.
             while (leavingGuests > 0) yield return null;
 
             if (restaurantTables.TryGetValue(tableId, out RestaurantTable table))
@@ -1503,12 +1503,13 @@ namespace Simulation
                             {
                                 Destroy(leavingGuest.gameObject);
                             }
-                            leavingGuests--;
-                        }
+                        },
+                        () => leavingGuests--
                     );
                 }
             }
 
+            // 손님 전원이 정문을 나가면 테이블을 비웁니다.
             while (leavingGuests > 0)
             {
                 yield return null;

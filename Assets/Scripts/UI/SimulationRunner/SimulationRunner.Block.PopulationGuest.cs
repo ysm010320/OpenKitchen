@@ -34,6 +34,9 @@ namespace Simulation
                 SpawnPopulationGuests(cmd)
             );
 
+            // 팀 전원이 바깥에서 걸어와 대기 위치에 도착한 뒤에 인사 대화를 시작합니다.
+            yield return StartCoroutine(WaitForTeamArrival(currentTeamGuests));
+
             int populationTotal =
                 currentTeamGuests.Count;
 
@@ -87,6 +90,7 @@ namespace Simulation
         )
         {
             currentTeamGuests.Clear();
+            PickOutdoorSpawnForNewTeam();
 
             int femaleCount =
                 Mathf.Max(0, cmd.femaleCount);
@@ -238,7 +242,8 @@ namespace Simulation
         /// </summary>
         private TestGuest CreatePopulationGuest(
             bool isFemale,
-            int localIndex
+            int localIndex,
+            int teamMemberIndex = -1
         )
         {
             GameObject prefabToUse = GetRandomGuestPrefab(isFemale);
@@ -322,6 +327,9 @@ namespace Simulation
             guest.SnapFeetToFloor(
                 GetRestaurantFloorHeight(guestObj.transform.position)
             );
+
+            // 바깥 스폰점이 있으면 거기서 생성해 문을 지나 지금 위치(대기 위치)까지 걸어오게 합니다.
+            BeginOutdoorArrival(guest, localIndex, teamMemberIndex);
 
             return guest;
         }

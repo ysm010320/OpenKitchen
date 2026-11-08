@@ -59,6 +59,11 @@ namespace Simulation
 
             HideGuestSubtitle();
 
+            Vector3 exitPosition = guestSpawnPoint != null
+                ? guestSpawnPoint.position
+                : transform.position;
+
+            // 다른 퇴장 경로와 같이 정문을 지나 처음 스폰점까지 걸어간 뒤 사라집니다.
             foreach (TestGuest guest in activeGuests)
             {
                 if (guest == null)
@@ -66,7 +71,15 @@ namespace Simulation
                     continue;
                 }
 
-                Destroy(guest.gameObject);
+                TestGuest leavingGuest = guest;
+                leavingGuest.SetState(GuestState.Leaving);
+                leavingGuest.LeaveRestaurant(exitPosition, () =>
+                {
+                    if (leavingGuest != null)
+                    {
+                        Destroy(leavingGuest.gameObject);
+                    }
+                });
             }
 
             activeGuests.Clear();

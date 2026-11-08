@@ -157,6 +157,11 @@ namespace Simulation.UI
                     ? $"\n운영시간 종료로 입장하지 못한 손님: {missedGuests}명 ({missedTeams}팀)"
                     : "\n운영시간 종료로 시뮬레이션을 마쳤어요.";
             }
+            if (report.lostGuestCount > 0)
+            {
+                ordersText.text +=
+                    $"\n대기 중 돌아간 손님: {report.lostGuestCount}명 ({report.lostTeamCount}팀)";
+            }
             ReparentInto(ordersText.rectTransform, page.transform,
                 new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.45f));
 

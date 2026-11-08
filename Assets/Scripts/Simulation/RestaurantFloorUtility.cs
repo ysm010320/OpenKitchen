@@ -248,7 +248,11 @@ namespace Simulation
             return objectName.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                    objectName.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                    objectName.IndexOf("Tile", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   objectName.Contains("MCS_F");
+                   objectName.Contains("MCS_F") ||
+                   // 바깥 스폰점에서 걸어오는 손님용: 도로/인도/주차장 바닥(충돌체가 있어야 레이캐스트로 잡힘)
+                   objectName.IndexOf("Road", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   objectName.IndexOf("Sidewalk", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   objectName.IndexOf("Parking", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static bool IsFlatSurface(Bounds bounds)
