@@ -68,6 +68,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const int DefaultSalesLevelPercent = 100;
     /// <summary>데이터 값이 아니라 사용자가 고르는 가정입니다. 근거 자료가 생기면 % 값을 바꿉니다.</summary>
     private static readonly string[] SalesLevelLabels = { "한산한 편", "평균", "잘되는 편" };
+    private const string BaseModeDescription = "기본: 지역 인구를 음식점 수로 나눠 손님 수(명)를 계산해요";
+    private const string CoreModeDescription = "핵심고객층: 20~60대 기본, 전국 대비 3%p 이상인 0·10·70대 이상을 포함합니다";
+    private const string ManualModeDescription = "직접선택: 손님 수(명)를 직접 입력해요";
+    private const string SalesModeDescription = "매출기반: 지역 백반집 평균 매출로 손님 팀 수를 계산해요. 가게 수준은 가정이에요";
     private static readonly int[] SalesLevelPercents = { 60, 100, 150 };
     private const string SpawnIntervalValueKey = "RestaurantWizard_S0_R3_Value";
     private const string AutoArrivalOption = "시간대별 자동";
@@ -1243,8 +1247,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         RectTransform weekdayPanel = null;
         Image weekPartPanelImage = null;
         Image weekdayPanelImage = null;
-        bool weekdayFlashing = false;
-        bool weekPartFlashing = false;
         Color weekPartFrom = WizardSkin.Surface;
         Color weekPartTo = WizardSkin.Surface;
         float weekPartFade = 1f;
@@ -1253,6 +1255,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         float weekdayFade = 1f;
         TimeInputPanelHover dayPanelHover = null;
         GameObject coreHintObject = null;
+        TMP_Text modeDescriptionText = null;
         RectTransform salesLevelPanel = null;
         TMP_Text[] salesLevelTexts = new TMP_Text[SalesLevelPercents.Length];
         Image[] salesLevelImages = new Image[SalesLevelPercents.Length];
@@ -1291,9 +1294,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
 
-            // 매출기반은 평일·주말을 안 쓰므로 그 자리에 가게 수준을 보여 준다.
+            // 매출기반은 평일·주말 대신 가게 수준과 요일을, 나머지 모드는 평일·주말만 보여 준다.
             weekPartPanel.gameObject.SetActive(!isSales);
+            weekdayPanel.gameObject.SetActive(isSales);
             coreHintObject.SetActive(!isSales);
+            modeDescriptionText.text = isCore ? CoreModeDescription
+                : isManual ? ManualModeDescription
+                : BaseModeDescription;
             salesLevelPanel.gameObject.SetActive(isSales);
             bool useDirectTeams = UsesSalesDirectTeams();
             int levelPercent = GetSalesLevelPercent();
@@ -1363,16 +1370,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool weekdayHot = dayPanelHover != null && dayPanelHover.RangeHot;
             Color surface = WizardSkin.Surface;
             Color hover = new Color(surface.r * 0.94f, surface.g * 0.96f, surface.b, surface.a);
-            if (!weekPartFlashing)
-            {
-                MoveDayPanelColor(weekPartPanelImage, ref weekPartFrom, ref weekPartTo, ref weekPartFade,
-                    weekPart ? WizardSkin.Field : weekPartHot ? hover : surface, snap);
-            }
-            if (!weekdayFlashing)
-            {
-                MoveDayPanelColor(weekdayPanelImage, ref weekdayFrom, ref weekdayTo, ref weekdayFade,
-                    !weekPart ? WizardSkin.Field : weekdayHot ? hover : surface, snap);
-            }
+            MoveDayPanelColor(weekPartPanelImage, ref weekPartFrom, ref weekPartTo, ref weekPartFade,
+                weekPart ? WizardSkin.Field : weekPartHot ? hover : surface, snap);
+            MoveDayPanelColor(weekdayPanelImage, ref weekdayFrom, ref weekdayTo, ref weekdayFade,
+                !weekPart ? WizardSkin.Field : weekdayHot ? hover : surface, snap);
             if (weekPart) WizardSkin.SoftShadow(weekPartPanel.gameObject, 0.32f, 4f);
             else WizardSkin.NoEffects(weekPartPanel.gameObject);
             if (!weekPart) WizardSkin.SoftShadow(weekdayPanel.gameObject, 0.32f, 4f);
@@ -1398,10 +1399,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         void TickDayPanels()
         {
-            if (!weekPartFlashing)
-                AdvanceDayPanelColor(weekPartPanelImage, weekPartFrom, weekPartTo, ref weekPartFade);
-            if (!weekdayFlashing)
-                AdvanceDayPanelColor(weekdayPanelImage, weekdayFrom, weekdayTo, ref weekdayFade);
+            AdvanceDayPanelColor(weekPartPanelImage, weekPartFrom, weekPartTo, ref weekPartFade);
+            AdvanceDayPanelColor(weekdayPanelImage, weekdayFrom, weekdayTo, ref weekdayFade);
         }
 
         static void AdvanceDayPanelColor(Image image, Color from, Color to, ref float fade)
@@ -1409,58 +1408,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             if (image == null || fade >= 1f) return;
             fade += Time.unscaledDeltaTime / 0.08f;
             image.color = Color.Lerp(from, to, Mathf.Clamp01(fade));
-        }
-
-        void SelectWeekPart()
-        {
-            if (mode == PopulationGuestCalculator.SourceModeSales)
-                RejectWeekPartPanel();
-        }
-
-        void SelectWeekday()
-        {
-            if (mode != PopulationGuestCalculator.SourceModeSales)
-                RejectWeekdayPanel();
-        }
-
-        void RejectWeekPartPanel()
-        {
-            if (weekPartFlashing) return;
-            weekPartFlashing = true;
-            StartCoroutine(FlashWeekPartPanel());
-        }
-
-        IEnumerator FlashWeekPartPanel()
-        {
-            if (weekPartPanelImage != null)
-                weekPartPanelImage.color = WizardSkin.Red;
-            yield return new WaitForSecondsRealtime(0.18f);
-            weekPartFlashing = false;
-            PaintDayPanels(true);
-        }
-
-        Coroutine regionDayFlash = null;
-        void RejectWeekdayPanel()
-        {
-            if (regionDayFlash != null)
-            {
-                StopCoroutine(regionDayFlash);
-                regionDayFlash = null;
-                weekdayFlashing = false;
-                RefreshVisuals();
-            }
-            weekdayFlashing = true;
-            regionDayFlash = StartCoroutine(FlashWeekdayPanel());
-        }
-
-        IEnumerator FlashWeekdayPanel()
-        {
-            if (weekdayPanelImage != null)
-                weekdayPanelImage.color = WizardSkin.Red;
-            yield return new WaitForSecondsRealtime(0.18f);
-            weekdayFlashing = false;
-            regionDayFlash = null;
-            PaintDayPanels();
         }
 
         void Persist()
@@ -1561,20 +1508,21 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         salesModeText = salesModeButton.GetComponentInChildren<TMP_Text>();
         salesModeImage = salesModeButton.GetComponent<Image>();
 
-        TMP_Text coreHint = CreateText("CoreHint", popup,
-            "핵심고객층: 20~60대 기본, 전국 대비 3%p 이상인 0·10·70대 이상을 포함합니다",
+        // 고른 모드의 설명. 매출기반은 가게 수준 칸 제목 줄에 설명이 뜬다.
+        TMP_Text coreHint = CreateText("CoreHint", popup, BaseModeDescription,
             OverlayFontSize(13f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(coreHint.rectTransform,
             new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.73f));
         coreHintObject = coreHint.gameObject;
+        modeDescriptionText = coreHint;
 
         salesLevelPanel = CreatePanel("SalesLevelPanel", popup, WizardSkin.Field);
         SetRect(salesLevelPanel, new Vector2(0.06f, 0.545f), new Vector2(0.94f, 0.73f));
         WizardSkin.MakeRounded(salesLevelPanel.GetComponent<Image>(), 10);
 
         TMP_Text salesLevelHint = CreateText("SalesLevelHint", salesLevelPanel,
-            "우리 가게 수준 (데이터가 아니라 가정이에요)",
+            SalesModeDescription,
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(salesLevelHint.rectTransform, new Vector2(0.04f, 0.74f), new Vector2(0.96f, 0.97f));
@@ -1643,8 +1591,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         salesDirectText = salesDirectButton.GetComponentInChildren<TMP_Text>();
         salesDirectImage = salesDirectButton.GetComponent<Image>();
 
+        // 평일·주말은 매출기반이 아닐 때만 보인다. 모드 설명과 날씨 사이 가운데에 두고,
+        // 버튼 높이는 모드 버튼(0.09)과 맞춘다.
         weekPartPanel = CreatePanel("WeekPartPanel", popup, WizardSkin.Surface);
-        SetRect(weekPartPanel, new Vector2(0.06f, 0.545f), new Vector2(0.94f, 0.67f));
+        SetRect(weekPartPanel, new Vector2(0.06f, 0.455f), new Vector2(0.94f, 0.615f));
         weekPartPanelImage = weekPartPanel.GetComponent<Image>();
         WizardSkin.MakeRounded(weekPartPanelImage, 10);
         WizardSkin.NoEffects(weekPartPanel.gameObject);
@@ -1656,17 +1606,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         WizardSkin.NoEffects(weekdayPanel.gameObject);
 
         TMP_Text weekPartHint = CreateText("WeekPartHint", weekPartPanel,
-            "평일·주말 (기본·핵심고객층·직접선택 모드)",
+            "평일·주말",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(weekPartHint.rectTransform,
-            new Vector2(0.06f, 0.62f), new Vector2(0.94f, 0.92f));
+            new Vector2(0.04f, 0.68f), new Vector2(0.96f, 0.97f));
 
         string[] dayFlags = PopulationGuestCorrections.DayOfWeekFlags;
         Vector2[] dayRects =
         {
-            new Vector2(0.06f, 0.12f), new Vector2(0.48f, 0.55f),
-            new Vector2(0.52f, 0.12f), new Vector2(0.94f, 0.55f)
+            new Vector2(0.04f, 0.08f), new Vector2(0.49f, 0.64f),
+            new Vector2(0.51f, 0.08f), new Vector2(0.96f, 0.64f)
         };
         for (int i = 0; i < dayFlags.Length; i++)
         {
@@ -1674,15 +1624,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             string label = PopulationGuestCorrections.GetDayOfWeekLabel(flag);
             Button dayButton = CreateButton("Day_" + flag, weekPartPanel, label,
                 WizardSkin.Option,
-                () =>
-                {
-                    if (mode == PopulationGuestCalculator.SourceModeSales)
-                    {
-                        RejectWeekPartPanel();
-                        return;
-                    }
-                    ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags);
-                },
+                () => ToggleExclusiveFlag(flag, PopulationGuestCorrections.DayOfWeekFlags),
                 OverlayFontSize(16f));
             SetRect(dayButton.GetComponent<RectTransform>(),
                 dayRects[i * 2], dayRects[i * 2 + 1]);
@@ -1690,7 +1632,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             dayImages[i] = dayButton.GetComponent<Image>();
         }
 
-        TMP_Text regionDayHint = CreateText("RegionDayHint", weekdayPanel, "요일 (매출기반 모드)",
+        TMP_Text regionDayHint = CreateText("RegionDayHint", weekdayPanel, "요일",
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(regionDayHint.rectTransform,
@@ -1714,20 +1656,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             regionDayTexts[i] = regionDayButton.GetComponentInChildren<TMP_Text>();
             regionDayImages[i] = regionDayButton.GetComponent<Image>();
             regionDayButton.onClick.AddListener(() =>
-            {
-                if (mode != PopulationGuestCalculator.SourceModeSales)
-                {
-                    RejectWeekdayPanel();
-                    return;
-                }
-                ToggleExclusiveFlag(flag, PopulationGuestCorrections.DaejeonDayFlags);
-            });
+                ToggleExclusiveFlag(flag, PopulationGuestCorrections.DaejeonDayFlags));
         }
 
-        TimeInputPanelClick weekPartClick = weekPartPanel.gameObject.AddComponent<TimeInputPanelClick>();
-        weekPartClick.OnClick = SelectWeekPart;
-        TimeInputPanelClick weekdayClick = weekdayPanel.gameObject.AddComponent<TimeInputPanelClick>();
-        weekdayClick.OnClick = SelectWeekday;
         dayPanelHover = popup.gameObject.AddComponent<TimeInputPanelHover>();
         dayPanelHover.Slots = weekPartPanel;
         dayPanelHover.Range = weekdayPanel;
@@ -1788,7 +1719,30 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         // mode hint was set earlier at high Y — keep title/modeHint as originally placed
         SetRect(modeHint.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.89f));
 
+        // 확인 버튼 아래 빈 공간을 줄인다. 내용은 화면에서 같은 크기로 두고 창 아래쪽만 잘라 낸다.
+        TrimPopupBottom(popup, 0.115f);
+
         RefreshVisuals();
+    }
+
+    /// <summary>
+    /// 창 아래쪽 <paramref name="cut"/> 비율만큼을 잘라 냅니다. 안의 요소는 화면에서 크기와 간격이
+    /// 그대로이고, 줄어든 창은 세로 가운데에 다시 놓입니다.
+    /// </summary>
+    private static void TrimPopupBottom(RectTransform popup, float cut)
+    {
+        float keep = 1f - cut;
+        foreach (Transform child in popup)
+        {
+            if (!(child is RectTransform rect)) continue;
+            rect.anchorMin = new Vector2(rect.anchorMin.x, (rect.anchorMin.y - cut) / keep);
+            rect.anchorMax = new Vector2(rect.anchorMax.x, (rect.anchorMax.y - cut) / keep);
+        }
+
+        float height = (popup.anchorMax.y - popup.anchorMin.y) * keep;
+        float center = (popup.anchorMin.y + popup.anchorMax.y) * 0.5f;
+        popup.anchorMin = new Vector2(popup.anchorMin.x, center - height * 0.5f);
+        popup.anchorMax = new Vector2(popup.anchorMax.x, center + height * 0.5f);
     }
 
     private void ShowDirectGuestCountInput(TMP_Text valueText)
