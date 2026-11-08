@@ -155,6 +155,7 @@ namespace Simulation.Compiler
                     : 0;
             BlockEditorWizardPanel.TryGetArrivalSchedule(
                 out float arrivalDuration, out float[] arrivalWeights);
+            BlockEditorWizardPanel.TryGetExperienceDuration(out float timeLimit);
 
             CommandData arrival = new CommandData("GuestArrival")
             {
@@ -164,6 +165,7 @@ namespace Simulation.Compiler
                 totalTeamCount = salesTeamCount,
                 arrivalDurationSeconds = arrivalDuration,
                 arrivalWeights = arrivalWeights,
+                simulationTimeLimitSeconds = timeLimit,
                 allowedTeamSizes = teamSizes,
                 minTeamSize = teamSizes.Min(),
                 maxTeamSize = teamSizes.Max(),
@@ -183,8 +185,9 @@ namespace Simulation.Compiler
 
             string[] menuNames = allMenuNames;
 
-            bool cookCompress = PlayerPrefs.GetInt("WizardCookTimeCompress", 1) == 1;
-            bool eatCompress = PlayerPrefs.GetInt("WizardEatTimeCompress", 1) == 1;
+            // 시간압축은 시간대 창에서 한 번만 정하고 조리·식사 시간에 같이 적용한다.
+            bool cookCompress = BlockEditorWizardPanel.IsTimeCompressOn();
+            bool eatCompress = cookCompress;
             Dictionary<string, int> cookMinutes = LoadWizardMenuCookMinutes();
             Dictionary<string, int> eatSeconds = LoadWizardMenuEatSeconds();
             float[] menuCookTimes = new float[menuNames.Length];

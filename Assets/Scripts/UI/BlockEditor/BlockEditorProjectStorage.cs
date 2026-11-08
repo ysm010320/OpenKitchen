@@ -770,7 +770,7 @@ public static class BlockEditorProjectStorage
         yield return Key("WizardDaejeonOpenQuarter", PrefKind.Int);
         yield return Key("WizardDaejeonCloseQuarter", PrefKind.Int);
         yield return Key("WizardTimeInputMode", PrefKind.String);
-        yield return Key("WizardArrivalTimeCompress", PrefKind.Int);
+        yield return Key("WizardTimeCompress", PrefKind.Int);
         yield return Key("WizardSalesLevelPercent", PrefKind.Int);
         yield return Key("WizardSalesUseDirectTeams", PrefKind.Int);
         yield return Key("WizardSalesDirectTeams", PrefKind.Int);
@@ -780,9 +780,7 @@ public static class BlockEditorProjectStorage
         yield return Key("WizardSelectedTeamSizes", PrefKind.String);
         yield return Key("WizardSelectedMenus", PrefKind.String);
         yield return Key("WizardMenuCookTimesJson", PrefKind.String);
-        yield return Key("WizardCookTimeCompress", PrefKind.Int);
         yield return Key("WizardMenuEatTimesJson", PrefKind.String);
-        yield return Key("WizardEatTimeCompress", PrefKind.Int);
         yield return Key("WizardComplaintMessage", PrefKind.String);
 
         yield return Key("WizardTotalGuestCount", PrefKind.Int);

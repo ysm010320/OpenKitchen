@@ -60,9 +60,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string MenuEatTimeOverlayName = "MenuEatTimeOverlay";
     private const string MenuCookTimesJsonKey = "WizardMenuCookTimesJson";
     private const string MenuEatTimesJsonKey = "WizardMenuEatTimesJson";
-    private const string CookTimeCompressKey = "WizardCookTimeCompress";
-    private const string EatTimeCompressKey = "WizardEatTimeCompress";
-    private const string ArrivalTimeCompressKey = "WizardArrivalTimeCompress";
+    /// <summary>조리·식사·운영시간에 모두 적용되는 시간압축(1분=1초) 설정입니다. 시간대 창에서만 바꿉니다.</summary>
+    private const string TimeCompressKey = "WizardTimeCompress";
     private const string SalesLevelPercentKey = "WizardSalesLevelPercent";
     private const string SalesUseDirectTeamsKey = "WizardSalesUseDirectTeams";
     private const string SalesDirectTeamsKey = "WizardSalesDirectTeams";
@@ -922,7 +921,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Dictionary<string, int> savedMinutes = LoadMenuCookMinutes();
-        bool compress = PlayerPrefs.GetInt(CookTimeCompressKey, 1) == 1;
         List<TMP_InputField> inputs = new List<TMP_InputField>();
         List<string> orderedNames = new List<string>();
 
@@ -968,6 +966,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 minutes.ToString(),
                 TMP_InputField.ContentType.IntegerNumber);
             inputs.Add(input);
+            AddCompressedTimeLabel(popup, input, i, mid, MinCookMinutes, MaxCookMinutes);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
                 OverlayFontSize(14f), WizardSkin.InkSub,
@@ -976,25 +975,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
         }
 
-        Button compressButton = null;
-        void RefreshCompressVisual()
-        {
-            compressButton.GetComponentInChildren<TMP_Text>().text =
-                compress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
-            compressButton.GetComponent<Image>().color = compress
-                ? WizardSkin.Blue
-                : WizardSkin.Option;
-        }
-
-        compressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
-            WizardSkin.Option, () =>
-            {
-                compress = !compress;
-                RefreshCompressVisual();
-            }, OverlayFontSize(16f));
-        SetRect(compressButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.16f), new Vector2(0.92f, 0.26f));
-        RefreshCompressVisual();
+        TMP_Text compressNote = CreateText("CompressNote", popup,
+            $"시간압축은 시간대 창에서 정해요 (지금: {(IsTimeCompressOn() ? "켜짐 · 1분=1초" : "꺼짐 · 실제 시간")})",
+            OverlayFontSize(13f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(compressNote.rectTransform, new Vector2(0.08f, 0.17f), new Vector2(0.92f, 0.25f));
 
         Button cancel = CreateButton("Cancel", popup, "취소",
             WizardSkin.Mute, () => Destroy(overlay.gameObject),
@@ -1031,7 +1016,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 }
 
                 PlayerPrefs.SetString(MenuCookTimesJsonKey, JsonUtility.ToJson(catalog));
-                PlayerPrefs.SetInt(CookTimeCompressKey, compress ? 1 : 0);
                 PlayerPrefs.DeleteKey("WizardMenuCookTime");
                 BlockEditorProjectStorage.ScheduleAutoSave();
                 valueText.text = "조리시간 설정  ▼";
@@ -1076,7 +1060,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Dictionary<string, int> savedSeconds = LoadMenuEatSeconds();
-        bool compress = PlayerPrefs.GetInt(EatTimeCompressKey, 1) == 1;
         List<TMP_InputField> inputs = new List<TMP_InputField>();
         List<string> orderedNames = new List<string>();
 
@@ -1122,6 +1105,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 seconds.ToString(),
                 TMP_InputField.ContentType.IntegerNumber);
             inputs.Add(input);
+            AddCompressedTimeLabel(popup, input, i, mid, MinEatSeconds, MaxEatSeconds);
 
             TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
                 OverlayFontSize(14f), WizardSkin.InkSub,
@@ -1130,25 +1114,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
         }
 
-        Button compressButton = null;
-        void RefreshCompressVisual()
-        {
-            compressButton.GetComponentInChildren<TMP_Text>().text =
-                compress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
-            compressButton.GetComponent<Image>().color = compress
-                ? WizardSkin.Blue
-                : WizardSkin.Option;
-        }
-
-        compressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
-            WizardSkin.Option, () =>
-            {
-                compress = !compress;
-                RefreshCompressVisual();
-            }, OverlayFontSize(16f));
-        SetRect(compressButton.GetComponent<RectTransform>(),
-            new Vector2(0.08f, 0.16f), new Vector2(0.92f, 0.26f));
-        RefreshCompressVisual();
+        TMP_Text compressNote = CreateText("CompressNote", popup,
+            $"시간압축은 시간대 창에서 정해요 (지금: {(IsTimeCompressOn() ? "켜짐 · 1분=1초" : "꺼짐 · 실제 시간")})",
+            OverlayFontSize(13f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(compressNote.rectTransform, new Vector2(0.08f, 0.17f), new Vector2(0.92f, 0.25f));
 
         Button cancel = CreateButton("Cancel", popup, "취소",
             WizardSkin.Mute, () => Destroy(overlay.gameObject),
@@ -1185,7 +1155,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 }
 
                 PlayerPrefs.SetString(MenuEatTimesJsonKey, JsonUtility.ToJson(catalog));
-                PlayerPrefs.SetInt(EatTimeCompressKey, compress ? 1 : 0);
                 BlockEditorProjectStorage.ScheduleAutoSave();
                 valueText.text = "식사시간 설정  ▼";
                 Destroy(overlay.gameObject);
@@ -1249,7 +1218,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TMP_Text title = CreateText("Title", popup, "기본 손님수 설정", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
-        CreateLiveGuestLabel(popup, 0.90f, 0.98f);
+        CreateLiveGuestLabel(popup, 0.98f);
 
         TMP_Text modeHint = CreateText("ModeHint", popup, "모드 (하나만 선택)",
             OverlayFontSize(15f), WizardSkin.InkSub,
@@ -1845,7 +1814,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(20f), WizardSkin.Ink,
             TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.06f, 0.72f), new Vector2(0.94f, 0.92f));
-        CreateLiveGuestLabel(popup, 0.88f, 0.98f);
+        CreateLiveGuestLabel(popup, 0.98f);
 
         RectTransform inputBox = CreatePanel("Input", popup,
             WizardSkin.Field);
@@ -2019,18 +1988,16 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         RectTransform popup = CreatePanel("TimeSlotPopup", overlay,
             WizardSkin.Surface);
-        SetRect(popup, new Vector2(0.22f, 0.20f), new Vector2(0.78f, 0.80f));
+        // 시간압축 버튼과 설명 줄이 있어 창을 위아래로 늘린다.
+        SetRect(popup, new Vector2(0.22f, 0.12f), new Vector2(0.78f, 0.88f));
 
         TMP_Text title = CreateText("Title", popup, "시간대 선택", OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.98f));
-        CreateLiveGuestLabel(popup, 0.90f, 0.98f);
+        CreateLiveGuestLabel(popup, 0.98f);
 
         string inputMode = UsesHourRangeInput() ? TimeInputModeRange : TimeInputModeSlots;
         bool rangeLocked = GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales;
-        // 매출기반은 시간압축 줄이 하나 더 있어 창을 위아래로 늘린다.
-        if (!rangeLocked)
-            SetRect(popup, new Vector2(0.22f, 0.14f), new Vector2(0.78f, 0.86f));
         bool hourFlashing = false;
         TimeInputPanelHover panelHover = null;
         Color slotsFrom = WizardSkin.Surface;
@@ -2041,15 +2008,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         float rangeFade = 1f;
 
         RectTransform slotsPanel = CreatePanel("SlotsPanel", popup, WizardSkin.Surface);
-        SetRect(slotsPanel, new Vector2(0.06f, rangeLocked ? 0.50f : 0.56f), new Vector2(0.94f, 0.88f));
+        SetRect(slotsPanel, new Vector2(0.06f, 0.55f), new Vector2(0.94f, 0.88f));
         Image slotsImage = slotsPanel.GetComponent<Image>();
         WizardSkin.MakeRounded(slotsImage, 10);
         WizardSkin.NoEffects(slotsPanel.gameObject);
 
         RectTransform rangePanel = CreatePanel("RangePanel", popup, WizardSkin.Surface);
-        SetRect(rangePanel,
-            new Vector2(0.06f, rangeLocked ? 0.22f : 0.32f),
-            new Vector2(0.94f, rangeLocked ? 0.48f : 0.54f));
+        SetRect(rangePanel, new Vector2(0.06f, 0.31f), new Vector2(0.94f, 0.53f));
         Image rangeImage = rangePanel.GetComponent<Image>();
         WizardSkin.MakeRounded(rangeImage, 10);
         WizardSkin.NoEffects(rangePanel.gameObject);
@@ -2380,29 +2345,39 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         TimeInputPanelClick rangeClick = rangePanel.gameObject.AddComponent<TimeInputPanelClick>();
         rangeClick.OnClick = SelectRange;
 
-        bool arrivalCompress = PlayerPrefs.GetInt(ArrivalTimeCompressKey, 1) == 1;
-        Button arrivalCompressButton = null;
-        void RefreshArrivalCompressVisual()
+        // 시간압축은 여기서만 정하고, 조리·식사 시간과 운영시간에 모두 적용한다.
+        bool timeCompress = IsTimeCompressOn();
+        Button timeCompressButton = null;
+        void RefreshTimeCompressVisual()
         {
-            arrivalCompressButton.GetComponentInChildren<TMP_Text>().text =
-                arrivalCompress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
-            arrivalCompressButton.GetComponent<Image>().color = arrivalCompress
+            timeCompressButton.GetComponentInChildren<TMP_Text>().text =
+                timeCompress ? "* 시간압축 (1분=1초)" : "시간압축 (1분=1초)";
+            timeCompressButton.GetComponent<Image>().color = timeCompress
                 ? WizardSkin.Blue
                 : WizardSkin.Option;
         }
 
-        arrivalCompressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
+        timeCompressButton = CreateButton("Compress", popup, "시간압축 (1분=1초)",
             WizardSkin.Option, () =>
             {
-                arrivalCompress = !arrivalCompress;
-                PlayerPrefs.SetInt(ArrivalTimeCompressKey, arrivalCompress ? 1 : 0);
+                timeCompress = !timeCompress;
+                PlayerPrefs.SetInt(TimeCompressKey, timeCompress ? 1 : 0);
                 BlockEditorProjectStorage.ScheduleAutoSave();
-                RefreshArrivalCompressVisual();
+                RefreshTimeCompressVisual();
+                // 체험시간이 바뀌므로 왼쪽 위 표시도 갱신한다.
+                RefreshLiveGuestLabel();
             }, OverlayFontSize(16f));
-        SetRect(arrivalCompressButton.GetComponent<RectTransform>(),
-            new Vector2(0.06f, 0.19f), new Vector2(0.94f, 0.29f));
-        RefreshArrivalCompressVisual();
-        arrivalCompressButton.gameObject.SetActive(!rangeLocked);
+        SetRect(timeCompressButton.GetComponent<RectTransform>(),
+            new Vector2(0.06f, 0.125f), new Vector2(0.94f, 0.225f));
+        RefreshTimeCompressVisual();
+
+        TMP_Text timeCompressNote = CreateText("CompressNote", popup,
+            rangeLocked
+                ? "1분을 1초로 줄여 진행해요. 조리·식사 시간에 적용돼요. 끄면 실제 시간 그대로예요."
+                : "1분을 1초로 줄여 진행해요. 조리·식사 시간과 운영시간에 적용돼요. 운영시간이 다 지나야 끝나요. 끄면 실제 시간 그대로예요.",
+            OverlayFontSize(13f), WizardSkin.InkSub,
+            TextAlignmentOptions.TopLeft, FontStyles.Normal);
+        SetRect(timeCompressNote.rectTransform, new Vector2(0.07f, 0.235f), new Vector2(0.93f, 0.305f));
 
         Button close = CreateButton("Close", popup, "확인",
             WizardSkin.Blue, () =>
@@ -2411,7 +2386,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 if (currentStep == 0) RefreshCurrentStep();
             }, OverlayFontSize(18f));
         SetRect(close.GetComponent<RectTransform>(),
-            new Vector2(0.30f, 0.05f), new Vector2(0.70f, 0.16f));
+            new Vector2(0.30f, 0.03f), new Vector2(0.70f, 0.115f));
 
         PaintModePanels(true);
         PersistAndRefresh();
@@ -2575,13 +2550,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     /// <summary>손님 수에 영향을 주는 창의 왼쪽 위에 적용될 손님 수를 실시간으로 보여 줍니다.</summary>
-    private void CreateLiveGuestLabel(RectTransform popup, float bottom, float top)
+    private void CreateLiveGuestLabel(RectTransform popup, float top)
     {
         manualGuestPreview = -1;
+        // 손님 수 아래에 체험시간을 같은 양식으로 한 줄 더 보여 준다.
         liveGuestText = CreateText("LiveGuestCount", popup, FormatLiveGuestLabel(),
             OverlayFontSize(17f), WizardSkin.Blue,
-            TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        SetRect(liveGuestText.rectTransform, new Vector2(0.03f, bottom), new Vector2(0.34f, top));
+            TextAlignmentOptions.TopLeft, FontStyles.Bold);
+        SetRect(liveGuestText.rectTransform, new Vector2(0.03f, top - 0.10f), new Vector2(0.36f, top));
         liveGuestText.raycastTarget = false;
     }
 
@@ -2596,6 +2572,50 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     private string FormatLiveGuestLabel()
+    {
+        return FormatLiveGuestCount() + "\n" + FormatExperienceLabel();
+    }
+
+    /// <summary>시뮬레이션에서 체험하는 시간입니다. 매출기반은 운영시간이고, 명 단위 모드는 제한이 없습니다.</summary>
+    private static string FormatExperienceLabel()
+    {
+        if (!TryGetExperienceDuration(out float duration))
+            return "체험시간 제한 없음";
+
+        // 압축(1분=1초)을 켜면 숫자는 그대로 두고 단위만 초로 바뀐다. 예: 30분 → 30초
+        return IsTimeCompressOn()
+            ? $"체험시간 {Mathf.RoundToInt(duration):N0}초"
+            : $"체험시간 {Mathf.RoundToInt(duration / 60f):N0}분";
+    }
+
+    /// <summary>시간압축이 켜져 있으면 입력한 분을 시뮬레이션에서 걸리는 시간으로 바꿔 메뉴 옆에 보여 줍니다.</summary>
+    private void AddCompressedTimeLabel(RectTransform popup, TMP_InputField input,
+        int index, float mid, int min, int max)
+    {
+        TMP_Text label = CreateText($"SimTime_{index}", popup, string.Empty,
+            OverlayFontSize(14f), WizardSkin.Blue,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        SetRect(label.rectTransform,
+            new Vector2(0.80f, mid - 0.028f), new Vector2(0.98f, mid + 0.028f));
+        label.raycastTarget = false;
+
+        void Refresh(string text)
+        {
+            if (!IsTimeCompressOn())
+            {
+                label.text = string.Empty;
+                return;
+            }
+            int value = Mathf.Clamp(ParseNumber(text, min), min, max);
+            // 압축을 켜면 입력한 분이 같은 숫자의 초가 된다.
+            label.text = $"체험 {value:N0}초";
+        }
+
+        input.onValueChanged.AddListener(Refresh);
+        Refresh(input.text);
+    }
+
+    private string FormatLiveGuestCount()
     {
         if (manualGuestPreview >= 0)
             return $"손님 {CalculateManualAppliedGuests(manualGuestPreview):N0}명";
@@ -2629,6 +2649,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             PopulationGuestCalculator.ManualGuestsUpperBound);
     }
 
+    /// <summary>시간압축(1분=1초)이 켜져 있는지입니다. 조리·식사·운영시간에 모두 적용됩니다.</summary>
+    public static bool IsTimeCompressOn()
+    {
+        return PlayerPrefs.GetInt(TimeCompressKey, 1) == 1;
+    }
+
     private static string GetSpawnIntervalDescription()
     {
         return GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales
@@ -2642,15 +2668,38 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     /// </summary>
     public static bool TryGetArrivalSchedule(out float durationSeconds, out float[] weights)
     {
-        durationSeconds = 0f;
         weights = null;
-        if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales ||
-            PlayerPrefs.GetString(SpawnIntervalValueKey, string.Empty) != AutoArrivalOption)
+        if (PlayerPrefs.GetString(SpawnIntervalValueKey, string.Empty) != AutoArrivalOption ||
+            !TryGetExperienceDuration(out durationSeconds, out int[] quarters))
+        {
+            durationSeconds = 0f;
+            return false;
+        }
+
+        weights = CustomerCalc.GetArrivalWeights(
+            BlockEditorPopulationConnector.CurrentCustomerModel,
+            CustomerCalc.BaekbanCode, GetSalesDays(LoadGuestCorrectionFlags()), quarters);
+        return true;
+    }
+
+    /// <summary>
+    /// 매출기반 모드의 체험시간(운영시간)입니다. 다음 팀 간격과 상관없이 정해지고,
+    /// 시뮬레이션은 손님이 일찍 다 나가도 이 시간이 끝날 때까지 진행합니다.
+    /// </summary>
+    public static bool TryGetExperienceDuration(out float durationSeconds)
+    {
+        return TryGetExperienceDuration(out durationSeconds, out _);
+    }
+
+    private static bool TryGetExperienceDuration(out float durationSeconds, out int[] quarters)
+    {
+        durationSeconds = 0f;
+        quarters = null;
+        if (GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales)
             return false;
 
         EnsureDefaultTimeSlotFlag();
         HashSet<string> flags = LoadGuestCorrectionFlags();
-        int[] quarters;
         if (UsesHourRangeInput())
         {
             if (!TryGetSavedHourRange(out int openQuarter, out int closeQuarter))
@@ -2665,13 +2714,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             quarters = CustomerCalc.GetQuartersForBands(GetSlotBands(flags));
         }
 
-        float secondsPerQuarter = PlayerPrefs.GetInt(ArrivalTimeCompressKey, 1) == 1
+        float secondsPerQuarter = IsTimeCompressOn()
             ? SecondsPerQuarterCompressed
             : SecondsPerQuarterRealTime;
         durationSeconds = quarters.Length * secondsPerQuarter;
-        weights = CustomerCalc.GetArrivalWeights(
-            BlockEditorPopulationConnector.CurrentCustomerModel,
-            CustomerCalc.BaekbanCode, GetSalesDays(flags), quarters);
         return durationSeconds > 0f;
     }
 
@@ -2870,7 +2916,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
-        CreateLiveGuestLabel(popup, 0.84f, 0.94f);
+        CreateLiveGuestLabel(popup, 0.95f);
 
         for (int i = 1; i <= 6; i++)
         {

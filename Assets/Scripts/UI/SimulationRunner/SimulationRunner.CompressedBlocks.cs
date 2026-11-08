@@ -63,7 +63,16 @@ namespace Simulation
             {
                 arrivalTimes = BuildArrivalTimes(
                     plannedTeamSizes.Count, cmd.arrivalDurationSeconds, cmd.arrivalWeights);
-                StartCoroutine(EndSimulationAtTimeLimit(cmd.arrivalDurationSeconds));
+            }
+
+            // 매출기반은 손님이 일찍 다 나가도 운영시간을 다 채운 뒤에 끝납니다.
+            float timeLimit = cmd.simulationTimeLimitSeconds > 0f
+                ? cmd.simulationTimeLimitSeconds
+                : scheduledArrival ? cmd.arrivalDurationSeconds : 0f;
+            if (timeLimit > 0f)
+            {
+                simulationTimeLimitActive = true;
+                StartCoroutine(EndSimulationAtTimeLimit(timeLimit));
             }
 
             expectedTableOrderCount = 0;

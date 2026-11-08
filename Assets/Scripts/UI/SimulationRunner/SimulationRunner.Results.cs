@@ -35,6 +35,8 @@ namespace Simulation
         private int resultArrivedGuestCount;
         private bool resultEndedByTimeLimit;
         private bool simulationResultFinishing;
+        // 운영시간 제한이 있으면 손님이 다 나가도 끝내지 않고 시간이 끝날 때 끝냅니다.
+        private bool simulationTimeLimitActive;
         // 시뮬레이션이 실제로 시작된 Time.time 값. 결과 저장 시점과의 차이로
         // 플레이 시간을 계산합니다.
         private float simulationStartTime = -1f;
@@ -53,6 +55,7 @@ namespace Simulation
             resultArrivedGuestCount = 0;
             resultEndedByTimeLimit = false;
             simulationResultFinishing = false;
+            simulationTimeLimitActive = false;
             foreach (CommandData command in commands)
             {
                 if (command == null) continue;

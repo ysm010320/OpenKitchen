@@ -86,8 +86,10 @@ namespace Simulation.Compiler
         public int teamCount;
         /// <summary>0보다 크면 인원 대신 이 팀 수만큼 입장시킵니다. 매출기반 모드에서 씁니다.</summary>
         public int totalTeamCount;
-        /// <summary>0보다 크면 이 시간 동안 시간대 비율로 입장시키고, 시간이 끝나면 시뮬레이션을 끝냅니다.</summary>
+        /// <summary>0보다 크면 이 시간 동안 시간대 비율로 입장시킵니다. 시간대별 자동일 때만 씁니다.</summary>
         public float arrivalDurationSeconds;
+        /// <summary>0보다 크면 이 시간이 다 지나야 시뮬레이션이 끝납니다. 매출기반 모드의 운영시간입니다.</summary>
+        public float simulationTimeLimitSeconds;
         /// <summary>입장 시간을 같은 길이로 나눈 칸별 비중입니다. 비어 있으면 고르게 나눕니다.</summary>
         public float[] arrivalWeights;
         public int minTeamSize;
