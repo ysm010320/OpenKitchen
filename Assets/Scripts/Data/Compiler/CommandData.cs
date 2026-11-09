@@ -90,6 +90,8 @@ namespace Simulation.Compiler
         public float arrivalDurationSeconds;
         /// <summary>0보다 크면 이 시간이 다 지나야 시뮬레이션이 끝납니다. 매출기반 모드의 운영시간입니다.</summary>
         public float simulationTimeLimitSeconds;
+        /// <summary>0보다 크면 줄에 선 손님이 이 시간(초) 안에 자리를 못 받을 때 돌아갑니다. 위저드 2단계 손님 대기시간입니다.</summary>
+        public float guestMaxWaitSeconds;
         /// <summary>입장 시간을 같은 길이로 나눈 칸별 비중입니다. 비어 있으면 고르게 나눕니다.</summary>
         public float[] arrivalWeights;
         public int minTeamSize;

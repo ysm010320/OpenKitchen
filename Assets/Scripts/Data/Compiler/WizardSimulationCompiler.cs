@@ -145,8 +145,9 @@ namespace Simulation.Compiler
                 totalGuests = Mathf.Max(PopulationGuestCalculator.GetMinimumGuests(), PlayerPrefs.GetInt(
                     "WizardTotalGuestCount", guestCalculation.GuestCount));
             }
-            float maxInterval = Mathf.Clamp(
-                PlayerPrefs.GetFloat("WizardSpawnInterval", 8f), 1f, 30f);
+            // 다음 팀 간격(시뮬레이션 초): 랜덤이면 범위 안에서, 아니면 정확히 그 간격.
+            BlockEditorWizardPanel.GetTeamIntervalRange(
+                out float minTeamIntervalSeconds, out float maxTeamIntervalSeconds);
             int[] teamSizes = ParseTeamSizes();
             int salesTeamCount =
                 sourceMode == PopulationGuestCalculator.SourceModeSales &&
@@ -156,6 +157,14 @@ namespace Simulation.Compiler
             BlockEditorWizardPanel.TryGetArrivalSchedule(
                 out float arrivalDuration, out float[] arrivalWeights);
             BlockEditorWizardPanel.TryGetExperienceDuration(out float timeLimit);
+            // 손님 대기시간(분). 시간압축을 켜면 1분=1초다.
+            int waitMinutes = BlockEditorWizardPanel.UsesGuestWaitDirect()
+                ? BlockEditorWizardPanel.GetGuestWaitDirectMinutes()
+                : Mathf.Max(1, ParseNumber(
+                    ReadValue(1, 2, BlockEditorWizardPanel.GuestWaitTimeDefault), 30));
+            float guestMaxWaitSeconds = BlockEditorWizardPanel.IsTimeCompressOn()
+                ? waitMinutes
+                : waitMinutes * 60f;
 
             CommandData arrival = new CommandData("GuestArrival")
             {
@@ -166,11 +175,12 @@ namespace Simulation.Compiler
                 arrivalDurationSeconds = arrivalDuration,
                 arrivalWeights = arrivalWeights,
                 simulationTimeLimitSeconds = timeLimit,
+                guestMaxWaitSeconds = guestMaxWaitSeconds,
                 allowedTeamSizes = teamSizes,
                 minTeamSize = teamSizes.Min(),
                 maxTeamSize = teamSizes.Max(),
-                teamInterval = Mathf.Max(0.5f, maxInterval * 0.5f),
-                maxTeamInterval = maxInterval
+                teamInterval = minTeamIntervalSeconds,
+                maxTeamInterval = maxTeamIntervalSeconds
             };
 
             string[] savedMenus = BlockEditorRestaurantProfile.GetSavedSimulationMenuOptions();

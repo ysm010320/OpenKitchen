@@ -18,8 +18,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private static readonly string[] StepTitles =
     {
         "전체 손님 설정",
-        "착석 및 결제방식",
-        "조리 및 주문방식",
+        "주문 및 결제방식",
+        "조리 설정",
         "서빙 및 식사 설정",
         "돌발상황 설정"
     };
@@ -27,7 +27,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private static readonly string[] StepDescriptions =
     {
         "왼쪽에서 지역을 고르면 손님 수를 계산해요.",
-        "입장한 손님을 빈 테이블에 자동으로 배정해요.",
+        "주문·결제 방식과 손님이 줄에서 기다리는 시간을 정해요.",
         "메뉴별 조리시간을 확인해요.",
         "음식을 서빙한 뒤 손님이 식사하는 시간을 정해요.",
         "음식 지연 불만의 발생 확률과 제한 시간을 정해요."
@@ -115,6 +115,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private TMP_Text cardTitle;
     private TMP_Text cardDescription;
     private TMP_Text liveGuestText;
+    // 팀 크기 창처럼 체험시간과 상관없는 창에서는 손님 수만 보여 준다.
+    private bool liveGuestShowsExperience = true;
     /// <summary>직접 입력 창에서 아직 적용하지 않은 값입니다. 입력 중이 아니면 -1입니다.</summary>
     private int manualGuestPreview = -1;
     private TMP_Text populationResultText;
@@ -291,7 +293,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private static readonly string[] StepperNames =
     {
-        "전체 손님", "착석 · 결제", "조리 · 주문", "서빙 · 식사", "돌발상황"
+        "전체 손님", "주문 · 결제", "조리", "서빙 · 식사", "돌발상황"
     };
 
     private void BuildStepper(RectTransform parent)
@@ -544,20 +546,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     populationRow,
                     new[] { "시간대", "시간대 선택" },
                     new[] { "팀 크기 복수 선택", "1명", "2명", "3명", "4명", "5명", "6명" },
+                    // 매출기반은 데이터 기반 선택지(시간대별 자동, 평균 간격)와 직접 입력,
+                    // 명 단위 모드는 직접 입력만 둔다.
                     rowSourceMode == PopulationGuestCalculator.SourceModeSales
-                        ? new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초", AutoArrivalOption }
-                        : new[] { "다음 팀 최대 간격", "1초", "3초", "5초", "8초", "10초", "15초", "20초", "25초", "30초" }
+                        ? new[] { SpawnIntervalLabel, AutoArrivalOption, AverageIntervalOption }
+                        : new[] { SpawnIntervalLabel, SpawnDirectOption }
                 };
             case 1:
+                // 착석은 항상 빈 테이블 자동 착석이라 설정에서 뺐다. 그 자리에 3단계의 주문 방식을 옮겼다.
                 return new List<string[]> {
-                    new[] { "착석 방식", "빈 테이블을 찾아 자동 착석" },
-                    new[] { "결제 방식" }
+                    new[] { "주문 방식" },
+                    new[] { "결제 방식" },
+                    GuestWaitTimeRow
                 };
             case 2:
                 return new List<string[]> {
                     new[] { "조리시간", "조리시간 설정" },
-                    new[] { "조리 방식" },
-                    new[] { "주문 방식" }
+                    new[] { "조리 방식" }
                 };
             case 3:
                 return new List<string[]> {
@@ -597,10 +602,36 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return string.Join(" ", parts);
     }
 
+    private const string GuestWaitTimeLabel = "손님 대기시간";
+    public const string GuestWaitTimeDefault = "30분";
+    private static readonly string[] GuestWaitTimeRow =
+        { GuestWaitTimeLabel, "5분", "10분", "15분", "20분", "30분", "45분", "60분", "90분", "120분" };
+
+    // 직접 입력한 대기시간(분)과, 직접 입력을 쓰는지 여부. 고른 값(예: 30분)은 행 값 키에 따로 남는다.
+    public const string GuestWaitUseDirectKey = "WizardGuestWaitUseDirect";
+    public const string GuestWaitDirectMinutesKey = "WizardGuestWaitDirectMinutes";
+
+    // 처음에는 직접 입력(30분)으로 시작한다. 정해진 값을 고르면 꺼진다.
+    public static bool UsesGuestWaitDirect() => PlayerPrefs.GetInt(GuestWaitUseDirectKey, 1) == 1;
+
+    public static int GetGuestWaitDirectMinutes() =>
+        Mathf.Clamp(PlayerPrefs.GetInt(GuestWaitDirectMinutesKey, 30), 1, 1440);
+
+    /// <summary>설정 줄에 보일 대기시간. 직접 입력이면 "1시간 15분"처럼 보인다.</summary>
+    private static string FormatGuestWaitValue(string optionValue) =>
+        UsesGuestWaitDirect() ? FormatDuration(GetGuestWaitDirectMinutes() * 60) : optionValue;
+
+    private static string GetGuestWaitTimeDescription()
+    {
+        return "줄에 선 손님이 이 시간 안에 자리를 못 받으면 돌아가요. " +
+               (IsTimeCompressOn()
+                   ? "지금 시간압축이 켜져 있어서 1분=1초로 진행해요. (예: 30분 → 30초)"
+                   : "지금 시간압축이 꺼져 있어서 실제 시간 그대로 기다려요.") +
+               "\n직접 입력: 시간 0~24, 분 0~59 (최소 1분, 최대 24시간)";
+    }
+
     private static string GuideForSelectedOption(string option)
     {
-        if (option == "빈 테이블을 찾아 자동 착석")
-            return StepDescriptions[1];
         if (option == "조리시간 설정")
             return StepDescriptions[2];
         return null;
@@ -630,7 +661,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             isBaseGuestRow || isTimeSlotRow || isTeamMultiSelect ||
             isMenuCookTime || isMenuEatTime ||
             isComplaintMessage ||
-            label == "착석 방식" || isEmptySelection ||
+            isEmptySelection ||
             label == "대상 손님" || label == "불만 유형";
         string[] options = isEmptySelection
             ? Array.Empty<string>()
@@ -722,9 +753,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             string valueKey = key + "_Value";
             string savedValue = PlayerPrefs.GetString(valueKey, string.Empty);
             int fallbackIndex = 0;
-            if (label == "다음 팀 최대 간격")
+            if (label == SpawnIntervalLabel)
             {
-                int defaultIdx = Array.IndexOf(options, "8초");
+                // 예전에 저장된 "8초" 같은 값은 목록에 없으니 평균 간격으로 연다.
+                int defaultIdx = Array.IndexOf(options, AverageIntervalOption);
                 fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
             }
             else if (label == "제한 시간")
@@ -735,6 +767,11 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             else if (label == "발생 확률")
             {
                 int defaultIdx = Array.IndexOf(options, "20%");
+                fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
+            }
+            else if (label == GuestWaitTimeLabel)
+            {
+                int defaultIdx = Array.IndexOf(options, GuestWaitTimeDefault);
                 fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
             }
 
@@ -751,20 +788,43 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     Mathf.Max(0, options.Length - 1));
             }
 
+            // 직접 입력 줄이 있는 문항(손님 대기시간, 다음 팀 간격)
+            string directUseKey = label == GuestWaitTimeLabel ? GuestWaitUseDirectKey
+                : label == SpawnIntervalLabel ? SpawnUseDirectKey
+                : null;
+            string directMinutesKey = label == GuestWaitTimeLabel ? GuestWaitDirectMinutesKey
+                : label == SpawnIntervalLabel ? SpawnDirectMinutesKey
+                : null;
+            string RowDisplay() => label == GuestWaitTimeLabel ? FormatGuestWaitValue(options[selectedIndex])
+                : label == SpawnIntervalLabel ? FormatSpawnIntervalValue(options[selectedIndex])
+                : options[selectedIndex];
+            // 창이 열려 있는 동안 불러오기·지역 데이터 도착으로 줄이 다시 만들어졌으면
+            // 이 줄은 이미 없으니, 지금 보이는 줄을 다시 그린다.
+            void ShowRowValue()
+            {
+                if (valueText != null)
+                    valueText.text = RowDisplay() + "  ▼";
+                else
+                    RefreshCurrentStep();
+            }
+
             Action<int> applySelection = newIndex =>
             {
                 selectedIndex = (newIndex + options.Length) % options.Length;
-                valueText.text = options[selectedIndex] + "  ▼";
+                // 정해진 값을 고르면(−/+ 포함) 직접 입력은 꺼진다.
+                if (directUseKey != null)
+                    PlayerPrefs.SetInt(directUseKey, 0);
                 PlayerPrefs.SetInt(key, selectedIndex);
                 PlayerPrefs.SetString(key + "_Value", options[selectedIndex]);
                 if (isComplaintMessage)
                     PlayerPrefs.SetString("WizardComplaintMessage", options[selectedIndex]);
+                ShowRowValue();
                 ApplySelectedOptionGuide(options[selectedIndex]);
                 BlockEditorProjectStorage.ScheduleAutoSave();
                 if (currentStep == 0) UpdatePopulationCalculation();
             };
 
-            valueText.text = options[selectedIndex] + "  ▼";
+            valueText.text = RowDisplay() + "  ▼";
             string selectedValue = options[selectedIndex];
             if (PlayerPrefs.GetString(valueKey, string.Empty) != selectedValue)
                 PlayerPrefs.SetString(valueKey, selectedValue);
@@ -772,17 +832,76 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 PlayerPrefs.GetString("WizardComplaintMessage", string.Empty) != selectedValue)
                 PlayerPrefs.SetString("WizardComplaintMessage", selectedValue);
             ApplySelectedOptionGuide(selectedValue);
-            minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
-            plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
+            DirectTimeInput direct = directUseKey == null ? null : new DirectTimeInput
+            {
+                IsActive = label == SpawnIntervalLabel
+                    ? (Func<bool>)UsesSpawnDirect
+                    : UsesGuestWaitDirect,
+                GetMinutes = label == GuestWaitTimeLabel
+                    ? (Func<int>)GetGuestWaitDirectMinutes
+                    : GetSpawnDirectMinutes,
+                SetMinutes = minutes =>
+                {
+                    PlayerPrefs.SetInt(directUseKey, 1);
+                    PlayerPrefs.SetInt(directMinutesKey, minutes);
+                    ShowRowValue();
+                    BlockEditorProjectStorage.ScheduleAutoSave();
+                },
+                Min = MinCookMinutes,
+                Max = MaxCookMinutes
+            };
+            string livePrefix = label == GuestWaitTimeLabel ? "대기시간 "
+                : label == SpawnIntervalLabel ? "간격 "
+                : null;
+            // 다음 팀 간격: 랜덤 여부 체크 상자. 시간대별 자동일 때는 쓰이지 않아 잠근다.
+            SelectionToggle toggle = label != SpawnIntervalLabel ? null : new SelectionToggle
+            {
+                Label = "그 시간 안에서 랜덤하게 (끄면 정확히 그 간격마다)",
+                Get = IsSpawnRandom,
+                Set = on =>
+                {
+                    PlayerPrefs.SetInt(SpawnRandomKey, on ? 1 : 0);
+                    ShowRowValue();
+                    BlockEditorProjectStorage.ScheduleAutoSave();
+                },
+                Enabled = () => UsesSpawnDirect() || options[selectedIndex] != AutoArrivalOption
+            };
+            // 명 단위 모드의 다음 팀 간격은 직접 입력만 있어서 선택 버튼 없이 연다.
+            string[] popupOptions = label == SpawnIntervalLabel &&
+                                    GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales
+                ? Array.Empty<string>()
+                : options;
             valueButton.onClick.AddListener(() => ShowSelectionPanel(
                 label,
-                options,
+                popupOptions,
                 selectedIndex,
                 applySelection,
-                label == "다음 팀 최대 간격" ? GetSpawnIntervalDescription() : null));
-            bool adjustable = options.Length > 1;
-            minusButton.interactable = adjustable;
-            plusButton.interactable = adjustable;
+                label == SpawnIntervalLabel ? GetSpawnIntervalDescription()
+                    : label == GuestWaitTimeLabel ? GetGuestWaitTimeDescription()
+                    : null,
+                direct,
+                livePrefix != null ? () => livePrefix + RowDisplay() : (Func<string>)null,
+                label == SpawnIntervalLabel ? FormatSpawnIntervalOption : (Func<string, string>)null,
+                toggle));
+            if (direct != null)
+            {
+                // 직접 입력이 있는 문항의 −/+는 직접 입력 시간만 1분씩 조절한다(누르고 있으면 점점 빠르게).
+                // 누르면 직접 입력이 켜진다.
+                void StepDirect(int delta)
+                {
+                    direct.SetMinutes(Mathf.Clamp(direct.GetMinutes() + delta, direct.Min, direct.Max));
+                }
+                minusButton.gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(-step);
+                plusButton.gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(step);
+            }
+            else
+            {
+                minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
+                plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
+                bool adjustable = options.Length > 1;
+                minusButton.interactable = adjustable;
+                plusButton.interactable = adjustable;
+            }
         }
 
         if (isBaseGuestRow)
@@ -867,28 +986,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             .ToArray();
     }
 
+    /// <summary>선택지가 아직 없는 문항(조리 방식·주문 방식)의 창. 선택 창과 같은 빈 창을 띄운다.</summary>
     private void ShowPlainTitlePopup(string title)
     {
-        CloseWizardModals();
-
-        RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
-            new Color(0.05f, 0.08f, 0.13f, 0.72f));
-        Stretch(overlay, 0f, 0f, 0f, 0f);
-        overlay.SetAsLastSibling();
-
-        Button backdrop = overlay.gameObject.AddComponent<Button>();
-        backdrop.targetGraphic = overlay.GetComponent<Image>();
-        backdrop.transition = Selectable.Transition.None;
-        backdrop.onClick.AddListener(() => Destroy(overlay.gameObject));
-
-        RectTransform popup = CreatePanel("PlainTitlePopup", overlay, WizardSkin.Surface);
-        SetRect(popup, new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f));
-        Button popupBlock = popup.gameObject.AddComponent<Button>();
-        popupBlock.targetGraphic = popup.GetComponent<Image>();
-        popupBlock.transition = Selectable.Transition.None;
-        TMP_Text titleText = CreateText("Title", popup, title, OverlayFontSize(22f),
-            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(titleText.rectTransform, new Vector2(0.05f, 0.88f), new Vector2(0.95f, 0.97f));
+        ShowSelectionPanel(title, Array.Empty<string>(), 0, _ => { });
     }
 
     private void ShowMenuCookTimePanel(TMP_Text valueText)
@@ -2429,9 +2530,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     /// <summary>손님 수에 영향을 주는 창의 왼쪽 위에 적용될 손님 수를 실시간으로 보여 줍니다.</summary>
-    private void CreateLiveGuestLabel(RectTransform popup, float top)
+    private void CreateLiveGuestLabel(RectTransform popup, float top, bool showExperience = true)
     {
         manualGuestPreview = -1;
+        liveGuestShowsExperience = showExperience;
         // 손님 수 아래에 체험시간을 같은 양식으로 한 줄 더 보여 준다.
         liveGuestText = CreateText("LiveGuestCount", popup, FormatLiveGuestLabel(),
             OverlayFontSize(17f), WizardSkin.Blue,
@@ -2452,7 +2554,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     private string FormatLiveGuestLabel()
     {
-        return FormatLiveGuestCount() + "\n" + FormatExperienceLabel();
+        return liveGuestShowsExperience
+            ? FormatLiveGuestCount() + "\n" + FormatExperienceLabel()
+            : FormatLiveGuestCount();
     }
 
     /// <summary>시뮬레이션에서 체험하는 시간입니다. 매출기반은 운영시간이고, 명 단위 모드는 제한이 없습니다.</summary>
@@ -2592,15 +2696,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
     /// <summary>두 자리 숫자 입력칸. 최대값을 넘게 치면 바로 최대값으로 바꾼다.</summary>
     private TMP_InputField CreateMenuTimeInput(RectTransform row, string name, int value,
-        int maxValue, float left, float right)
+        int maxValue, float left, float right, bool fillHeight = false)
     {
         RectTransform inputBox = CreatePanel(name, row, WizardSkin.Surface);
         WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
         WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
-        inputBox.anchorMin = new Vector2(left, 0.5f);
-        inputBox.anchorMax = new Vector2(right, 0.5f);
-        inputBox.offsetMin = new Vector2(0f, -MenuTimeInputHeight * 0.5f);
-        inputBox.offsetMax = new Vector2(0f, MenuTimeInputHeight * 0.5f);
+        if (fillHeight)
+        {
+            // 줄 높이를 꽉 채운다. 선택 창에서는 옆 버튼과 위아래가 같아진다.
+            SetRect(inputBox, new Vector2(left, 0f), new Vector2(right, 1f));
+        }
+        else
+        {
+            inputBox.anchorMin = new Vector2(left, 0.5f);
+            inputBox.anchorMax = new Vector2(right, 0.5f);
+            inputBox.offsetMin = new Vector2(0f, -MenuTimeInputHeight * 0.5f);
+            inputBox.offsetMax = new Vector2(0f, MenuTimeInputHeight * 0.5f);
+        }
         TMP_Text inputLabel = CreateText("Text", inputBox, value.ToString(),
             OverlayFontSize(16f), new Color32(40, 40, 45, 255),
             TextAlignmentOptions.Center, FontStyles.Normal);
@@ -2618,11 +2730,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return input;
     }
 
-    private void CreateMenuTimeUnit(RectTransform row, string name, string unit, float left, float right)
+    private void CreateMenuTimeUnit(RectTransform row, string name, string unit, float left, float right,
+        TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
     {
         TMP_Text unitText = CreateText(name, row, unit,
             OverlayFontSize(14f), WizardSkin.InkSub,
-            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+            alignment, FontStyles.Normal);
         SetRect(unitText.rectTransform, new Vector2(left, 0f), new Vector2(right, 1f));
     }
 
@@ -2756,11 +2869,129 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return PlayerPrefs.GetInt(TimeCompressKey, 1) == 1;
     }
 
+    private const string SpawnIntervalLabel = "다음 팀 간격";
+    private const string AverageIntervalOption = "평균 간격";
+    // 명 단위 모드의 다음 팀 간격은 직접 입력 하나뿐이라, 행 값으로 이 글자를 저장한다.
+    private const string SpawnDirectOption = "직접 입력";
+    public const string SpawnUseDirectKey = "WizardSpawnUseDirect";
+    public const string SpawnDirectMinutesKey = "WizardSpawnDirectMinutes";
+    public const string SpawnRandomKey = "WizardSpawnRandom";
+
     private static string GetSpawnIntervalDescription()
     {
-        return GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales
-            ? $"{AutoArrivalOption}: 운영시간 동안 손님 많은 시간대에 더 몰리게 입장해요. 시간압축은 시간대 창에서 정해요."
-            : $"{AutoArrivalOption}은 매출기반 모드에서만 고를 수 있어요.";
+        bool sales = GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales;
+        string choices = sales
+            ? $"평균 간격: 운영시간 ÷ 계산된 팀 수예요. {AutoArrivalOption}: 손님 많은 시간대에 더 몰리게 들어와요."
+            : "다음 팀이 들어오는 간격을 직접 정해요.";
+        return choices +
+               (IsTimeCompressOn() ? " 시간압축이 켜져 있어서 1분=1초로 진행해요." : string.Empty) +
+               "\n직접 입력: 시간 0~24, 분 0~59 (최소 1분, 최대 24시간)";
+    }
+
+    /// <summary>
+    /// 다음 팀 간격을 직접 입력한 값으로 쓰는지. 명 단위 모드는 직접 입력뿐이라 항상 true이고,
+    /// 매출기반도 처음에는 직접 입력으로 시작한다(시간대별 자동·평균 간격을 고르면 꺼진다).
+    /// </summary>
+    public static bool UsesSpawnDirect() =>
+        GetGuestSourceMode() != PopulationGuestCalculator.SourceModeSales ||
+        PlayerPrefs.GetInt(SpawnUseDirectKey, 1) == 1;
+
+    /// <summary>다음 팀 간격을 그 시간 안에서 랜덤하게 할지(기본), 정확히 그 간격마다 할지.</summary>
+    public static bool IsSpawnRandom() => PlayerPrefs.GetInt(SpawnRandomKey, 1) == 1;
+
+    /// <summary>
+    /// 시뮬레이션에서 다음 팀을 기다리는 시간의 범위(초).
+    /// 랜덤이면 0~간격 사이, 평균 간격이면 평균이 그대로 남게 0~평균의 2배 사이. 랜덤을 끄면 정확히 그 간격.
+    /// </summary>
+    public static void GetTeamIntervalRange(out float minSeconds, out float maxSeconds)
+    {
+        float seconds = GetTeamIntervalSimSeconds();
+        if (!IsSpawnRandom())
+        {
+            minSeconds = maxSeconds = seconds;
+            return;
+        }
+        minSeconds = 0f;
+        maxSeconds = UsesSpawnDirect() ? seconds : seconds * 2f;
+    }
+
+    /// <summary>직접 입력한 다음 팀 간격(분). 아직 안 넣었으면 지금 평균 간격을 반올림한 값으로 시작한다.</summary>
+    public static int GetSpawnDirectMinutes() => Mathf.Clamp(
+        PlayerPrefs.GetInt(SpawnDirectMinutesKey, Mathf.RoundToInt(GetAverageIntervalMinutes())),
+        MinCookMinutes, MaxCookMinutes);
+
+    /// <summary>
+    /// 평균 간격의 기준 시간(실제 분). 매출기반은 운영시간,
+    /// 명 단위 모드는 고른 시간대 길이이고 종일(또는 아무것도 안 고름)은 기본 운영시간이다.
+    /// 명 단위 모드는 이 시간에 끝나지 않는다. 손님이 들어오는 빠르기에만 쓴다.
+    /// </summary>
+    private static int GetIntervalBasisMinutes()
+    {
+        if (TryGetExperienceDuration(out _, out int[] salesQuarters))
+            return salesQuarters.Length * 15;
+
+        EnsureDefaultTimeSlotFlag();
+        bool[] bands = GetSlotBands(LoadGuestCorrectionFlags());
+        int[] quarters = bands.All(band => band)
+            ? CustomerCalc.GetQuartersForHours(DefaultOpenQuarter, DefaultCloseQuarter)
+            : CustomerCalc.GetQuartersForBands(bands);
+        return quarters.Length * 15;
+    }
+
+    /// <summary>예상 팀 수. 매출기반은 계산된 팀 수, 명 단위 모드는 손님 수 ÷ 고른 팀 크기 평균.</summary>
+    private static float GetExpectedTeamCount()
+    {
+        if (GetGuestSourceMode() == PopulationGuestCalculator.SourceModeSales &&
+            TryCalculateSalesTeams(out int salesTeams))
+            return Mathf.Max(1, salesTeams);
+
+        List<int> sizes = new List<int>();
+        foreach (string part in PlayerPrefs.GetString("WizardSelectedTeamSizes", "3,4").Split(','))
+            if (int.TryParse(part, out int size) && size >= 1 && size <= 6)
+                sizes.Add(size);
+        float averageTeam = sizes.Count > 0 ? (float)sizes.Average() : 3.5f;
+        int guests = Mathf.Max(1, PlayerPrefs.GetInt("WizardTotalGuestCount", 0));
+        return Mathf.Max(1f, guests / averageTeam);
+    }
+
+    /// <summary>데이터로 계산한 평균 팀 간격(실제 분). 최소 1초(1/60분), 최대 24시간.</summary>
+    public static float GetAverageIntervalMinutes() =>
+        Mathf.Clamp(GetIntervalBasisMinutes() / GetExpectedTeamCount(), 1f / 60f, MaxCookMinutes);
+
+    /// <summary>다음 팀 간격(실제 분). 직접 입력이면 그 값, 아니면 평균 간격.</summary>
+    public static float GetTeamIntervalMinutes() =>
+        UsesSpawnDirect() ? GetSpawnDirectMinutes() : GetAverageIntervalMinutes();
+
+    /// <summary>시뮬레이션에서 쓰는 다음 팀 간격(초). 시간압축이면 1분=1초.</summary>
+    public static float GetTeamIntervalSimSeconds() =>
+        GetTeamIntervalMinutes() * (IsTimeCompressOn() ? 1f : 60f);
+
+    private static string FormatIntervalMinutes(float minutes) =>
+        FormatDuration(Mathf.Max(1, Mathf.RoundToInt(minutes * 60f)));
+
+    /// <summary>선택 창 버튼 글자. 평균 간격은 계산한 값을 같이 보여 준다.</summary>
+    private static string FormatSpawnIntervalOption(string option) =>
+        option == AverageIntervalOption
+            ? "평균 " + FormatIntervalMinutes(GetAverageIntervalMinutes())
+            : option;
+
+    /// <summary>
+    /// 설정 줄에 보일 간격. 예: "5분 이내 랜덤", "5분마다", "평균 1분 24초 (랜덤)", "시간대별 자동"
+    /// </summary>
+    private static string FormatSpawnIntervalValue(string option)
+    {
+        bool random = IsSpawnRandom();
+        if (UsesSpawnDirect())
+        {
+            string value = FormatIntervalMinutes(GetSpawnDirectMinutes());
+            return random ? value + " 이내 랜덤" : value + "마다";
+        }
+        if (option == AverageIntervalOption)
+        {
+            string value = FormatIntervalMinutes(GetAverageIntervalMinutes());
+            return random ? "평균 " + value + " (랜덤)" : value + "마다";
+        }
+        return option;
     }
 
     /// <summary>
@@ -2771,6 +3002,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         weights = null;
         if (PlayerPrefs.GetString(SpawnIntervalValueKey, string.Empty) != AutoArrivalOption ||
+            UsesSpawnDirect() ||
             !TryGetExperienceDuration(out durationSeconds, out int[] quarters))
         {
             durationSeconds = 0f;
@@ -3017,7 +3249,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             OverlayFontSize(22f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         SetRect(title.rectTransform, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.96f));
-        CreateLiveGuestLabel(popup, 0.95f);
+        CreateLiveGuestLabel(popup, 0.95f, showExperience: false);
 
         for (int i = 1; i <= 6; i++)
         {
@@ -3064,104 +3296,336 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return values.Count > 0 ? string.Join(", ", values) : "3명, 4명";
     }
 
-    private void ShowSelectionPanel(string title, string[] options,
-        int selectedIndex, Action<int> onSelected, string description = null)
+    /// <summary>
+    /// 다른 설정 창과 같은 모양의 창 틀. 뒤에 어두운 막을 깔고, 창 바깥(막)을 누르면 닫힌다.
+    /// 창 안을 누른 클릭은 막까지 올라가지 않게 막는다.
+    /// </summary>
+    private RectTransform CreateDismissableModal(string overlayName, string popupName,
+        Vector2 popupMin, Vector2 popupMax, out RectTransform overlay)
     {
         CloseWizardModals();
 
-        RectTransform overlay = CreatePanel(SelectionOverlayName, wizardRoot,
+        RectTransform modal = CreatePanel(overlayName, wizardRoot,
             new Color(0.05f, 0.08f, 0.13f, 0.72f));
-        Stretch(overlay, 0f, 0f, 0f, 0f);
-        overlay.SetAsLastSibling();
+        Stretch(modal, 0f, 0f, 0f, 0f);
+        modal.SetAsLastSibling();
+        overlay = modal;
 
-        RectTransform popup = CreatePanel("SelectionPopup", overlay,
-            WizardSkin.Surface);
-        SetRect(popup, new Vector2(0.20f, 0.12f), new Vector2(0.80f, 0.88f));
+        Button backdrop = modal.gameObject.AddComponent<Button>();
+        backdrop.targetGraphic = modal.GetComponent<Image>();
+        backdrop.transition = Selectable.Transition.None;
+        backdrop.onClick.AddListener(() => Destroy(modal.gameObject));
 
-        RectTransform popupHeader = CreatePanel("Header", popup,
-            WizardSkin.Blue);
-        SetRect(popupHeader, new Vector2(0f, 0.84f), Vector2.one);
-        CreateText("Title", popupHeader, title + " 선택", OverlayFontSize(22f), Color.white,
-            TextAlignmentOptions.Center, FontStyles.Normal);
+        RectTransform popup = CreatePanel(popupName, modal, WizardSkin.Surface);
+        SetRect(popup, popupMin, popupMax);
+        Button popupBlock = popup.gameObject.AddComponent<Button>();
+        popupBlock.targetGraphic = popup.GetComponent<Image>();
+        popupBlock.transition = Selectable.Transition.None;
+        return popup;
+    }
 
-        Button close = CreateButton("Close", popupHeader, "×",
-            WizardSkin.Red, () => Destroy(overlay.gameObject),
+    private void CreateModalConfirmButton(RectTransform popup, RectTransform overlay,
+        float bottom, float top)
+    {
+        Button confirm = CreateButton("Close", popup, "확인",
+            WizardSkin.Blue, () => Destroy(overlay.gameObject),
             OverlayFontSize(18f));
-        SetRect(close.GetComponent<RectTransform>(),
-            new Vector2(0.90f, 0.18f), new Vector2(0.98f, 0.82f));
+        SetRect(confirm.GetComponent<RectTransform>(),
+            new Vector2(0.30f, bottom), new Vector2(0.70f, top));
+    }
+
+    /// <summary>선택 창 맨 아래 "직접 입력" 줄. 시간·분을 받아 합친 분으로 넘긴다.</summary>
+    private sealed class DirectTimeInput
+    {
+        public Func<bool> IsActive;
+        public Func<int> GetMinutes;
+        // 직접 입력을 켜고 값을 저장한다.
+        public Action<int> SetMinutes;
+        public int Min = 1;
+        public int Max = 1440;
+    }
+
+    /// <summary>선택 창 아래쪽 체크 상자 한 줄. 예: "그 시간 안에서 랜덤하게"</summary>
+    private sealed class SelectionToggle
+    {
+        public string Label;
+        public Func<bool> Get;
+        public Action<bool> Set;
+        // false면 흐리게 잠근다. 예: 시간대별 자동을 고르면 랜덤 여부가 쓰이지 않는다.
+        public Func<bool> Enabled;
+    }
+
+    /// <summary>
+    /// −/+ 문항의 선택 창. 팀 크기·기본 손님수 창과 같은 모양이다.
+    /// 고르면 바로 적용되고 창은 그대로 있다. 확인이나 창 바깥을 누르면 닫힌다.
+    /// 내용을 위에서부터 쌓고, 다 놓은 뒤 아래 남는 빈 공간은 잘라 낸다.
+    /// </summary>
+    private void ShowSelectionPanel(string title, string[] options,
+        int selectedIndex, Action<int> onSelected, string description = null,
+        DirectTimeInput direct = null, Func<string> liveLabel = null,
+        Func<string, string> optionText = null, SelectionToggle toggle = null)
+    {
+        // 버튼에 보일 글자. 저장 값은 options 그대로다. 예: "평균 간격" → "평균 1분 24초"
+        string OptionText(int i) => optionText != null ? optionText(options[i]) : options[i];
+        RectTransform popup = CreateDismissableModal(SelectionOverlayName, "SelectionPopup",
+            new Vector2(0.25f, 0.18f), new Vector2(0.75f, 0.82f), out RectTransform overlay);
+
+        TMP_Text titleText = CreateText("Title", popup, title, OverlayFontSize(22f),
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
+        SetRect(titleText.rectTransform, new Vector2(0.05f, 0.84f), new Vector2(0.95f, 0.96f));
+
+        // 다른 설정 창의 "손님 N명"처럼 지금 값을 왼쪽 위에 보여 준다. 고르거나 입력할 때마다 바뀐다.
+        TMP_Text liveText = null;
+        if (liveLabel != null)
+        {
+            liveText = CreateText("LiveValue", popup, liveLabel(),
+                OverlayFontSize(17f), WizardSkin.Blue,
+                TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            SetRect(liveText.rectTransform, new Vector2(0.03f, 0.85f), new Vector2(0.36f, 0.95f));
+            liveText.raycastTarget = false;
+        }
 
         bool hasDescription = !string.IsNullOrEmpty(description);
         if (hasDescription)
         {
             TMP_Text hint = CreateText("SelectionDescription", popup, description,
                 OverlayFontSize(14f), WizardSkin.InkSub,
-                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            SetRect(hint.rectTransform, new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.83f));
+                TextAlignmentOptions.TopLeft, FontStyles.Normal);
+            SetRect(hint.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.83f));
         }
 
-        RectTransform list = CreateRect("Options", popup);
-        SetRect(list,
-            new Vector2(0.08f, 0.07f),
-            new Vector2(0.92f, hasDescription ? 0.75f : 0.80f));
+        // 위에서부터 쌓는다. cursor는 다음 요소의 위쪽 끝이다.
+        const float rowHeight = 0.10f;
+        const float rowGap = 0.025f;
+        float cursor = hasDescription ? 0.66f : 0.80f;
+        Action paintDirect = null;
+        Action paintToggle = null;
+        Button[] buttons = new Button[options.Length];
 
-        int count = Mathf.Max(1, options.Length);
-        float rowHeight = 1f / count;
-        for (int i = 0; i < options.Length; i++)
+        void Paint(int current)
         {
-            int optionIndex = i;
-            bool selected = i == selectedIndex;
-            Button optionButton = CreateButton(
-                $"Option_{i}",
-                list,
-                (selected ? "*  " : string.Empty) + options[i],
-                selected
-                    ? WizardSkin.Blue
-                    : WizardSkin.Option,
-                () =>
-                {
-                    onSelected(optionIndex);
-                    Destroy(overlay.gameObject);
-                },
-                OverlayFontSize(18f));
-
-            float top = 1f - i * rowHeight;
-            SetRect(optionButton.GetComponent<RectTransform>(),
-                new Vector2(0f, top - rowHeight + 0.02f),
-                new Vector2(1f, top - 0.02f));
+            // 직접 입력 중이면 위의 값은 아무것도 고르지 않은 상태로 보인다.
+            if (direct != null && direct.IsActive()) current = -1;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                bool selected = i == current;
+                buttons[i].GetComponentInChildren<TMP_Text>().text =
+                    (selected ? "* " : string.Empty) + OptionText(i);
+                buttons[i].GetComponent<Image>().color =
+                    selected ? WizardSkin.Blue : WizardSkin.Option;
+            }
+            paintDirect?.Invoke();
+            paintToggle?.Invoke();
+            if (liveText != null) liveText.text = liveLabel();
         }
+
+        if (options.Length == 0 && direct == null)
+        {
+            TMP_Text empty = CreateText("Empty", popup, "아직 고를 수 있는 항목이 없어요.",
+                OverlayFontSize(17f), WizardSkin.InkSub,
+                TextAlignmentOptions.Center, FontStyles.Normal);
+            SetRect(empty.rectTransform, new Vector2(0.08f, cursor - 0.20f), new Vector2(0.92f, cursor));
+            cursor -= 0.20f;
+        }
+        else if (options.Length > 0)
+        {
+            // 짧은 값(예: 30분, 20%)은 여러 칸으로, 긴 문장(예: 불만 메시지)은 한 줄에 하나씩 놓는다.
+            bool longText = options.Any(option => option.Length > 8) && optionText == null;
+            int columns = longText ? 1
+                : options.Length <= 3 ? options.Length
+                : options.Length <= 9 ? 3
+                : 4;
+            int rows = Mathf.CeilToInt(options.Length / (float)columns);
+            const float columnGap = 0.02f;
+            float columnWidth = (0.84f - columnGap * (columns - 1)) / columns;
+
+            for (int i = 0; i < options.Length; i++)
+            {
+                int optionIndex = i;
+                Button optionButton = CreateButton($"Option_{i}", popup, OptionText(i),
+                    WizardSkin.Option, () =>
+                    {
+                        onSelected(optionIndex);
+                        selectedIndex = optionIndex;
+                        Paint(optionIndex);
+                    }, OverlayFontSize(18f));
+                int column = i % columns;
+                int row = i / columns;
+                float left = 0.08f + column * (columnWidth + columnGap);
+                float top = cursor - row * (rowHeight + rowGap);
+                SetRect(optionButton.GetComponent<RectTransform>(),
+                    new Vector2(left, top - rowHeight), new Vector2(left + columnWidth, top));
+                buttons[i] = optionButton;
+            }
+            cursor -= rows * rowHeight + (rows - 1) * rowGap;
+        }
+
+        if (direct != null)
+        {
+            if (options.Length > 0) cursor -= rowGap;
+            paintDirect = CreateDirectTimeRow(popup, direct, () => Paint(selectedIndex),
+                cursor - rowHeight, cursor);
+            cursor -= rowHeight;
+        }
+
+        if (toggle != null)
+        {
+            cursor -= rowGap;
+            paintToggle = CreateSelectionToggle(popup, toggle, () => Paint(selectedIndex),
+                cursor - 0.07f, cursor);
+            cursor -= 0.07f;
+        }
+
+        Paint(selectedIndex);
+
+        // 확인 버튼을 내용 바로 아래에 두고, 그 아래 남는 공간은 창에서 잘라 낸다.
+        cursor -= 0.04f;
+        CreateModalConfirmButton(popup, overlay, cursor - rowHeight, cursor);
+        cursor -= rowHeight;
+        const float bottomMargin = 0.05f;
+        float cut = cursor - bottomMargin;
+        if (cut > 0.001f)
+            TrimPopupBottom(popup, cut);
+    }
+
+    /// <summary>
+    /// 선택 창의 체크 상자 줄. 왼쪽 네모를 누르거나 글자를 눌러도 켜고 끈다.
+    /// 돌려주는 함수는 켜짐·잠김 상태에 맞게 다시 칠한다.
+    /// </summary>
+    private Action CreateSelectionToggle(RectTransform popup, SelectionToggle toggle,
+        Action repaint, float bottom, float top)
+    {
+        RectTransform row = CreatePanel("ToggleRow", popup, new Color(1f, 1f, 1f, 0f));
+        SetRect(row, new Vector2(0.08f, bottom), new Vector2(0.92f, top));
+        Button rowButton = row.gameObject.AddComponent<Button>();
+        rowButton.targetGraphic = row.GetComponent<Image>();
+        rowButton.transition = Selectable.Transition.None;
+
+        // 체크 상자: 테두리 있는 밝은 네모, 켜지면 안쪽이 파랗게 찬다.
+        RectTransform box = CreatePanel("Box", row, WizardSkin.Surface);
+        WizardSkin.MakeRounded(box.GetComponent<Image>(), 4);
+        WizardSkin.AddBorder(box, WizardSkin.Mute, 4, 2);
+        box.anchorMin = new Vector2(0f, 0.5f);
+        box.anchorMax = new Vector2(0f, 0.5f);
+        box.pivot = new Vector2(0f, 0.5f);
+        box.sizeDelta = new Vector2(26f, 26f);
+        box.anchoredPosition = Vector2.zero;
+        box.GetComponent<Image>().raycastTarget = false;
+        RectTransform fill = CreatePanel("Fill", box, WizardSkin.Blue);
+        WizardSkin.MakeRounded(fill.GetComponent<Image>(), 3);
+        Stretch(fill, 5f, 5f, 5f, 5f);
+        fill.GetComponent<Image>().raycastTarget = false;
+
+        TMP_Text label = CreateText("Label", row, toggle.Label, OverlayFontSize(15f),
+            WizardSkin.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        label.rectTransform.offsetMin = new Vector2(38f, 0f);
+
+        CanvasGroup group = row.gameObject.AddComponent<CanvasGroup>();
+        void PaintToggle()
+        {
+            bool enabled = toggle.Enabled == null || toggle.Enabled();
+            rowButton.interactable = enabled;
+            group.alpha = enabled ? 1f : 0.45f;
+            fill.gameObject.SetActive(toggle.Get());
+        }
+
+        rowButton.onClick.AddListener(() =>
+        {
+            toggle.Set(!toggle.Get());
+            repaint();
+        });
+        return PaintToggle;
+    }
+
+    /// <summary>
+    /// 선택 창 맨 아래 줄: 왼쪽 "직접 입력" 버튼, 오른쪽 시간·분 입력칸.
+    /// 버튼을 누르기 전에는 입력칸이 흐리게 잠겨 있다. 입력 범위는 조리·식사시간과 같다.
+    /// 돌려주는 함수는 직접 입력 상태에 맞게 버튼과 입력칸을 다시 칠한다.
+    /// </summary>
+    private Action CreateDirectTimeRow(RectTransform popup, DirectTimeInput direct, Action repaintOptions,
+        float bottom, float top)
+    {
+        RectTransform row = CreateRect("DirectRow", popup);
+        SetRect(row, new Vector2(0.08f, bottom), new Vector2(0.92f, top));
+
+        int value = Mathf.Clamp(direct.GetMinutes(), direct.Min, direct.Max);
+        // 입력칸은 버튼과 위아래 높이가 같고, "분" 글자의 오른쪽 끝이 위 버튼들의 오른쪽 끝(줄 끝)에 맞는다.
+        TMP_InputField hourInput = CreateMenuTimeInput(row, "DirectHour",
+            value / 60, MaxMenuTimeHours, 0.365f, 0.627f, fillHeight: true);
+        CreateMenuTimeUnit(row, "DirectHourUnit", "시간", 0.639f, 0.70f);
+        TMP_InputField minuteInput = CreateMenuTimeInput(row, "DirectMinute",
+            value % 60, MaxMenuTimeMinutes, 0.704f, 0.966f, fillHeight: true);
+        CreateMenuTimeUnit(row, "DirectMinuteUnit", "분", 0.95f, 1f, TextAlignmentOptions.MidlineRight);
+
+        int Total()
+        {
+            int hours = Mathf.Clamp(ParseNumber(hourInput.text, 0), 0, MaxMenuTimeHours);
+            int minutes = Mathf.Clamp(ParseNumber(minuteInput.text, 0), 0, MaxMenuTimeMinutes);
+            return Mathf.Clamp(hours * 60 + minutes, direct.Min, direct.Max);
+        }
+
+        Button directButton = null;
+        void PaintDirect()
+        {
+            bool active = direct.IsActive();
+            directButton.GetComponentInChildren<TMP_Text>().text = (active ? "* " : string.Empty) + "직접 입력";
+            directButton.GetComponent<Image>().color = active ? WizardSkin.Blue : WizardSkin.Option;
+            foreach (TMP_InputField input in new[] { hourInput, minuteInput })
+            {
+                input.interactable = active;
+                CanvasGroup group = input.GetComponent<CanvasGroup>();
+                if (group == null) group = input.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = active ? 1f : 0.45f;
+            }
+        }
+
+        directButton = CreateButton("DirectInput", row, "직접 입력", WizardSkin.Option, () =>
+        {
+            direct.SetMinutes(Total());
+            repaintOptions();
+            hourInput.ActivateInputField();
+        }, OverlayFontSize(17f));
+        SetRect(directButton.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0.34f, 1f));
+
+        // 치는 대로 저장하고, 입력을 마치면 범위 안으로 맞춘다. 예: 24시간 30분 → 24시간 0분
+        void Save(string _)
+        {
+            if (!direct.IsActive()) return;
+            direct.SetMinutes(Total());
+            // 왼쪽 위 현재 값도 치는 대로 바뀌게 다시 칠한다.
+            repaintOptions();
+        }
+        void Normalize(string _)
+        {
+            int total = Total();
+            hourInput.SetTextWithoutNotify((total / 60).ToString());
+            minuteInput.SetTextWithoutNotify((total % 60).ToString());
+            Save(null);
+        }
+        hourInput.onValueChanged.AddListener(Save);
+        minuteInput.onValueChanged.AddListener(Save);
+        hourInput.onEndEdit.AddListener(Normalize);
+        minuteInput.onEndEdit.AddListener(Normalize);
+
+        return PaintDirect;
     }
 
     private void ShowNoticeOverlay(string message)
     {
         if (wizardRoot == null) return;
 
-        CloseWizardModals();
+        RectTransform popup = CreateDismissableModal(PopulationNoticeOverlayName, "NoticePopup",
+            new Vector2(0.30f, 0.36f), new Vector2(0.70f, 0.64f), out RectTransform overlay);
 
-        RectTransform overlay = CreatePanel(PopulationNoticeOverlayName, wizardRoot,
-            new Color(0.05f, 0.08f, 0.13f, 0.72f));
-        Stretch(overlay, 0f, 0f, 0f, 0f);
-        overlay.SetAsLastSibling();
-
-        RectTransform popup = CreatePanel("NoticePopup", overlay,
-            WizardSkin.Surface);
-        SetRect(popup, new Vector2(0.10f, 0.46f), new Vector2(0.90f, 0.54f));
-
-        RectTransform popupHeader = CreatePanel("Header", popup,
-            WizardSkin.Blue);
-        SetRect(popupHeader, new Vector2(0f, 0.50f), Vector2.one);
-
-        CreateText("NoticeTitle", popupHeader, "알림", OverlayFontSize(16f), Color.white,
-            TextAlignmentOptions.Center, FontStyles.Normal);
-
-        Button close = CreateButton("Close", popupHeader, "×",
-            WizardSkin.Red, () => Destroy(overlay.gameObject),
-            OverlayFontSize(18f));
-        SetRect(close.GetComponent<RectTransform>(),
-            new Vector2(0.92f, 0.12f), new Vector2(0.985f, 0.88f));
+        TMP_Text title = CreateText("NoticeTitle", popup, "알림", OverlayFontSize(22f),
+            WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
+        SetRect(title.rectTransform, new Vector2(0.05f, 0.76f), new Vector2(0.95f, 0.94f));
 
         TMP_Text body = CreateText("NoticeMessage", popup, message, OverlayFontSize(17f),
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
-        SetRect(body.rectTransform, new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.48f));
+        SetRect(body.rectTransform, new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.74f));
+
+        CreateModalConfirmButton(popup, overlay, 0.08f, 0.28f);
     }
 
     private void UpdatePopulationCalculation()
@@ -3180,7 +3644,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             ? corePopulation
             : totalPopulation;
 
-        int interval = Mathf.Clamp(ReadWizardNumber(3, 8), 1, 30);
         int restaurantCount = PlayerPrefs.GetInt("RestaurantCount", 0);
         int maximumGuests = PopulationGuestCalculator.MaxGuestsUpperBound;
         HashSet<string> correctionFlags = LoadGuestCorrectionFlags();
@@ -3262,7 +3725,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
         PlayerPrefs.SetInt("WizardTotalPopulation", totalPopulation);
         PlayerPrefs.DeleteKey("WizardGuestPercent");
-        PlayerPrefs.SetFloat("WizardSpawnInterval", interval);
         PlayerPrefs.SetInt("WizardTotalGuestCount", totalGuests);
         PlayerPrefs.SetInt(BaseGuestCountKey, calculation.BaseGuestCount);
         PlayerPrefs.SetString(GuestSourceModeKey, sourceMode);

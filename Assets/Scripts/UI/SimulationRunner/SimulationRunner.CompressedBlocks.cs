@@ -65,6 +65,10 @@ namespace Simulation
                     plannedTeamSizes.Count, cmd.arrivalDurationSeconds, cmd.arrivalWeights);
             }
 
+            // 위저드에서 정한 손님 대기시간이 있으면 문 앞 줄의 최대 대기시간으로 씁니다.
+            if (cmd.guestMaxWaitSeconds > 0f)
+                guestQueueMaxWaitSeconds = cmd.guestMaxWaitSeconds;
+
             // 매출기반은 손님이 일찍 다 나가도 운영시간을 다 채운 뒤에 끝납니다.
             float timeLimit = cmd.simulationTimeLimitSeconds > 0f
                 ? cmd.simulationTimeLimitSeconds

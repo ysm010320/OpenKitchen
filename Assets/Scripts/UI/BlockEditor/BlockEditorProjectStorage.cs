@@ -35,7 +35,8 @@ public static class BlockEditorProjectStorage
     }
 
     private const float AutoSaveDelaySeconds = 0.4f;
-    private static readonly int[] WizardStepRowCounts = { 4, 1, 2, 1, 5 };
+    // 2단계: 주문 방식, 결제 방식, 손님 대기시간 / 3단계: 조리시간, 조리 방식
+    private static readonly int[] WizardStepRowCounts = { 4, 3, 2, 1, 5 };
 
     private static readonly string[] PopulationDataKeys =
     {
@@ -771,6 +772,11 @@ public static class BlockEditorProjectStorage
         yield return Key("WizardDaejeonCloseQuarter", PrefKind.Int);
         yield return Key("WizardTimeInputMode", PrefKind.String);
         yield return Key("WizardTimeCompress", PrefKind.Int);
+        yield return Key(BlockEditorWizardPanel.GuestWaitUseDirectKey, PrefKind.Int);
+        yield return Key(BlockEditorWizardPanel.GuestWaitDirectMinutesKey, PrefKind.Int);
+        yield return Key(BlockEditorWizardPanel.SpawnUseDirectKey, PrefKind.Int);
+        yield return Key(BlockEditorWizardPanel.SpawnDirectMinutesKey, PrefKind.Int);
+        yield return Key(BlockEditorWizardPanel.SpawnRandomKey, PrefKind.Int);
         yield return Key("WizardSalesLevelPercent", PrefKind.Int);
         yield return Key("WizardSalesUseDirectTeams", PrefKind.Int);
         yield return Key("WizardSalesDirectTeams", PrefKind.Int);
