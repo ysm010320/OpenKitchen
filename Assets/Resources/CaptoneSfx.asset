@@ -20,3 +20,4 @@ MonoBehaviour:
   delayExit: {fileID: 8300000, guid: 9126a9a8df28da144a9162b81120b6da, type: 3}
   footstepFemale: {fileID: 8300000, guid: 4a90c3f06750ad14aaba193b823ad658, type: 3}
   footstepMale: {fileID: 8300000, guid: 9977ad0082e3e254fa4b43807c9037f2, type: 3}
+  introStamp: {fileID: 8300000, guid: 763422391aac33442847d7432bb1f2cc, type: 3}

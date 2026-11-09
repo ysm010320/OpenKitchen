@@ -15,4 +15,6 @@ public sealed class CaptoneSfx : ScriptableObject
     public AudioClip delayExit;
     public AudioClip footstepFemale;
     public AudioClip footstepMale;
+    // 메인메뉴 인트로에서 "외식업" 도장이 쿵 찍힐 때
+    public AudioClip introStamp;
 }

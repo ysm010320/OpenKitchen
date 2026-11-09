@@ -29,6 +29,7 @@ public class AudioManager : MonoBehaviour
     private AudioClip footstepFemaleClip;
     private AudioClip footstepMaleClip;
     private AudioClip generalDelayExitClip;
+    private AudioClip introStampClip;
 
     [Header("발소리 볼륨")]
     [Range(0f, 1f)]
@@ -93,6 +94,7 @@ public class AudioManager : MonoBehaviour
             generalDelayExitClip = captoneSfx.delayExit;
             footstepFemaleClip = captoneSfx.footstepFemale;
             footstepMaleClip = captoneSfx.footstepMale;
+            introStampClip = captoneSfx.introStamp;
         }
 
         EnsureSceneHook();
@@ -228,6 +230,13 @@ public class AudioManager : MonoBehaviour
     public void PlayGuestOrder()
     {
         PlayClip(guestOrderClip);
+    }
+
+    /// <summary>메인메뉴 인트로에서 "외식업" 도장이 쿵 찍힐 때 재생합니다. volumeScale은 원래 소리의 몇 배인지입니다.</summary>
+    public void PlayIntroStamp(float volumeScale = 1f)
+    {
+        if (introStampClip == null || source == null) return;
+        source.PlayOneShot(introStampClip, volumeScale);
     }
 
     /// <summary>
