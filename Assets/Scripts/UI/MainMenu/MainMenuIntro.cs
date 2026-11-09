@@ -59,6 +59,7 @@ public sealed class MainMenuIntro : MonoBehaviour
     private Vector2 titleAnchored;
     private Vector3 titleScale;
     private Color titleColor;
+    private bool titleRaycast;
     private Vector3 badgeScale;
     private Color badgeColor;
     private readonly List<DroppingButton> buttons = new List<DroppingButton>();
@@ -92,6 +93,11 @@ public sealed class MainMenuIntro : MonoBehaviour
             .GetComponent<Image>();
         background.rectTransform.SetParent(layer, false);
         Stretch(background.rectTransform);
+        // 캔버스는 화면 위아래를 겨우 덮을 만큼이라(16:9 기준 위아래 2%), 화면 비율이 달라도 가장자리까지
+        // 어둡고 어디를 눌러도 클릭이 되도록 판을 캔버스 바깥으로 캔버스 크기만큼씩 더 넓힌다.
+        Vector2 canvasSize = layer.rect.size;
+        background.rectTransform.offsetMin = -canvasSize;
+        background.rectTransform.offsetMax = canvasSize;
         background.color = settings.backgroundColor;
         Button click = background.gameObject.AddComponent<Button>();
         click.transition = Selectable.Transition.None;
@@ -113,6 +119,14 @@ public sealed class MainMenuIntro : MonoBehaviour
         title.rectTransform.localPosition = center;
         title.rectTransform.localScale = introScale;
         Color white = settings.introTitleColor;
+
+        // 씬을 막 불러온 직후에는 로딩(XR 초기화 등)으로 몇 프레임이 길게 멈춘다.
+        // 그 사이에 페이드인을 시작하면 멈춘 시간까지 지나간 것으로 쳐서 한 번에 끝나 버리므로,
+        // 프레임이 안정된 뒤 어두운 화면을 잠깐 보여 주고 시작한다.
+        yield return WaitUntilFramesSettle();
+        if (settings.fadeInDelaySeconds > 0f)
+            yield return new WaitForSecondsRealtime(settings.fadeInDelaySeconds);
+
         yield return Animate(settings.fadeInSeconds, t =>
         {
             Color c = white;
@@ -217,6 +231,9 @@ public sealed class MainMenuIntro : MonoBehaviour
         titleColor = title.color;
         // 어두운 판 위에 보이도록 잠깐 인트로 층으로 옮긴다(화면 위치는 그대로).
         rect.SetParent(layer, true);
+        // 제목 위를 눌러도 뒤의 클릭 판이 받도록 잠깐 클릭을 끈다.
+        titleRaycast = title.raycastTarget;
+        title.raycastTarget = false;
         Color c = settings.introTitleColor;
         c.a = 0f;
         title.color = c;
@@ -230,6 +247,7 @@ public sealed class MainMenuIntro : MonoBehaviour
         rect.anchoredPosition = titleAnchored;
         rect.localScale = titleScale;
         title.color = titleColor;
+        title.raycastTarget = titleRaycast;
     }
 
     private void PrepareBadge()
@@ -362,6 +380,27 @@ public sealed class MainMenuIntro : MonoBehaviour
             if (dot.rect != null) Destroy(dot.rect.gameObject);
     }
 
+    // 한 프레임이 이보다 오래 걸려도 애니메이션은 이만큼만 진행한다(멈칫한 프레임에 동작이 건너뛰어지지 않게).
+    private const float MaxStepSeconds = 1f / 30f;
+    // 이보다 짧은 프레임이 연달아 이어지면 로딩이 끝난 것으로 본다.
+    private const float SettledFrameSeconds = 1f / 20f;
+    private const int SettledFrameCount = 5;
+    private const float SettleTimeoutSeconds = 3f;
+
+    /// <summary>프레임 시간이 안정될 때까지(또는 최대 3초) 기다린다.</summary>
+    private static IEnumerator WaitUntilFramesSettle()
+    {
+        int smooth = 0;
+        float waited = 0f;
+        while (smooth < SettledFrameCount && waited < SettleTimeoutSeconds)
+        {
+            yield return null;
+            float dt = Time.unscaledDeltaTime;
+            waited += dt;
+            smooth = dt < SettledFrameSeconds ? smooth + 1 : 0;
+        }
+    }
+
     /// <summary>시간 동안 0→1로 진행하며 매 프레임 step을 부른다. 마지막에는 1로 한 번 더 부른다.</summary>
     private static IEnumerator Animate(float seconds, System.Action<float> step)
     {
@@ -375,7 +414,7 @@ public sealed class MainMenuIntro : MonoBehaviour
         {
             step(Mathf.Clamp01(elapsed / seconds));
             yield return null;
-            elapsed += Time.unscaledDeltaTime;
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, MaxStepSeconds);
         }
         step(1f);
     }

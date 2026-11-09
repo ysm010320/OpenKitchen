@@ -10,6 +10,8 @@ using UnityEngine;
 public sealed class MainMenuIntroSettings : ScriptableObject
 {
     [Header("1. 제목 페이드인 (어두운 배경, 흰 글씨)")]
+    [Tooltip("로딩이 끝난 뒤 어두운 화면만 보여 주는 시간(초). 이후 제목이 나타나기 시작")]
+    public float fadeInDelaySeconds = 0.3f;
     [Tooltip("제목이 나타나는 시간(초)")]
     public float fadeInSeconds = 0.8f;
     public AnimationCurve fadeInCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
@@ -23,7 +25,7 @@ public sealed class MainMenuIntroSettings : ScriptableObject
     public Color hintColor = new Color(1f, 1f, 1f, 0.75f);
     public float hintFontSize = 34f;
     [Tooltip("화면 가운데에서 아래로 얼마나 떨어질지(캔버스 단위)")]
-    public float hintOffsetY = 170f;
+    public float hintOffsetY = 300f;
     [Tooltip("제목이 다 나타난 뒤 안내가 나타나기까지 기다리는 시간(초)")]
     public float hintDelaySeconds = 0.4f;
     public float hintFadeInSeconds = 0.5f;
