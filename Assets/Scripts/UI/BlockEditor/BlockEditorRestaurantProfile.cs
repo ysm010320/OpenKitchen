@@ -606,8 +606,12 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         Button removeButton = removeObject != null ? removeObject.GetComponent<Button>() : null;
         if (removeButton != null)
         {
-            removeButton.onClick.RemoveListener(RemoveMenuRow);
-            removeButton.onClick.AddListener(RemoveMenuRow);
+            // 위 "− 삭제" 버튼은 메뉴별 삭제 모드를 켜고 끈다(켜지면 "완료").
+            removeButton.onClick.RemoveListener(ToggleMenuDeleteMode);
+            removeButton.onClick.AddListener(ToggleMenuDeleteMode);
+            TMP_Text headerText = removeButton.GetComponentInChildren<TMP_Text>(true);
+            if (headerText != null)
+                headerText.text = menuDeleteMode ? "완료" : "삭제";
         }
 
         menuRowButtonsBound = addButton != null || removeButton != null;
@@ -623,27 +627,161 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         SchedulePriceRecommend();
     }
 
-    private void RemoveMenuRow()
+    private const string MenuRowDeleteButtonName = "DeleteRow_Button";
+    private const float MenuRowDeleteButtonSize = 44f;
+    private bool menuDeleteMode;
+    // 삭제 모드에서 휴지통 버튼 자리만큼 줄인 메뉴 이름 칸의 원래 너비
+    private readonly Dictionary<Transform, float> menuNameWidthsBeforeDelete = new Dictionary<Transform, float>();
+    private static Sprite trashIconSprite;
+
+    private void ToggleMenuDeleteMode() => SetMenuDeleteMode(!menuDeleteMode);
+
+    /// <summary>
+    /// 메뉴별 삭제 모드. 켜면 메뉴 줄마다 맨 앞에 휴지통 버튼이 나오고(이름 칸은 그만큼 줄어든다),
+    /// 위 버튼 글자가 "완료"로 바뀐다. 지운 메뉴는 기록 탭으로 가서 되살릴 수 있다.
+    /// </summary>
+    private void SetMenuDeleteMode(bool on)
+    {
+        EnsureMenuRowsParentResolved();
+        if (on && CountMenuRows() == 0)
+            on = false;
+        menuDeleteMode = on;
+
+        Transform header = FindTransformByName("RemoveMenu_Button");
+        TMP_Text headerText = header != null ? header.GetComponentInChildren<TMP_Text>(true) : null;
+        if (headerText != null)
+            headerText.text = on ? "완료" : "삭제";
+
+        foreach (Transform row in new List<Transform>(GetMenuRows()))
+            ApplyMenuRowDeleteButton(row, on);
+    }
+
+    private void ApplyMenuRowDeleteButton(Transform row, bool on)
+    {
+        Transform existing = row.Find(MenuRowDeleteButtonName);
+        TryGetRowInputs(row, out TMP_InputField nameInput, out _);
+        RectTransform nameRect = nameInput != null ? nameInput.GetComponent<RectTransform>() : null;
+        HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
+        float takenWidth = MenuRowDeleteButtonSize + (layout != null ? layout.spacing : 0f);
+
+        if (on && existing == null)
+        {
+            RectTransform rect = CreateMenuRowDeleteButton(row);
+            rect.SetAsFirstSibling();
+            if (nameRect != null)
+            {
+                menuNameWidthsBeforeDelete[row] = nameRect.sizeDelta.x;
+                nameRect.sizeDelta = new Vector2(
+                    Mathf.Max(60f, nameRect.sizeDelta.x - takenWidth), nameRect.sizeDelta.y);
+            }
+        }
+        else if (!on && existing != null)
+        {
+            // 같은 프레임에 이 줄을 복제해도 휴지통이 따라가지 않게 먼저 떼어 낸다.
+            existing.SetParent(null, false);
+            Destroy(existing.gameObject);
+            if (nameRect != null && menuNameWidthsBeforeDelete.TryGetValue(row, out float width))
+                nameRect.sizeDelta = new Vector2(width, nameRect.sizeDelta.y);
+            menuNameWidthsBeforeDelete.Remove(row);
+        }
+    }
+
+    /// <summary>휴지통 아이콘이 있는 네모 버튼. 밝은 바탕에 빨간 테두리와 아이콘(메인메뉴 삭제 버튼과 같은 색).</summary>
+    private RectTransform CreateMenuRowDeleteButton(Transform row)
+    {
+        GameObject buttonObject = new GameObject(MenuRowDeleteButtonName,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        RectTransform rect = buttonObject.GetComponent<RectTransform>();
+        rect.SetParent(row, false);
+        rect.sizeDelta = new Vector2(MenuRowDeleteButtonSize, MenuRowDeleteButtonSize);
+
+        Image image = buttonObject.GetComponent<Image>();
+        image.color = WizardSkin.Surface;
+        WizardSkin.MakeRounded(image, 6);
+        WizardSkin.AddBorder(rect, WizardSkin.Red, 6);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = image;
+        WizardSkin.TintTransition(button);
+        AudioManager.BindButtonClick(button);
+        button.onClick.AddListener(() => DeleteMenuRow(row));
+
+        GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        RectTransform icon = iconObject.GetComponent<RectTransform>();
+        icon.SetParent(rect, false);
+        icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 0.5f);
+        icon.sizeDelta = new Vector2(26f, 26f);
+        Image iconImage = iconObject.GetComponent<Image>();
+        iconImage.sprite = TrashIconSprite();
+        iconImage.color = WizardSkin.Red;
+        iconImage.raycastTarget = false;
+        return rect;
+    }
+
+    /// <summary>휴지통 모양 그림(흰색, 버튼에서 빨갛게 칠한다): 손잡이, 뚜껑, 몸통 테두리와 세로줄 두 개.</summary>
+    private static Sprite TrashIconSprite()
+    {
+        if (trashIconSprite != null)
+            return trashIconSprite;
+
+        const int size = 40;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "MenuTrashIcon",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[size * size];
+        void Fill(int x0, int y0, int x1, int y1)
+        {
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                    pixels[y * size + x] = new Color32(255, 255, 255, 255);
+        }
+
+        Fill(15, 33, 24, 35);   // 손잡이
+        Fill(15, 31, 16, 33);
+        Fill(23, 31, 24, 33);
+        Fill(7, 28, 32, 30);    // 뚜껑
+        Fill(10, 4, 11, 25);    // 몸통 왼쪽
+        Fill(28, 4, 29, 25);    // 몸통 오른쪽
+        Fill(10, 3, 29, 4);     // 몸통 바닥
+        Fill(16, 8, 17, 22);    // 안쪽 세로줄
+        Fill(22, 8, 23, 22);
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        trashIconSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f), 100f);
+        trashIconSprite.hideFlags = HideFlags.HideAndDontSave;
+        return trashIconSprite;
+    }
+
+    /// <summary>그 메뉴 줄 하나를 기록 탭으로 보내고 지운다. 삭제 모드는 계속 켜 둔다.</summary>
+    private void DeleteMenuRow(Transform row)
     {
         EnsureMenuRowsParentResolved();
         ResolveIngredRefs();
-        if (CountMenuRows() <= 0)
+        int index = IndexOfMenuRow(row);
+        if (index < 0)
             return;
 
         CloseIngredPanel();
-        ArchiveLastMenuRow();
-        RemoveLastMenuRowInternal();
+        ArchiveMenuRowAt(index);
+        menuNameWidthsBeforeDelete.Remove(row);
+        DetachAndDestroyRow(row);
         RefreshMenuArchiveList();
+        if (CountMenuRows() == 0)
+            SetMenuDeleteMode(false);
         Invoke(nameof(RefreshAfterRowRemoved), 0f);
     }
 
-    private void ArchiveLastMenuRow()
+    private void ArchiveMenuRowAt(int index)
     {
         List<Transform> rows = new List<Transform>(GetMenuRows());
-        if (rows.Count == 0)
+        if (index < 0 || index >= rows.Count)
             return;
 
-        int index = rows.Count - 1;
         TryGetRowInputs(rows[index], out TMP_InputField nameInput, out TMP_InputField priceInput);
         int price = 0;
         if (priceInput != null)
@@ -742,6 +880,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void AddMenuRowInternal(bool clearInputs)
     {
         if (menuRowTemplate == null || menuRowsParent == null) return;
+        // 메뉴를 늘릴 때는 삭제 모드를 끈다(복제한 줄에 휴지통이 따라가지 않게).
+        if (menuDeleteMode)
+            SetMenuDeleteMode(false);
 
         GameObject row = Instantiate(menuRowTemplate, menuRowsParent);
         row.name = MenuRowObjectName;
@@ -754,16 +895,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         }
 
         AddIngredPanelClone();
-    }
-
-    private void RemoveLastMenuRowInternal()
-    {
-        if (menuRowsParent == null) return;
-        List<Transform> rows = new List<Transform>();
-        foreach (Transform row in GetMenuRows())
-            rows.Add(row);
-        if (rows.Count == 0) return;
-        DetachAndDestroyRow(rows[rows.Count - 1]);
     }
 
     // Destroy 대상 트랜스폼을 부모에서 즉시 떼어내 GetMenuRows()/CountMenuRows()가
@@ -1240,12 +1371,52 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
                 int captured = index;
                 button.onClick.AddListener(() => OpenIngredPanel(captured));
                 AudioManager.BindButtonClick(button);
+
+                // 재료 버튼을 잡고 위아래로 끌면 메뉴 순서가 바뀐다(불러오기 목록과 같은 방식).
+                MenuRowDrag drag = button.GetComponent<MenuRowDrag>();
+                if (drag == null) drag = button.gameObject.AddComponent<MenuRowDrag>();
+                Transform capturedRow = row;
+                drag.Row = row as RectTransform;
+                drag.Scroll = row.GetComponentInParent<ScrollRect>();
+                drag.OnDragStarted = () =>
+                {
+                    CloseIngredPanel();
+                    menuDragFromIndex = IndexOfMenuRow(capturedRow);
+                };
+                drag.OnDropped = _ => OnMenuRowDropped(capturedRow);
             }
             index++;
         }
 
         foreach (Transform panel in GetIngredPanels())
             BindIngredPanelControls(panel);
+    }
+
+    private int menuDragFromIndex = -1;
+
+    /// <summary>
+    /// 메뉴 줄을 끌어 놓은 뒤: 재료 창도 같은 순서로 옮기고(창은 번호 이름 순서로 메뉴와 짝지어진다),
+    /// 버튼을 다시 묶고 저장한다.
+    /// </summary>
+    private void OnMenuRowDropped(Transform row)
+    {
+        int from = menuDragFromIndex;
+        menuDragFromIndex = -1;
+        int to = IndexOfMenuRow(row);
+        if (from < 0 || to < 0 || from == to)
+            return;
+
+        List<Transform> panels = new List<Transform>(GetIngredPanels());
+        if (from < panels.Count && to < panels.Count)
+        {
+            Transform panel = panels[from];
+            panels.RemoveAt(from);
+            panels.Insert(to, panel);
+            for (int i = 0; i < panels.Count; i++)
+                panels[i].name = IngredPanelObjectName + "_" + i;
+        }
+
+        RefreshAfterRowRemoved();
     }
 
     private static Button FindIngredButton(Transform row)
@@ -3159,6 +3330,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         bool list = page == MenuBoardPage.List;
         bool archive = page == MenuBoardPage.Archive;
+        // 다른 탭으로 가면 삭제 모드는 끈다.
+        if (!list && menuDeleteMode)
+            SetMenuDeleteMode(false);
         SetDirectChildActive(panel, "Scroll_Panel", list);
         SetDirectChildActive(panel, "AddMenu_Button", list);
         SetDirectChildActive(panel, "RemoveMenu_Button", list);

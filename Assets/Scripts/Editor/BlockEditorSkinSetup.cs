@@ -93,7 +93,7 @@ internal static class BlockEditorSkinSetup
                 }
                 foreach (TMP_Text text in menu.GetComponentsInChildren<TMP_Text>(true))
                     if (text.name.StartsWith("Won_Text")) Text(text.transform, WizardSkin.Ink, 22f, FontStyles.Normal);
-                OutlineButton(menu.Find("RemoveMenu_Button"), "−  삭제", WizardSkin.Red, fill6, ring6Bold, 16f);
+                OutlineButton(menu.Find("RemoveMenu_Button"), "삭제", WizardSkin.Red, fill6, ring6Bold, 16f);
                 OutlineButton(menu.Find("AddMenu_Button"), "+  메뉴 추가", WizardSkin.Blue, fill6, ring6Bold, 16f);
                 Text(menu.Find("MenuLimitLabel"), WizardSkin.InkSub, 17f, FontStyles.Normal);
                 count++;

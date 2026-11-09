@@ -165,6 +165,8 @@ public class MainMenuManager : MonoBehaviour
         content.offsetMax = Vector2.zero;
         VerticalLayoutGroup layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 10f;
+        // 끌려고 집어 든 줄이 살짝 커지고 그림자가 생겨도 목록 경계에서 잘리지 않게 안쪽 여백을 둔다.
+        layout.padding = new RectOffset(12, 12, 8, 8);
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
