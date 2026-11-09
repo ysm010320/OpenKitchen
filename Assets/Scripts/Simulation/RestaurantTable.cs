@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -46,6 +47,15 @@ namespace Simulation
         public bool HasTakenOrder { get; set; }
 
         private GameObject orderCanvasObject;
+
+        private const float ChatterVolume = 0.3f;
+        private const float ChatterFadeInSeconds = 3f;
+        private const float ChatterFadeOutSeconds = 0.5f;
+        private const float ChatterMinDistance = 1f;
+        private const float ChatterMaxDistance = 15f;
+
+        private AudioSource chatterSource;
+        private Coroutine chatterRoutine;
 
         public void Initialize(int id, int seatCapacity)
         {
@@ -102,6 +112,84 @@ namespace Simulation
                     canvasName.Contains("TableStatus"))
                     Destroy(tableCanvas.gameObject);
             }
+        }
+
+        /// <summary>
+        /// 팀 전원이 앉은 뒤 이 테이블 위치에서 웅성거리는 소리를 3D로 반복 재생합니다.
+        /// 앉아 있던 손님 중 한 명이라도 일어나면 소리를 줄여 끕니다.
+        /// </summary>
+        public void StartChatter(UnityEngine.Audio.AudioResource resource, List<TestGuest> team)
+        {
+            List<TestGuest> seatedGuests = team.FindAll(guest => guest != null && guest.IsSeated);
+            if (resource == null || seatedGuests.Count == 0) return;
+
+            if (chatterRoutine != null) StopCoroutine(chatterRoutine);
+            chatterRoutine = StartCoroutine(RunChatter(resource, seatedGuests));
+        }
+
+        private IEnumerator RunChatter(UnityEngine.Audio.AudioResource resource, List<TestGuest> seatedGuests)
+        {
+            AudioSource source = GetChatterSource();
+            source.transform.position = GetSeatCenter();
+            source.resource = resource;
+            source.volume = 0f;
+
+            // 여러 테이블의 소리가 똑같이 겹치지 않도록 시작 지점을 다르게 합니다.
+            if (resource is AudioClip clip)
+            {
+                source.time = Random.Range(0f, clip.length * 0.9f);
+            }
+
+            source.Play();
+
+            float fadeInSpeed = ChatterVolume / ChatterFadeInSeconds;
+            while (seatedGuests.TrueForAll(guest => guest != null && guest.IsSeated))
+            {
+                source.volume = Mathf.MoveTowards(source.volume, ChatterVolume, fadeInSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            float fadeOutSpeed = ChatterVolume / ChatterFadeOutSeconds;
+            while (source.volume > 0f)
+            {
+                source.volume = Mathf.MoveTowards(source.volume, 0f, fadeOutSpeed * Time.deltaTime);
+                yield return null;
+            }
+
+            source.Stop();
+            chatterRoutine = null;
+        }
+
+        private AudioSource GetChatterSource()
+        {
+            if (chatterSource != null) return chatterSource;
+
+            GameObject chatterObject = new GameObject("TableChatter");
+            chatterObject.transform.SetParent(transform, false);
+
+            chatterSource = chatterObject.AddComponent<AudioSource>();
+            chatterSource.playOnAwake = false;
+            chatterSource.loop = true;
+            chatterSource.spatialBlend = 1f;
+            chatterSource.dopplerLevel = 0f;
+            chatterSource.rolloffMode = AudioRolloffMode.Linear;
+            chatterSource.minDistance = ChatterMinDistance;
+            chatterSource.maxDistance = ChatterMaxDistance;
+            return chatterSource;
+        }
+
+        private Vector3 GetSeatCenter()
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (Transform seat in seats)
+            {
+                if (seat == null) continue;
+                sum += seat.position;
+                count++;
+            }
+
+            return count > 0 ? sum / count : transform.position;
         }
 
         public void ShowOrderButton(Font koreanFont)

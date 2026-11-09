@@ -5,6 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit;
 /// <summary>
 /// 맨손이 추적되는 동안에는 그 손의 컨트롤러 레이(XRI 레이 선, 빨간 선)를 숨기고 끕니다.
 /// 컨트롤러를 쥐면(맨손 추적이 꺼지면) 원래 상태로 되돌립니다.
+/// 헤드셋이 연결되지 않은 PC 모드에서도 같은 방식으로 숨깁니다.
 ///
 /// - 레이 선(XRInteractorLineVisual, LineRenderer)을 숨깁니다.
 /// - XRRayInteractor 도 꺼서, 보이지 않는 컨트롤러 레이가 UI를 중복으로 누르지 않게 합니다.
@@ -42,9 +43,12 @@ public class HandTrackingRayGate : MonoBehaviour
 
         foreach (Target target in targets)
         {
-            bool handTracked = useGate && HandTrackingBridge.TryGet(target.isLeft, out _, out _);
+            // 헤드셋이 없는 PC 모드에서는 컨트롤러 위치가 추적되지 않아 레이가 머리 근처에 고정되므로 숨깁니다.
+            bool shouldHide = useGate &&
+                (!UnityEngine.XR.XRSettings.isDeviceActive ||
+                 HandTrackingBridge.TryGet(target.isLeft, out _, out _));
 
-            if (handTracked)
+            if (shouldHide)
             {
                 Hide(target);
             }

@@ -24,6 +24,7 @@ namespace Simulation
         {
             CreateEnvironment();
             RestaurantFloorColliderBuilder.EnsureRestaurantFloorColliders();
+            SetupRestaurantChatter();
 
             XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
                 FindObjectsInactive.Exclude

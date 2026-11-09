@@ -11,6 +11,9 @@ namespace Simulation
     /// </summary>
     public partial class SimulationRunner
     {
+        private const string RestaurantChatterObjectName = "BGM_RestaurantSound";
+        private UnityEngine.Audio.AudioResource restaurantChatterResource;
+
         private IEnumerator ExecuteGuestArrivalBlock(CommandData cmd)
         {
             int minSize = Mathf.Clamp(cmd.minTeamSize, 1, 6);
@@ -267,11 +270,36 @@ namespace Simulation
             if (doorEntry != null)
             {
                 yield return StartCoroutine(EnterTeamToTable(doorEntry, table));
-                yield break;
+            }
+            else
+            {
+                yield return StartCoroutine(WaitForTeamArrival(team));
+                yield return StartCoroutine(MoveTeamToTable(team, table));
             }
 
-            yield return StartCoroutine(WaitForTeamArrival(team));
-            yield return StartCoroutine(MoveTeamToTable(team, table));
+            StartTableChatter(table, team);
+        }
+
+        /// <summary>
+        /// 씬 전체에 깔리던 식당 소리를 끄고, 테이블별로 재생할 음원만 가져옵니다.
+        /// </summary>
+        private void SetupRestaurantChatter()
+        {
+            GameObject bgm = GameObject.Find(RestaurantChatterObjectName);
+            if (bgm == null || !bgm.TryGetComponent(out AudioSource bgmSource) || bgmSource.resource == null)
+            {
+                Debug.LogWarning($"[TableChatter] {RestaurantChatterObjectName} 오브젝트나 음원을 찾지 못해 테이블 웅성거림이 나지 않습니다.");
+                return;
+            }
+
+            restaurantChatterResource = bgmSource.resource;
+            bgm.SetActive(false);
+        }
+
+        /// <summary>팀 전원이 앉기를 마친 테이블에서 웅성거리는 소리를 시작합니다.</summary>
+        private void StartTableChatter(RestaurantTable table, List<TestGuest> team)
+        {
+            table.StartChatter(restaurantChatterResource, team);
         }
 
         private IEnumerator SeatScheduledTeam(
@@ -375,6 +403,7 @@ namespace Simulation
                 }
 
                 yield return StartCoroutine(MoveTeamToTable(team, table));
+                StartTableChatter(table, team);
                 Debug.Log($"[AutoSeat] {team.Count}명 팀을 Table_{table.tableId}에 배정했습니다.");
             }
         }
