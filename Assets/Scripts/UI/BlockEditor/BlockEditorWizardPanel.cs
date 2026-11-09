@@ -80,8 +80,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const int MinCookMinutes = 1;
     private const int MaxCookMinutes = 1440;
     private const int DefaultCookMinutes = 10;
+    // 이름은 Seconds지만 저장 값은 분이다. 시간 입력(0~24시간)에 맞춰 최대 24시간.
     private const int MinEatSeconds = 1;
-    private const int MaxEatSeconds = 120;
+    private const int MaxEatSeconds = 1440;
     private const int DefaultEatSeconds = 5;
     private const float OverlayFontScale = 1.3f;
 
@@ -925,59 +926,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Dictionary<string, int> savedMinutes = LoadMenuCookMinutes();
-        List<TMP_InputField> inputs = new List<TMP_InputField>();
-        List<string> orderedNames = new List<string>();
+        List<string> orderedNames = new List<string>(menuNames);
+        int[] values = new int[menuNames.Length];
+        for (int i = 0; i < menuNames.Length; i++)
+        {
+            values[i] = savedMinutes.TryGetValue(menuNames[i], out int saved)
+                ? Mathf.Clamp(saved, MinCookMinutes, MaxCookMinutes)
+                : DefaultCookMinutes;
+        }
 
         TMP_Text unitHint = CreateText("UnitHint", popup,
-            $"조리시간 (분, {MinCookMinutes}~{MaxCookMinutes})",
+            MenuTimeHint("조리시간"),
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(unitHint.rectTransform, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.87f));
 
-        float listTop = 0.78f;
-        float listBottom = 0.28f;
-        float rowH = (listTop - listBottom) / Mathf.Max(1, menuNames.Length);
-        for (int i = 0; i < menuNames.Length; i++)
-        {
-            string menuName = menuNames[i];
-            orderedNames.Add(menuName);
-            int minutes = savedMinutes.TryGetValue(menuName, out int saved)
-                ? Mathf.Clamp(saved, MinCookMinutes, MaxCookMinutes)
-                : DefaultCookMinutes;
-
-            float top = listTop - i * rowH;
-            float bottom = top - rowH;
-            float mid = (top + bottom) * 0.5f;
-
-            TMP_Text nameText = CreateText($"Menu_{i}", popup, menuName,
-                OverlayFontSize(16f), WizardSkin.Ink,
-                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            SetRect(nameText.rectTransform,
-                new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
-
-            RectTransform inputBox = CreatePanel($"Input_{i}", popup,
-                WizardSkin.Field);
-            WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
-            WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
-            SetRect(inputBox,
-                new Vector2(0.58f, mid - 0.028f), new Vector2(0.72f, mid + 0.028f));
-            TMP_Text inputLabel = CreateText("Text", inputBox, minutes.ToString(),
-                OverlayFontSize(16f), new Color32(40, 40, 45, 255),
-                TextAlignmentOptions.Center, FontStyles.Normal);
-            TMP_InputField input = ConfigureWizardNumericInput(
-                inputBox,
-                inputLabel as TextMeshProUGUI,
-                minutes.ToString(),
-                TMP_InputField.ContentType.IntegerNumber);
-            inputs.Add(input);
-            AddCompressedTimeLabel(popup, input, i, mid, MinCookMinutes, MaxCookMinutes);
-
-            TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
-                OverlayFontSize(14f), WizardSkin.InkSub,
-                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            SetRect(unitText.rectTransform,
-                new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
-        }
+        List<Func<int>> totals = CreateMenuTimeList(popup, menuNames, values,
+            MinCookMinutes, MaxCookMinutes, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.79f));
 
         TMP_Text compressNote = CreateText("CompressNote", popup,
             $"시간압축은 시간대 창에서 정해요 (지금: {(IsTimeCompressOn() ? "켜짐 · 1분=1초" : "꺼짐 · 실제 시간")})",
@@ -1005,9 +970,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
                 for (int i = 0; i < orderedNames.Count; i++)
                 {
-                    int minutes = Mathf.Clamp(
-                        ParseNumber(inputs[i].text, DefaultCookMinutes),
-                        MinCookMinutes, MaxCookMinutes);
+                    int minutes = totals[i]();
                     MenuCookTimeEntry found = catalog.items.Find(
                         entry => entry != null && entry.name == orderedNames[i]);
                     if (found != null) found.minutes = minutes;
@@ -1064,59 +1027,23 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         }
 
         Dictionary<string, int> savedSeconds = LoadMenuEatSeconds();
-        List<TMP_InputField> inputs = new List<TMP_InputField>();
-        List<string> orderedNames = new List<string>();
+        List<string> orderedNames = new List<string>(menuNames);
+        int[] values = new int[menuNames.Length];
+        for (int i = 0; i < menuNames.Length; i++)
+        {
+            values[i] = savedSeconds.TryGetValue(menuNames[i], out int saved)
+                ? Mathf.Clamp(saved, MinEatSeconds, MaxEatSeconds)
+                : DefaultEatSeconds;
+        }
 
         TMP_Text unitHint = CreateText("UnitHint", popup,
-            $"식사시간 (분, {MinEatSeconds}~{MaxEatSeconds})",
+            MenuTimeHint("식사시간"),
             OverlayFontSize(14f), WizardSkin.InkSub,
             TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         SetRect(unitHint.rectTransform, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.87f));
 
-        float listTop = 0.78f;
-        float listBottom = 0.28f;
-        float rowH = (listTop - listBottom) / Mathf.Max(1, menuNames.Length);
-        for (int i = 0; i < menuNames.Length; i++)
-        {
-            string menuName = menuNames[i];
-            orderedNames.Add(menuName);
-            int seconds = savedSeconds.TryGetValue(menuName, out int saved)
-                ? Mathf.Clamp(saved, MinEatSeconds, MaxEatSeconds)
-                : DefaultEatSeconds;
-
-            float top = listTop - i * rowH;
-            float bottom = top - rowH;
-            float mid = (top + bottom) * 0.5f;
-
-            TMP_Text nameText = CreateText($"Menu_{i}", popup, menuName,
-                OverlayFontSize(16f), WizardSkin.Ink,
-                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            SetRect(nameText.rectTransform,
-                new Vector2(0.08f, bottom + 0.01f), new Vector2(0.55f, top - 0.01f));
-
-            RectTransform inputBox = CreatePanel($"Input_{i}", popup,
-                WizardSkin.Field);
-            WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
-            WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
-            SetRect(inputBox,
-                new Vector2(0.58f, mid - 0.028f), new Vector2(0.72f, mid + 0.028f));
-            TMP_Text inputLabel = CreateText("Text", inputBox, seconds.ToString(),
-                OverlayFontSize(16f), new Color32(40, 40, 45, 255),
-                TextAlignmentOptions.Center, FontStyles.Normal);
-            TMP_InputField input = ConfigureWizardNumericInput(
-                inputBox,
-                inputLabel as TextMeshProUGUI,
-                seconds.ToString(),
-                TMP_InputField.ContentType.IntegerNumber);
-            inputs.Add(input);
-            AddCompressedTimeLabel(popup, input, i, mid, MinEatSeconds, MaxEatSeconds);
-
-            TMP_Text unitText = CreateText($"Unit_{i}", popup, "분",
-                OverlayFontSize(14f), WizardSkin.InkSub,
-                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-            SetRect(unitText.rectTransform,
-                new Vector2(0.74f, mid - 0.028f), new Vector2(0.88f, mid + 0.028f));
-        }
+        List<Func<int>> totals = CreateMenuTimeList(popup, menuNames, values,
+            MinEatSeconds, MaxEatSeconds, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.79f));
 
         TMP_Text compressNote = CreateText("CompressNote", popup,
             $"시간압축은 시간대 창에서 정해요 (지금: {(IsTimeCompressOn() ? "켜짐 · 1분=1초" : "꺼짐 · 실제 시간")})",
@@ -1144,9 +1071,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
 
                 for (int i = 0; i < orderedNames.Count; i++)
                 {
-                    int seconds = Mathf.Clamp(
-                        ParseNumber(inputs[i].text, DefaultEatSeconds),
-                        MinEatSeconds, MaxEatSeconds);
+                    int seconds = totals[i]();
                     MenuEatTimeEntry found = catalog.items.Find(
                         entry => entry != null && entry.name == orderedNames[i]);
                     if (found != null) found.seconds = seconds;
@@ -2536,37 +2461,259 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         if (!TryGetExperienceDuration(out float duration))
             return "체험시간 제한 없음";
 
-        // 압축(1분=1초)을 켜면 숫자는 그대로 두고 단위만 초로 바뀐다. 예: 30분 → 30초
-        return IsTimeCompressOn()
-            ? $"체험시간 {Mathf.RoundToInt(duration):N0}초"
-            : $"체험시간 {Mathf.RoundToInt(duration / 60f):N0}분";
+        // duration은 실제로 걸리는 초다. 압축(1분=1초)을 켜면 30분 운영이 30초가 된다.
+        return $"체험시간 {FormatDuration(Mathf.RoundToInt(duration))}";
     }
 
-    /// <summary>시간압축이 켜져 있으면 입력한 분을 시뮬레이션에서 걸리는 시간으로 바꿔 메뉴 옆에 보여 줍니다.</summary>
-    private void AddCompressedTimeLabel(RectTransform popup, TMP_InputField input,
-        int index, float mid, int min, int max)
+    private const float MenuTimeRowHeight = 58f;
+    private const float MenuTimeInputHeight = 40f;
+    private static Sprite fadedLineSprite;
+
+    /// <summary>
+    /// 조리·식사시간 창의 메뉴 목록. 둥근 상자 안에 줄을 위에서부터 쌓고, 줄 사이에는
+    /// 양 끝이 흐려지는 얇은 선을 넣는다. 상자를 넘으면 세로로 스크롤된다.
+    /// 줄마다 시간·분을 따로 받고, 합친 분을 돌려주는 함수를 메뉴 순서대로 돌려준다.
+    /// </summary>
+    private List<Func<int>> CreateMenuTimeList(RectTransform popup, string[] menuNames,
+        int[] values, int min, int max, Vector2 boxMin, Vector2 boxMax)
     {
-        TMP_Text label = CreateText($"SimTime_{index}", popup, string.Empty,
+        RectTransform box = CreatePanel("MenuTimeList", popup, WizardSkin.Field);
+        WizardSkin.MakeRounded(box.GetComponent<Image>(), 10);
+        SetRect(box, boxMin, boxMax);
+
+        RectTransform viewport = CreateRect("Viewport", box);
+        Stretch(viewport, 10f, 22f, 6f, 6f); // 오른쪽은 스크롤바 자리
+        viewport.gameObject.AddComponent<RectMask2D>();
+        Image hit = viewport.gameObject.AddComponent<Image>();
+        hit.color = new Color(1f, 1f, 1f, 0f); // 휠 스크롤을 받기 위한 투명 영역
+
+        RectTransform content = CreateRect("Content", viewport);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.offsetMin = Vector2.zero;
+        content.offsetMax = Vector2.zero;
+        VerticalLayoutGroup layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 0f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+        ContentSizeFitter fitter = content.gameObject.AddComponent<ContentSizeFitter>();
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        // 입력칸이 휠 스크롤을 부모 ScrollRect로 넘기도록 줄보다 먼저 붙인다.
+        ScrollRect scroll = box.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = viewport;
+        scroll.content = content;
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 30f;
+        scroll.verticalScrollbar = CreateMenuTimeScrollbar(box);
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+        List<Func<int>> totals = new List<Func<int>>(menuNames.Length);
+        for (int i = 0; i < menuNames.Length; i++)
+        {
+            RectTransform row = CreateRect($"Row_{i}", content);
+            LayoutElement rowLayout = row.gameObject.AddComponent<LayoutElement>();
+            rowLayout.preferredHeight = MenuTimeRowHeight;
+            rowLayout.minHeight = MenuTimeRowHeight;
+
+            if (i > 0)
+            {
+                RectTransform divider = CreateRect("Divider", row);
+                divider.anchorMin = new Vector2(0f, 1f);
+                divider.anchorMax = new Vector2(1f, 1f);
+                divider.offsetMin = new Vector2(0f, -1f);
+                divider.offsetMax = Vector2.zero;
+                Image line = divider.gameObject.AddComponent<Image>();
+                line.sprite = FadedLineSprite();
+                line.color = new Color32(142, 142, 147, 130);
+                line.raycastTarget = false;
+            }
+
+            TMP_Text nameText = CreateText($"Menu_{i}", row, menuNames[i],
+                OverlayFontSize(16f), WizardSkin.Ink,
+                TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+            SetRect(nameText.rectTransform, new Vector2(0.03f, 0f), new Vector2(0.42f, 1f));
+
+            // 시간(0~24)과 분(0~59)을 따로 받아 합친 분으로 저장한다.
+            int value = Mathf.Clamp(values[i], min, max);
+            TMP_InputField hourInput = CreateMenuTimeInput(row, $"Hour_{i}",
+                value / 60, MaxMenuTimeHours, 0.44f, 0.56f);
+            CreateMenuTimeUnit(row, $"HourUnit_{i}", "시간", 0.565f, 0.635f);
+            TMP_InputField minuteInput = CreateMenuTimeInput(row, $"Minute_{i}",
+                value % 60, MaxMenuTimeMinutes, 0.645f, 0.765f);
+            CreateMenuTimeUnit(row, $"MinuteUnit_{i}", "분", 0.77f, 0.82f);
+
+            int Total()
+            {
+                int hours = Mathf.Clamp(ParseNumber(hourInput.text, 0), 0, MaxMenuTimeHours);
+                int minutes = Mathf.Clamp(ParseNumber(minuteInput.text, 0), 0, MaxMenuTimeMinutes);
+                return Mathf.Clamp(hours * 60 + minutes, min, max);
+            }
+
+            // 입력을 마치면 합친 값으로 칸을 다시 맞춘다. 예: 24시간 30분 → 24시간 0분, 0시간 0분 → 0시간 1분
+            void Normalize(string _)
+            {
+                int total = Total();
+                hourInput.SetTextWithoutNotify((total / 60).ToString());
+                minuteInput.SetTextWithoutNotify((total % 60).ToString());
+            }
+            hourInput.onEndEdit.AddListener(Normalize);
+            minuteInput.onEndEdit.AddListener(Normalize);
+
+            totals.Add(Total);
+            AddCompressedTimeLabel(row, hourInput, minuteInput, Total, i);
+        }
+        return totals;
+    }
+
+    private const int MaxMenuTimeHours = 24;
+    private const int MaxMenuTimeMinutes = 59;
+
+    /// <summary>초를 "1시간 2분 3초" 꼴로 바꾼다. 0인 단위는 빼고, 0초는 "0초".</summary>
+    private static string FormatDuration(int totalSeconds)
+    {
+        totalSeconds = Mathf.Max(0, totalSeconds);
+        int hours = totalSeconds / 3600;
+        int minutes = totalSeconds % 3600 / 60;
+        int seconds = totalSeconds % 60;
+        List<string> parts = new List<string>(3);
+        if (hours > 0) parts.Add($"{hours:N0}시간");
+        if (minutes > 0) parts.Add($"{minutes}분");
+        if (seconds > 0 || parts.Count == 0) parts.Add($"{seconds}초");
+        return string.Join(" ", parts);
+    }
+
+    private static string MenuTimeHint(string label) =>
+        $"{label} (시간 0~{MaxMenuTimeHours}, 분 0~{MaxMenuTimeMinutes} · 최소 1분, 최대 24시간)";
+
+    /// <summary>두 자리 숫자 입력칸. 최대값을 넘게 치면 바로 최대값으로 바꾼다.</summary>
+    private TMP_InputField CreateMenuTimeInput(RectTransform row, string name, int value,
+        int maxValue, float left, float right)
+    {
+        RectTransform inputBox = CreatePanel(name, row, WizardSkin.Surface);
+        WizardSkin.MakeRounded(inputBox.GetComponent<Image>(), 6);
+        WizardSkin.AddBorder(inputBox, WizardSkin.LineStrong, 6);
+        inputBox.anchorMin = new Vector2(left, 0.5f);
+        inputBox.anchorMax = new Vector2(right, 0.5f);
+        inputBox.offsetMin = new Vector2(0f, -MenuTimeInputHeight * 0.5f);
+        inputBox.offsetMax = new Vector2(0f, MenuTimeInputHeight * 0.5f);
+        TMP_Text inputLabel = CreateText("Text", inputBox, value.ToString(),
+            OverlayFontSize(16f), new Color32(40, 40, 45, 255),
+            TextAlignmentOptions.Center, FontStyles.Normal);
+        TMP_InputField input = ConfigureWizardNumericInput(
+            inputBox,
+            inputLabel as TextMeshProUGUI,
+            value.ToString(),
+            TMP_InputField.ContentType.IntegerNumber);
+        input.characterLimit = 2;
+        input.onValueChanged.AddListener(text =>
+        {
+            if (ParseNumber(text, 0) > maxValue)
+                input.text = maxValue.ToString();
+        });
+        return input;
+    }
+
+    private void CreateMenuTimeUnit(RectTransform row, string name, string unit, float left, float right)
+    {
+        TMP_Text unitText = CreateText(name, row, unit,
+            OverlayFontSize(14f), WizardSkin.InkSub,
+            TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        SetRect(unitText.rectTransform, new Vector2(left, 0f), new Vector2(right, 1f));
+    }
+
+    /// <summary>목록 상자 안쪽 오른쪽의 얇은 세로 스크롤바. 메인메뉴 목록 스크롤바와 같은 모양.</summary>
+    private Scrollbar CreateMenuTimeScrollbar(RectTransform box)
+    {
+        RectTransform bar = CreateRect("Scrollbar", box);
+        bar.anchorMin = new Vector2(1f, 0f);
+        bar.anchorMax = new Vector2(1f, 1f);
+        bar.pivot = new Vector2(1f, 0.5f);
+        bar.sizeDelta = new Vector2(6f, -16f);
+        bar.anchoredPosition = new Vector2(-8f, 0f);
+        Image track = bar.gameObject.AddComponent<Image>();
+        track.color = new Color(0f, 0f, 0f, 0.05f);
+        WizardSkin.MakeRounded(track, 3);
+
+        RectTransform area = CreateRect("SlidingArea", bar);
+        Stretch(area, 0f, 0f, 0f, 0f);
+        RectTransform handle = CreateRect("Handle", area);
+        Stretch(handle, 0f, 0f, 0f, 0f);
+        Image handleImage = handle.gameObject.AddComponent<Image>();
+        handleImage.color = new Color32(160, 160, 166, 255);
+        WizardSkin.MakeRounded(handleImage, 3);
+
+        Scrollbar scrollbar = bar.gameObject.AddComponent<Scrollbar>();
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scrollbar.handleRect = handle;
+        scrollbar.targetGraphic = handleImage;
+        return scrollbar;
+    }
+
+    /// <summary>가운데는 진하고 양 끝 15%에서 점점 투명해지는 가로선 그림.</summary>
+    private static Sprite FadedLineSprite()
+    {
+        if (fadedLineSprite != null) return fadedLineSprite;
+
+        const int width = 128;
+        const int height = 2;
+        Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            name = "WizardFadedLine",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+        Color32[] pixels = new Color32[width * height];
+        for (int x = 0; x < width; x++)
+        {
+            float t = (x + 0.5f) / width;
+            float edge = Mathf.Min(t, 1f - t) / 0.15f;
+            byte alpha = (byte)Mathf.RoundToInt(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge)) * 255f);
+            for (int y = 0; y < height; y++)
+                pixels[y * width + x] = new Color32(255, 255, 255, alpha);
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        fadedLineSprite = Sprite.Create(texture, new Rect(0f, 0f, width, height),
+            new Vector2(0.5f, 0.5f), 100f);
+        fadedLineSprite.hideFlags = HideFlags.HideAndDontSave;
+        return fadedLineSprite;
+    }
+
+    /// <summary>
+    /// 시간압축이 켜져 있으면 시뮬레이션에서 걸리는 시간을 메뉴 줄 끝에 보여 줍니다.
+    /// 압축은 1분=1초라서 시간·분을 합친 분이 같은 숫자의 초가 됩니다. 예: 1시간 30분 → 체험 90초
+    /// </summary>
+    private void AddCompressedTimeLabel(RectTransform row, TMP_InputField hourInput,
+        TMP_InputField minuteInput, Func<int> totalMinutes, int index)
+    {
+        TMP_Text label = CreateText($"SimTime_{index}", row, string.Empty,
             OverlayFontSize(14f), WizardSkin.Blue,
             TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        SetRect(label.rectTransform,
-            new Vector2(0.80f, mid - 0.028f), new Vector2(0.98f, mid + 0.028f));
+        SetRect(label.rectTransform, new Vector2(0.83f, 0f), new Vector2(1f, 1f));
         label.raycastTarget = false;
+        // "체험 23분 59초"처럼 길어지면 글자를 줄여 한 줄에 맞춘다.
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = OverlayFontSize(10f);
+        label.fontSizeMax = OverlayFontSize(14f);
 
-        void Refresh(string text)
+        void Refresh(string _)
         {
-            if (!IsTimeCompressOn())
-            {
-                label.text = string.Empty;
-                return;
-            }
-            int value = Mathf.Clamp(ParseNumber(text, min), min, max);
-            // 압축을 켜면 입력한 분이 같은 숫자의 초가 된다.
-            label.text = $"체험 {value:N0}초";
+            // 압축하면 입력한 분이 같은 숫자의 초가 된다. 예: 1시간 30분(90분) → 90초 → 체험 1분 30초
+            label.text = IsTimeCompressOn() ? $"체험 {FormatDuration(totalMinutes())}" : string.Empty;
         }
 
-        input.onValueChanged.AddListener(Refresh);
-        Refresh(input.text);
+        hourInput.onValueChanged.AddListener(Refresh);
+        minuteInput.onValueChanged.AddListener(Refresh);
+        hourInput.onEndEdit.AddListener(Refresh);
+        minuteInput.onEndEdit.AddListener(Refresh);
+        Refresh(null);
     }
 
     private string FormatLiveGuestCount()

@@ -203,7 +203,7 @@ namespace Simulation.Compiler
                 menuCookReportSeconds[i] = minutes * 60f;
 
                 int eat = eatSeconds.TryGetValue(menuNames[i], out int savedEat)
-                    ? Mathf.Clamp(savedEat, 1, 120)
+                    ? Mathf.Clamp(savedEat, 1, 1440)
                     : 5;
                 float eatSecondsValue = eatCompress ? eat : eat * 60f;
                 menuEatTimes[i] = Mathf.Max(1f, eatSecondsValue);
@@ -272,9 +272,22 @@ namespace Simulation.Compiler
             foreach (WizardMenuCookTimeEntry entry in catalog.items)
             {
                 if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
-                result[entry.name.Trim()] = Mathf.Clamp(entry.minutes, 1, 1440);
+                AddMenuTime(result, entry.name, Mathf.Clamp(entry.minutes, 1, 1440));
             }
             return result;
+        }
+
+        /// <summary>
+        /// 위저드는 사용자가 쓴 메뉴 이름으로 저장하고, 시뮬레이션은 카탈로그 이름으로 바꾼 뒤 찾는다
+        /// (예: 갈비김치찌개 → 김치찌개). 두 이름 모두로 찾을 수 있게 넣는다.
+        /// </summary>
+        private static void AddMenuTime(Dictionary<string, int> result, string name, int minutes)
+        {
+            string raw = name.Trim();
+            result[raw] = minutes;
+            string normalized = SimulationFoodMenus.Normalize(raw);
+            if (!string.IsNullOrWhiteSpace(normalized) && !result.ContainsKey(normalized))
+                result[normalized] = minutes;
         }
 
         private static Dictionary<string, int> LoadWizardMenuEatSeconds()
@@ -288,7 +301,7 @@ namespace Simulation.Compiler
             foreach (WizardMenuEatTimeEntry entry in catalog.items)
             {
                 if (entry == null || string.IsNullOrWhiteSpace(entry.name)) continue;
-                result[entry.name.Trim()] = Mathf.Clamp(entry.seconds, 1, 120);
+                AddMenuTime(result, entry.name, Mathf.Clamp(entry.seconds, 1, 1440));
             }
             return result;
         }
