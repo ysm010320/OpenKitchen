@@ -558,15 +558,17 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 };
             case 1:
                 // 착석은 항상 빈 테이블 자동 착석이라 설정에서 뺐다. 그 자리에 3단계의 주문 방식을 옮겼다.
+                // 주문·결제 방식은 시뮬레이션 반영은 나중에. 지금은 고른 값만 저장한다.
                 return new List<string[]> {
-                    new[] { "주문 방식" },
-                    new[] { "결제 방식" },
+                    new[] { OrderModeLabel, "직접 받기", "키오스크" },
+                    new[] { PaymentModeLabel, "카운터 결제", "키오스크" },
                     GuestWaitTimeRow
                 };
             case 2:
                 return new List<string[]> {
                     new[] { "조리시간", "조리시간 설정" },
-                    new[] { "조리 방식" }
+                    // 시뮬레이션 반영은 나중에. 지금은 고른 값만 저장한다.
+                    new[] { CookModeLabel, CookModeAuto, CookModeStoreAndCook, CookModeCookOnly }
                 };
             case 3:
                 return new List<string[]> {
@@ -609,6 +611,32 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     }
 
     private const string ServingModeLabel = "서빙 방식";
+    private const string OrderModeLabel = "주문 방식";
+    private const string PaymentModeLabel = "결제 방식";
+    private const string CookModeLabel = "조리 방식";
+    // 조리 방식: 가상 매장(자동 조리) / 가상 매장 + 실제 주방 조리(패스스루) / 실제 주방 조리만(주문·서빙은 화면 버튼)
+    private const string CookModeAuto = "자동 조리";
+    private const string CookModeStoreAndCook = "매장 운영 + 직접 조리";
+    private const string CookModeCookOnly = "직접 조리만";
+
+    private const string OrderModeDescription =
+        "손님이 주문하는 방식이에요.\n" +
+        "· 직접 받기: 직원이 테이블이나 카운터에서 주문을 받아요.\n" +
+        "· 키오스크: 손님이 키오스크에서 스스로 주문해요.\n" +
+        "시뮬레이션에는 아직 반영되지 않아요.";
+
+    private const string PaymentModeDescription =
+        "손님이 계산하는 방식이에요.\n" +
+        "· 카운터 결제: 손님이 카운터에서 직원에게 계산해요.\n" +
+        "· 키오스크: 손님이 키오스크에서 스스로 계산해요.\n" +
+        "시뮬레이션에는 아직 반영되지 않아요.";
+
+    private const string CookModeDescription =
+        "음식을 누가, 어디서 만드는지 정해요.\n" +
+        "· 자동 조리: 가상 매장에서 음식이 자동으로 만들어져요. 손님 흐름과 운영만 지켜봐요.\n" +
+        "· 매장 운영 + 직접 조리: 가상 매장을 운영하면서, 헤드셋 너머로 보이는 실제 주방에서 직접 요리해요.\n" +
+        "· 직접 조리만: 실제 주방에서 요리에만 집중해요. 주문과 서빙은 화면 버튼으로 처리해요.\n" +
+        "시뮬레이션에는 아직 반영되지 않아요.";
     private const string GuestWaitTimeLabel = "손님 대기시간";
     public const string GuestWaitTimeDefault = "30분";
     private static readonly string[] GuestWaitTimeRow =
@@ -662,17 +690,12 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         bool isComplaintMessage = label == "불만 메시지";
         bool isMenuCookTime = label == "조리시간";
         bool isMenuEatTime = label == "메뉴별 식사시간";
-        bool isPlainTitlePopup = label == "조리 방식" || label == "주문 방식";
-        bool isEmptySelection = label == "결제 방식" || isPlainTitlePopup;
         bool hideStepperButtons =
             isBaseGuestRow || isTimeSlotRow || isTeamMultiSelect ||
             isMenuCookTime || isMenuEatTime ||
             isComplaintMessage ||
-            isEmptySelection ||
             label == "대상 손님" || label == "불만 유형";
-        string[] options = isEmptySelection
-            ? Array.Empty<string>()
-            : definition.Length > 1
+        string[] options = definition.Length > 1
                 ? new ArraySegment<string>(definition, 1, definition.Length - 1).ToArray()
                 : new[] { "설정 없음" };
         float rowHeight = 1f / Mathf.Max(1, count);
@@ -741,12 +764,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         {
             valueText.text = "  ▼";
             valueButton.onClick.AddListener(() =>
-            {
-                if (isPlainTitlePopup)
-                    ShowPlainTitlePopup(label);
-                else
-                    ShowSelectionPanel(label, options, 0, _ => { }, null);
-            });
+                ShowSelectionPanel(label, options, 0, _ => { }, null));
         }
         else
         {
@@ -880,6 +898,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 label == SpawnIntervalLabel ? GetSpawnIntervalDescription()
                     : label == GuestWaitTimeLabel ? GetGuestWaitTimeDescription()
                     : label == ServingModeLabel ? "음식을 손님에게 전달하는 방식이에요. 시뮬레이션에는 아직 반영되지 않아요."
+                    : label == OrderModeLabel ? OrderModeDescription
+                    : label == PaymentModeLabel ? PaymentModeDescription
+                    : label == CookModeLabel ? CookModeDescription
                     : null,
                 direct,
                 livePrefix != null ? () => livePrefix + RowDisplay() : (Func<string>)null,
@@ -1003,12 +1024,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct()
             .ToArray();
-    }
-
-    /// <summary>선택지가 아직 없는 문항(조리 방식·주문 방식)의 창. 선택 창과 같은 빈 창을 띄운다.</summary>
-    private void ShowPlainTitlePopup(string title)
-    {
-        ShowSelectionPanel(title, Array.Empty<string>(), 0, _ => { });
     }
 
     private void ShowMenuCookTimePanel(TMP_Text valueText)
@@ -2995,21 +3010,28 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             : option;
 
     /// <summary>
-    /// 설정 줄에 보일 간격. 예: "5분 이내 랜덤", "5분마다", "평균 1분 24초 (랜덤)", "시간대별 자동"
+    /// 시뮬레이션에서 실제로 쓰는 간격 시간. 시간압축이 켜져 있으면 1분=1초라 초로 보인다.
+    /// 예: 압축 켬 5분 → "5초", 1분 24초 → "1.4초" / 압축 끔 5분 → "5분"
+    /// </summary>
+    private static string FormatIntervalActual(float storeMinutes)
+    {
+        if (!IsTimeCompressOn()) return FormatIntervalMinutes(storeMinutes);
+        float realSeconds = storeMinutes; // 1분=1초
+        return realSeconds < 10f
+            ? $"{Mathf.Max(0.1f, realSeconds):0.#}초"
+            : FormatDuration(Mathf.RoundToInt(realSeconds));
+    }
+
+    /// <summary>
+    /// 설정 줄에 보일 간격. 간격 시간만 보인다(랜덤 여부는 선택 창의 체크 상자에서 본다).
+    /// 예: 압축 켬 "5초", 압축 끔 "5분", 시간대별 자동은 "시간대별 자동"
     /// </summary>
     private static string FormatSpawnIntervalValue(string option)
     {
-        bool random = IsSpawnRandom();
         if (UsesSpawnDirect())
-        {
-            string value = FormatIntervalMinutes(GetSpawnDirectMinutes());
-            return random ? value + " 이내 랜덤" : value + "마다";
-        }
+            return FormatIntervalActual(GetSpawnDirectMinutes());
         if (option == AverageIntervalOption)
-        {
-            string value = FormatIntervalMinutes(GetAverageIntervalMinutes());
-            return random ? "평균 " + value + " (랜덤)" : value + "마다";
-        }
+            return FormatIntervalActual(GetAverageIntervalMinutes());
         return option;
     }
 
@@ -3404,19 +3426,31 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             liveText.raycastTarget = false;
         }
 
+        // 위에서부터 쌓는다. cursor는 다음 요소의 위쪽 끝이다.
+        const float rowHeight = 0.10f;
+        const float rowGap = 0.025f;
+        float cursor = 0.80f;
+
         bool hasDescription = !string.IsNullOrEmpty(description);
         if (hasDescription)
         {
             TMP_Text hint = CreateText("SelectionDescription", popup, description,
                 OverlayFontSize(14f), WizardSkin.InkSub,
                 TextAlignmentOptions.TopLeft, FontStyles.Normal);
-            SetRect(hint.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.83f));
+            // 설명 길이에 맞춰 자리를 잡는다(고정 높이면 긴 설명이 아래 버튼과 겹친다).
+            const float descTop = 0.83f;
+            const float minDescHeight = 0.15f;
+            float popupHeight = Mathf.Max(1f, popup.rect.height);
+            float textWidth = popup.rect.width * 0.84f;
+            float descHeight = minDescHeight;
+            if (textWidth > 1f)
+            {
+                float needed = hint.GetPreferredValues(description, textWidth, 0f).y;
+                descHeight = Mathf.Max(minDescHeight, needed / popupHeight + 0.01f);
+            }
+            SetRect(hint.rectTransform, new Vector2(0.08f, descTop - descHeight), new Vector2(0.92f, descTop));
+            cursor = descTop - descHeight - 0.02f;
         }
-
-        // 위에서부터 쌓는다. cursor는 다음 요소의 위쪽 끝이다.
-        const float rowHeight = 0.10f;
-        const float rowGap = 0.025f;
-        float cursor = hasDescription ? 0.66f : 0.80f;
         Action paintDirect = null;
         Action paintToggle = null;
         Button[] buttons = new Button[options.Length];
@@ -3503,7 +3537,9 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         cursor -= rowHeight;
         const float bottomMargin = 0.05f;
         float cut = cursor - bottomMargin;
-        if (cut > 0.001f)
+        // 남으면 잘라 내고, 모자라면(긴 설명 등) 창을 아래로 늘린다(음수 cut). 화면 밖으로는 안 나가게 막는다.
+        cut = Mathf.Max(cut, -0.5f);
+        if (Mathf.Abs(cut) > 0.001f)
             TrimPopupBottom(popup, cut);
     }
 
