@@ -29,7 +29,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         "왼쪽에서 지역을 고르면 손님 수를 계산해요.",
         "주문·결제 방식과 손님이 줄에서 기다리는 시간을 정해요.",
         "메뉴별 조리시간을 확인해요.",
-        "음식을 서빙한 뒤 손님이 식사하는 시간을 정해요.",
+        "서빙 방식과 손님이 식사하는 시간을 정해요.",
         "음식 지연 불만의 발생 확률과 제한 시간을 정해요."
     };
 
@@ -372,10 +372,14 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void SetNoteTone(bool error)
     {
         if (noteBox == null) return;
+        // 안내 박스의 띠와 글자는 섹션 색(SECTION 0n, Q 번호와 같은 색)을 쓴다. 오류일 때만 빨강.
+        Color accent = WizardSkin.StepAccent(currentStep);
         noteBox.GetComponent<Image>().color = error ? WizardSkin.RedSoft : WizardSkin.BlueSoft;
-        if (noteBarImage != null) noteBarImage.color = error ? WizardSkin.Red : WizardSkin.Blue;
+        if (noteBarImage != null) noteBarImage.color = error ? WizardSkin.Red : accent;
         if (populationResultText != null)
-            populationResultText.color = error ? WizardSkin.Red : WizardSkin.BlueDeep;
+            populationResultText.color = error ? WizardSkin.Red : accent;
+        if (selectionHintText != null)
+            selectionHintText.color = accent;
     }
 
     private void HideLegacyBlockEditorObjects(Transform wizard)
@@ -566,6 +570,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 };
             case 3:
                 return new List<string[]> {
+                    // 시뮬레이션 반영은 나중에. 지금은 고른 값만 저장한다.
+                    new[] { ServingModeLabel, "직접", "셀프", "자동" },
                     new[] { "메뉴별 식사시간", "식사시간 설정" }
                 };
             default:
@@ -602,6 +608,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         return string.Join(" ", parts);
     }
 
+    private const string ServingModeLabel = "서빙 방식";
     private const string GuestWaitTimeLabel = "손님 대기시간";
     public const string GuestWaitTimeDefault = "30분";
     private static readonly string[] GuestWaitTimeRow =
@@ -701,7 +708,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         SetRect(minusButton.GetComponent<RectTransform>(),
             new Vector2(0.47f, controlBottom), new Vector2(0.55f, controlTop));
 
-        // 선택 상자: 흰 바탕 + 회색 테두리 + 단계 색 왼쪽 띠
+        // 선택 상자: 밝은 바탕 + 회색 테두리 (섹션 색은 양옆 버튼이 맡는다)
         RectTransform valueBox = CreatePanel("ValueBox", row, WizardSkin.Field);
         bool tallValue = rowHeight >= 0.45f;
         SetRect(valueBox,
@@ -711,12 +718,6 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         valueButton.targetGraphic = valueBox.GetComponent<Image>();
         ApplyBlockButtonStyle(valueBox.gameObject, WizardSkin.Field);
         WizardSkin.AddBorder(valueBox, WizardSkin.LineStrong, 6);
-        RectTransform valueAccent = CreatePanel("Accent", valueBox, stepColor);
-        valueAccent.anchorMin = new Vector2(0f, 0f);
-        valueAccent.anchorMax = new Vector2(0f, 1f);
-        valueAccent.offsetMin = new Vector2(1f, 1f);
-        valueAccent.offsetMax = new Vector2(4f, -1f);
-        valueAccent.GetComponent<Image>().raycastTarget = false;
         TMP_Text valueText = CreateText("Value", valueBox, string.Empty, 21f,
             WizardSkin.Ink, TextAlignmentOptions.Center, FontStyles.Normal);
         valueText.margin = new Vector4(14f, 0f, 10f, 0f);
@@ -878,29 +879,47 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 applySelection,
                 label == SpawnIntervalLabel ? GetSpawnIntervalDescription()
                     : label == GuestWaitTimeLabel ? GetGuestWaitTimeDescription()
+                    : label == ServingModeLabel ? "음식을 손님에게 전달하는 방식이에요. 시뮬레이션에는 아직 반영되지 않아요."
                     : null,
                 direct,
                 livePrefix != null ? () => livePrefix + RowDisplay() : (Func<string>)null,
                 label == SpawnIntervalLabel ? FormatSpawnIntervalOption : (Func<string, string>)null,
                 toggle));
+            // 값 상자 양옆의 작은 섹션 색 버튼. 높이는 값 상자와 같고, 너비는 예전 −/+ 버튼(0.08)의 1/3이다.
+            // 기존 −/+ 이미지 버튼은 숨긴다.
+            minusButton.gameObject.SetActive(false);
+            plusButton.gameObject.SetActive(false);
+            const float sideWidth = 0.08f / 3f;
+            const float sideGap = 0.005f;
+            float boxBottom = valueBox.anchorMin.y;
+            float boxTop = valueBox.anchorMax.y;
+            Button CreateSideButton(string name, string symbol, bool left, UnityEngine.Events.UnityAction onClick)
+            {
+                Button button = CreateButton(name, row, symbol, stepColor, onClick, 20f);
+                float from = left ? 0.56f - sideGap - sideWidth : 0.86f + sideGap;
+                SetRect(button.GetComponent<RectTransform>(),
+                    new Vector2(from, boxBottom), new Vector2(from + sideWidth, boxTop));
+                return button;
+            }
+
             if (direct != null)
             {
                 // 직접 입력이 있는 문항의 −/+는 직접 입력 시간만 1분씩 조절한다(누르고 있으면 점점 빠르게).
-                // 누르면 직접 입력이 켜진다.
+                // 누르면 직접 입력이 켜진다. 떼는 순간 한 번 더 움직이지 않게 onClick은 달지 않는다.
                 void StepDirect(int delta)
                 {
                     direct.SetMinutes(Mathf.Clamp(direct.GetMinutes() + delta, direct.Min, direct.Max));
                 }
-                minusButton.gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(-step);
-                plusButton.gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(step);
+                CreateSideButton("Minus", "−", true, null)
+                    .gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(-step);
+                CreateSideButton("Plus", "+", false, null)
+                    .gameObject.AddComponent<HoldRepeatButton>().OnStep = step => StepDirect(step);
             }
-            else
+            else if (!hideStepperButtons && options.Length > 1)
             {
-                minusButton.onClick.AddListener(() => applySelection(selectedIndex - 1));
-                plusButton.onClick.AddListener(() => applySelection(selectedIndex + 1));
-                bool adjustable = options.Length > 1;
-                minusButton.interactable = adjustable;
-                plusButton.interactable = adjustable;
+                // 선택지만 넘기는 문항은 < > 버튼을 쓴다.
+                CreateSideButton("Previous", "<", true, () => applySelection(selectedIndex - 1));
+                CreateSideButton("Next", ">", false, () => applySelection(selectedIndex + 1));
             }
         }
 

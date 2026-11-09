@@ -35,8 +35,8 @@ public static class BlockEditorProjectStorage
     }
 
     private const float AutoSaveDelaySeconds = 0.4f;
-    // 2단계: 주문 방식, 결제 방식, 손님 대기시간 / 3단계: 조리시간, 조리 방식
-    private static readonly int[] WizardStepRowCounts = { 4, 3, 2, 1, 5 };
+    // 2단계: 주문 방식, 결제 방식, 손님 대기시간 / 3단계: 조리시간, 조리 방식 / 4단계: 서빙 방식, 식사시간
+    private static readonly int[] WizardStepRowCounts = { 4, 3, 2, 2, 5 };
 
     private static readonly string[] PopulationDataKeys =
     {
