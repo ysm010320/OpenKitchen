@@ -114,6 +114,13 @@ namespace Simulation.Compiler
         public string complaintType;
         public float occurrenceChance;
         public float complaintTimeLimit;
+        // 위저드: 불만 뒤 기다려 주는 시간을 그 주문 조리시간 × 배율로 정한다.
+        // 0이면 쓰지 않고 위의 complaintTimeLimit(초)를 쓴다(노드 블록 방식).
+        public float complaintTimeLimitCookRatio;
+        // 켜면 불만마다 complaintTimeLimitRandomMin~Max 배율 중 하나를 뽑는다.
+        public bool complaintTimeLimitRandom;
+        public float complaintTimeLimitRandomMin;
+        public float complaintTimeLimitRandomMax;
         public string complaintMessage;
         public int maxConcurrentComplaints;
 
@@ -160,6 +167,10 @@ namespace Simulation.Compiler
             complaintType = "음식 지연";
             occurrenceChance = 20f;
             complaintTimeLimit = 30f;
+            complaintTimeLimitCookRatio = 0f;
+            complaintTimeLimitRandom = false;
+            complaintTimeLimitRandomMin = 0.25f;
+            complaintTimeLimitRandomMax = 1f;
             complaintMessage =
                 "음식이 아직 안 나왔어요!";
             maxConcurrentComplaints = 1;

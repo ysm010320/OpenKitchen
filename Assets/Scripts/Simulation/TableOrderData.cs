@@ -49,6 +49,8 @@ namespace Simulation
         [NonSerialized] public bool resultRecorded;
         [NonSerialized] public bool acceptedRecorded;
         [NonSerialized] public bool delayDialogueShown;
+        // 이 주문에서 불만 뒤 기다려 주는 시간(초). 처음 필요할 때 한 번 정한다(랜덤 배율이 바뀌지 않게). -1이면 아직 안 정함.
+        [NonSerialized] public float complaintLimitSeconds = -1f;
 
         public bool isCooking =>
             units.Exists(unit => unit != null && unit.isCooking);

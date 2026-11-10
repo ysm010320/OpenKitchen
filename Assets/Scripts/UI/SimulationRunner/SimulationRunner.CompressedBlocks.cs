@@ -440,8 +440,10 @@ namespace Simulation
 
                 requestedTable.ConsumeOrderRequest();
                 requestedTable.HasTakenOrder = true;
-                currentTeamGuests.Clear();
 
+                // 이 테이블 손님만 따로 담는다. 공용 currentTeamGuests를 쓰면, 주문 대화를 기다리는 사이
+                // 손님 입장 코드가 같은 목록을 비우고 새 팀으로 채워서 요리 수와 "음식 대기" 손님이 엉킨다.
+                List<TestGuest> orderingGuests = new List<TestGuest>();
                 foreach (TestGuest guest in activeGuests)
                 {
                     if (
@@ -449,13 +451,13 @@ namespace Simulation
                         guest.currentTableId == requestedTable.tableId
                     )
                     {
-                        currentTeamGuests.Add(guest);
+                        orderingGuests.Add(guest);
                     }
                 }
 
-                if (currentTeamGuests.Count > 0)
+                if (orderingGuests.Count > 0)
                 {
-                    CreateGuestSubtitleUI(currentTeamGuests[0].transform);
+                    CreateGuestSubtitleUI(orderingGuests[0].transform);
                 }
 
                 ShowSubtitle(
@@ -473,7 +475,7 @@ namespace Simulation
 
                 // 테이블에 앉은 손님 한 명당 요리 하나를 무작위 메뉴로 배정합니다.
                 // 등록된 메뉴가 여러 개면 같은 테이블 안에서도 서로 다른 요리가 섞여 나올 수 있습니다.
-                int guestCount = Mathf.Max(1, currentTeamGuests.Count);
+                int guestCount = Mathf.Max(1, orderingGuests.Count);
                 List<FoodOrderUnit> units = new List<FoodOrderUnit>(guestCount);
                 for (int i = 0; i < guestCount; i++)
                 {
@@ -500,8 +502,8 @@ namespace Simulation
                         selectedEatTime = cmd.menuEatTimes[selectedMenuIndex];
                     }
 
-                    TestGuest orderingGuest = i < currentTeamGuests.Count
-                        ? currentTeamGuests[i]
+                    TestGuest orderingGuest = i < orderingGuests.Count
+                        ? orderingGuests[i]
                         : null;
 
                     bool hasOriginalCookMinutes = cmd.menuCookReportSeconds != null &&
@@ -538,7 +540,7 @@ namespace Simulation
                 RecordAcceptedOrder(newOrder);
                 AudioManager.Instance.PlayGuestOrder();
                 CountOrderedDishes(newOrder);
-                foreach (TestGuest guest in currentTeamGuests)
+                foreach (TestGuest guest in orderingGuests)
                 {
                     if (guest != null)
                     {

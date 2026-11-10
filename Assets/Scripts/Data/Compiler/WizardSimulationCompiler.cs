@@ -243,7 +243,11 @@ namespace Simulation.Compiler
                 complaintTarget = ReadValue(4, 0, "현재 손님"),
                 complaintType = ReadValue(4, 1, "음식 지연"),
                 occurrenceChance = ReadNumber(4, 2, 20),
-                complaintTimeLimit = ReadNumber(4, 3, 30),
+                complaintTimeLimit = 30f,
+                complaintTimeLimitCookRatio = ReadComplaintLimitRatio(out bool complaintRandom),
+                complaintTimeLimitRandom = complaintRandom,
+                complaintTimeLimitRandomMin = BlockEditorWizardPanel.ComplaintLimitRandomMin,
+                complaintTimeLimitRandomMax = BlockEditorWizardPanel.ComplaintLimitRandomMax,
                 complaintMessage = PlayerPrefs.GetString(
                     "WizardComplaintMessage", "음식이 너무 늦게 나와요!"),
                 maxConcurrentComplaints = 1
@@ -318,6 +322,28 @@ namespace Simulation.Compiler
 
         private static string ReadValue(int step, int row, string fallback) =>
             PlayerPrefs.GetString($"RestaurantWizard_S{step}_R{row}_Value", fallback);
+
+        /// <summary>
+        /// 돌발상황 제한 시간 배율을 읽는다. "0.5배" → 0.5, "랜덤" → 랜덤(배율은 기본값).
+        /// 예전에 저장된 "30초" 같은 값이나 읽을 수 없는 값은 권장 배율(0.5배)로 본다.
+        /// </summary>
+        private static float ReadComplaintLimitRatio(out bool random)
+        {
+            string value = ReadValue(4, 3, BlockEditorWizardPanel.ComplaintLimitDefault).Trim();
+            random = value == BlockEditorWizardPanel.ComplaintLimitRandom;
+            float fallback = ParseRatio(BlockEditorWizardPanel.ComplaintLimitDefault, 0.5f);
+            if (random) return fallback;
+            return value.EndsWith("배") ? ParseRatio(value, fallback) : fallback;
+        }
+
+        private static float ParseRatio(string value, float fallback)
+        {
+            string number = (value ?? string.Empty).Replace("배", string.Empty).Trim();
+            return float.TryParse(number, System.Globalization.NumberStyles.Float,
+                       System.Globalization.CultureInfo.InvariantCulture, out float ratio) && ratio > 0f
+                ? ratio
+                : fallback;
+        }
 
         private static int ReadNumber(int step, int row, int fallback) =>
             ParseNumber(ReadValue(step, row, fallback.ToString()), fallback);

@@ -684,7 +684,7 @@ namespace Simulation
                     ? Time.time - order.cookingStartedAt
                     : 0f;
                 float delayStart = order.cookDuration + DelayGraceSeconds;
-                float generalLeaveWindow = GetConfiguredComplaintTimeLimit() + GeneralExitExtraSeconds;
+                float generalLeaveWindow = GetConfiguredComplaintTimeLimit(order) + GeneralExitExtraSeconds;
                 float delayEnd = delayStart + generalLeaveWindow;
                 bool isDelayed = !order.isServed && elapsedCookTime > delayStart;
                 float delayRatio = order.incidentTriggered
@@ -766,14 +766,15 @@ namespace Simulation
         }
 
         /// <summary>
-        /// 위자드 "돌발상황 설정"에서 사용자가 정한 제한시간을 그대로 가져옵니다.
+        /// 위자드 "돌발상황 설정"에서 사용자가 정한 제한시간을 이 주문 기준으로 가져옵니다
+        /// (조리시간 × 배율, 랜덤이면 주문마다 한 번 뽑은 값).
         /// 아직 규칙이 등록되지 않았으면 기본값을 씁니다.
         /// </summary>
-        private float GetConfiguredComplaintTimeLimit()
+        private float GetConfiguredComplaintTimeLimit(TableOrderData order)
         {
             if (complaintRules.Count > 0 && complaintRules[0].Command != null)
             {
-                return Mathf.Max(1f, complaintRules[0].Command.complaintTimeLimit);
+                return GetComplaintTimeLimit(complaintRules[0].Command, order);
             }
             return DefaultComplaintTimeLimit;
         }

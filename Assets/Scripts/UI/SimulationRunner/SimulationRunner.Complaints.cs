@@ -78,7 +78,11 @@ namespace Simulation
             Debug.Log(
                 $"[FoodComplaint] 규칙 등록: " +
                 $"확률={command.occurrenceChance}%, " +
-                $"제한={command.complaintTimeLimit}초"
+                (command.complaintTimeLimitRandom
+                    ? $"제한=조리시간×{command.complaintTimeLimitRandomMin}~{command.complaintTimeLimitRandomMax}(랜덤)"
+                    : command.complaintTimeLimitCookRatio > 0f
+                        ? $"제한=조리시간×{command.complaintTimeLimitCookRatio}"
+                        : $"제한={command.complaintTimeLimit}초")
             );
         }
 
@@ -163,7 +167,8 @@ namespace Simulation
                 order.incidentTriggered = true;
                 CreateComplaint(
                     rule.Command,
-                    guest
+                    guest,
+                    order
                 );
             }
         }
@@ -173,17 +178,21 @@ namespace Simulation
         /// </summary>
         private void CreateComplaint(
             CommandData command,
-            TestGuest guest
+            TestGuest guest,
+            TableOrderData order
         )
         {
+            float timeLimit = GetComplaintTimeLimit(command, order);
             ComplaintInstance complaint =
                 new ComplaintInstance(
                     command.complaintRuleId,
                     guest,
                     command.complaintType,
                     command.complaintMessage,
-                    command.complaintTimeLimit
+                    timeLimit
                 );
+            Debug.Log($"[FoodComplaint] Table_{order?.tableId} 제한시간 {timeLimit:0.#}초 " +
+                      $"(조리시간 {order?.cookDuration ?? 0f:0.#}초)");
 
             guest.ActiveComplaint = complaint;
             activeComplaints.Add(complaint);
@@ -222,6 +231,31 @@ namespace Simulation
                 $"[FoodComplaint] 손님 {guest.guestId}에게 " +
                 $"'{command.complaintType}' 불만 발생"
             );
+        }
+
+        /// <summary>
+        /// 불만 뒤 손님이 기다려 주는 시간(초).
+        /// 위저드 규칙이면 그 주문의 조리시간 × 배율(랜덤이면 주문마다 한 번 뽑음),
+        /// 노드 블록 규칙이면 정해진 초를 그대로 씁니다.
+        /// 조리시간이 이미 시간압축된 초라서 압축 여부는 따로 볼 필요가 없습니다.
+        /// </summary>
+        private static float GetComplaintTimeLimit(CommandData command, TableOrderData order)
+        {
+            if (command == null) return DefaultComplaintTimeLimit;
+            bool usesRatio = command.complaintTimeLimitRandom || command.complaintTimeLimitCookRatio > 0f;
+            if (!usesRatio || order == null)
+                return Mathf.Max(1f, command.complaintTimeLimit);
+
+            if (order.complaintLimitSeconds < 0f)
+            {
+                float ratio = command.complaintTimeLimitRandom
+                    ? Random.Range(
+                        Mathf.Min(command.complaintTimeLimitRandomMin, command.complaintTimeLimitRandomMax),
+                        Mathf.Max(command.complaintTimeLimitRandomMin, command.complaintTimeLimitRandomMax))
+                    : command.complaintTimeLimitCookRatio;
+                order.complaintLimitSeconds = Mathf.Max(1f, Mathf.Max(1f, order.cookDuration) * ratio);
+            }
+            return order.complaintLimitSeconds;
         }
 
         /// <summary>

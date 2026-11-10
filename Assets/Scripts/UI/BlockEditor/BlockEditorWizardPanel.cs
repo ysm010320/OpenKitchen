@@ -581,7 +581,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     new[] { "대상 손님", "현재 손님" },
                     new[] { "불만 유형", "음식 지연" },
                     new[] { "발생 확률", "10%", "20%", "30%", "50%", "75%", "100%" },
-                    new[] { "제한 시간", "10초", "20초", "30초", "45초", "60초" },
+                    // 불만 뒤 기다려 주는 시간 = 그 주문 조리시간 × 배율. 랜덤이면 손님마다 0.25~1배.
+                    ComplaintLimitRow,
                     new[] { "불만 메시지", "음식이 너무 늦게 나와요!" }
                 };
         }
@@ -618,6 +619,33 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private const string CookModeAuto = "자동 조리";
     private const string CookModeStoreAndCook = "매장 운영 + 직접 조리";
     private const string CookModeCookOnly = "직접 조리만";
+
+    // 돌발상황 제한 시간: 불만을 말한 뒤 음식을 기다려 주는 시간 = 그 주문 조리시간 × 배율.
+    // 값은 WizardSimulationCompiler가 "0.5배"/"랜덤" 글자를 읽어 배율로 바꾼다.
+    public const string ComplaintLimitLabel = "제한 시간";
+    public const string ComplaintLimitDefault = "0.5배";
+    public const string ComplaintLimitRandom = "랜덤";
+    public const float ComplaintLimitRandomMin = 0.25f;
+    public const float ComplaintLimitRandomMax = 1f;
+    private static readonly string[] ComplaintLimitRow =
+        { ComplaintLimitLabel, "0.25배", ComplaintLimitDefault, "0.75배", "1배", ComplaintLimitRandom };
+
+    private const string ComplaintLimitDescription =
+        "불만을 말한 손님이 음식을 더 기다려 주는 시간이에요. 메뉴 조리시간에 맞춰 늘어나요.\n" +
+        "· 불만 시점: 평소보다 30% 늦을 때(조리시간의 1.3배). 주문 후 15분이면 손님 76%가 초조해해요 (Oracle 조사, 2021).\n" +
+        "· 권장 0.5배: 실제 식당에서 잰 음식 시간(평균 11.5분)의 정상 범위를 넘는 지점이에요 (Kimes 외, 2004).\n" +
+        "· 랜덤: 손님마다 0.25~1배 사이에서 정해져요. 참는 시간은 사람마다 달라요.\n" +
+        "예) 조리 10분 메뉴 → 13분에 불만 → 5분 안에 음식을 내야 해요.";
+
+    /// <summary>설정 줄에 보일 제한 시간. 예: "조리시간의 0.5배", "랜덤 (0.25~1배)"</summary>
+    private static string FormatComplaintLimitValue(string option) =>
+        option == ComplaintLimitRandom
+            ? $"랜덤 ({ComplaintLimitRandomMin:0.##}~{ComplaintLimitRandomMax:0.##}배)"
+            : "조리시간의 " + option;
+
+    /// <summary>선택 창 버튼 글자. 권장 값에 표시를 붙인다.</summary>
+    private static string FormatComplaintLimitOption(string option) =>
+        option == ComplaintLimitDefault ? option + " (권장)" : option;
 
     private const string OrderModeDescription =
         "손님이 주문하는 방식이에요.\n" +
@@ -778,9 +806,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 int defaultIdx = Array.IndexOf(options, AverageIntervalOption);
                 fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
             }
-            else if (label == "제한 시간")
+            else if (label == ComplaintLimitLabel)
             {
-                int defaultIdx = Array.IndexOf(options, "30초");
+                // 예전에 저장된 "30초" 같은 값은 목록에 없으니 권장 배율로 연다.
+                int defaultIdx = Array.IndexOf(options, ComplaintLimitDefault);
                 fallbackIndex = defaultIdx >= 0 ? defaultIdx : 0;
             }
             else if (label == "발생 확률")
@@ -816,6 +845,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                 : null;
             string RowDisplay() => label == GuestWaitTimeLabel ? FormatGuestWaitValue(options[selectedIndex])
                 : label == SpawnIntervalLabel ? FormatSpawnIntervalValue(options[selectedIndex])
+                : label == ComplaintLimitLabel ? FormatComplaintLimitValue(options[selectedIndex])
                 : options[selectedIndex];
             // 창이 열려 있는 동안 불러오기·지역 데이터 도착으로 줄이 다시 만들어졌으면
             // 이 줄은 이미 없으니, 지금 보이는 줄을 다시 그린다.
@@ -901,10 +931,13 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
                     : label == OrderModeLabel ? OrderModeDescription
                     : label == PaymentModeLabel ? PaymentModeDescription
                     : label == CookModeLabel ? CookModeDescription
+                    : label == ComplaintLimitLabel ? ComplaintLimitDescription
                     : null,
                 direct,
                 livePrefix != null ? () => livePrefix + RowDisplay() : (Func<string>)null,
-                label == SpawnIntervalLabel ? FormatSpawnIntervalOption : (Func<string, string>)null,
+                label == SpawnIntervalLabel ? FormatSpawnIntervalOption
+                    : label == ComplaintLimitLabel ? FormatComplaintLimitOption
+                    : (Func<string, string>)null,
                 toggle));
             // 값 상자 양옆의 작은 섹션 색 버튼. 높이는 값 상자와 같고, 너비는 예전 −/+ 버튼(0.08)의 1/3이다.
             // 기존 −/+ 이미지 버튼은 숨긴다.
