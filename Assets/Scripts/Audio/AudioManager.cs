@@ -9,7 +9,9 @@ using UnityEngine.UI;
 ///
 /// 주요 기능
 /// - 씬 진입 시점에 자동 생성되어 씬 전환 간 유지
-/// - 불만 발생/실패, ResultScene 진입, 버튼 클릭, 손님 주문 발생 효과음 재생
+/// - ResultScene 진입, 버튼 클릭 효과음 재생(2D)
+/// - 주문, 불만 발생/실패 효과음은 그 테이블 쪽에서 들리되 거리와 상관없이 같은 크기로 재생
+/// - 일반 지연 퇴장 효과음은 그 테이블 위치에서 거리에 따라 작아지는 3D로 재생
 /// - UI Button·드롭다운 열기/선택 클릭음을 씬/런타임 전역으로 연결
 /// </summary>
 public class AudioManager : MonoBehaviour
@@ -207,14 +209,16 @@ public class AudioManager : MonoBehaviour
         Instance.PlayButtonClick();
     }
 
-    public void PlayComplaintTriggered()
+    /// <summary>음식 지연 불만이 생긴 테이블 쪽에서 들리게 재생합니다(거리 감쇠 없음).</summary>
+    public void PlayComplaintTriggered(Vector3 tablePosition)
     {
-        PlayClip(complaintTriggeredClip);
+        PlayAtTable(complaintTriggeredClip, tablePosition, fadeWithDistance: false);
     }
 
-    public void PlayComplaintFailed()
+    /// <summary>제한 시간 안에 못 내서 실패한 테이블 쪽에서 들리게 재생합니다(거리 감쇠 없음).</summary>
+    public void PlayComplaintFailed(Vector3 tablePosition)
     {
-        PlayClip(complaintFailedClip);
+        PlayAtTable(complaintFailedClip, tablePosition, fadeWithDistance: false);
     }
 
     public void PlayResultScene()
@@ -227,9 +231,10 @@ public class AudioManager : MonoBehaviour
         PlayClip(buttonClickClip);
     }
 
-    public void PlayGuestOrder()
+    /// <summary>주문을 받은 테이블 쪽에서 들리게 재생합니다(거리 감쇠 없음).</summary>
+    public void PlayGuestOrder(Vector3 tablePosition)
     {
-        PlayClip(guestOrderClip);
+        PlayAtTable(guestOrderClip, tablePosition, fadeWithDistance: false);
     }
 
     /// <summary>메인메뉴 인트로에서 "외식업" 도장이 쿵 찍힐 때 재생합니다. volumeScale은 원래 소리의 몇 배인지입니다.</summary>
@@ -240,11 +245,52 @@ public class AudioManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 돌발상황이 아니라 일반 서빙 지연으로 손님이 화가 나서 자리를 뜰 때 재생합니다.
+    /// 돌발상황이 아니라 일반 서빙 지연으로 손님이 화가 나서 자리를 뜰 때
+    /// 그 테이블 위치에서 3D로 재생합니다.
     /// </summary>
-    public void PlayGeneralDelayExit()
+    public void PlayGeneralDelayExit(Vector3 tablePosition)
     {
-        PlayClip(generalDelayExitClip);
+        PlayAtTable(generalDelayExitClip, tablePosition);
+    }
+
+    // 테이블 웅성거림(RestaurantTable 채터)과 같은 거리 감쇠: 1m 안은 원래 크기, 15m에서 0
+    private const float TableSfxMinDistance = 1f;
+    private const float TableSfxMaxDistance = 15f;
+
+    // 거리 감쇠 없이 방향만 들리게 하는 평평한 곡선(어디서 듣든 원래 크기)
+    private static AnimationCurve flatRolloffCurve;
+    private static AnimationCurve FlatRolloffCurve =>
+        flatRolloffCurve ??= AnimationCurve.Constant(0f, 1f, 1f);
+
+    /// <summary>
+    /// 테이블 위치에 임시 3D 소스를 만들어 한 번 재생하고 끝나면 지웁니다.
+    /// 여러 테이블에서 동시에 나도 서로 끊기지 않습니다.
+    /// fadeWithDistance가 false면 소리 방향만 테이블 쪽이고 크기는 거리와 상관없이 같습니다.
+    /// </summary>
+    private void PlayAtTable(AudioClip clip, Vector3 position, bool fadeWithDistance = true)
+    {
+        if (clip == null) return;
+
+        GameObject sfxObject = new GameObject("TableSfx_" + clip.name);
+        sfxObject.transform.position = position;
+        AudioSource sfx = sfxObject.AddComponent<AudioSource>();
+        sfx.playOnAwake = false;
+        sfx.clip = clip;
+        sfx.spatialBlend = 1f;
+        sfx.dopplerLevel = 0f;
+        sfx.minDistance = TableSfxMinDistance;
+        sfx.maxDistance = TableSfxMaxDistance;
+        if (fadeWithDistance)
+        {
+            sfx.rolloffMode = AudioRolloffMode.Linear;
+        }
+        else
+        {
+            sfx.rolloffMode = AudioRolloffMode.Custom;
+            sfx.SetCustomCurve(AudioSourceCurveType.CustomRolloff, FlatRolloffCurve);
+        }
+        sfx.Play();
+        Destroy(sfxObject, clip.length + 0.1f);
     }
 
     /// <summary>

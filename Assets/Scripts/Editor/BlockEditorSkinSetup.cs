@@ -124,7 +124,7 @@ internal static class BlockEditorSkinSetup
                 }
                 foreach (TMP_Text text in panel.GetComponentsInChildren<TMP_Text>(true))
                     if (text.name.StartsWith("g_Text")) Text(text.transform, WizardSkin.Ink, 22f, FontStyles.Normal);
-                OutlineButton(panel.Find("RemoveIngred_Button"), "−  삭제", WizardSkin.Red, fill6, ring6Bold, 14f);
+                OutlineButton(panel.Find("RemoveIngred_Button"), "삭제", WizardSkin.Red, fill6, ring6Bold, 14f);
                 OutlineButton(panel.Find("AddIngred_Button"), "+  재료", WizardSkin.Blue, fill6, ring6Bold, 14f);
                 count++;
             }

@@ -803,7 +803,8 @@ namespace Simulation
             // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
             ClearTableOrderVisuals(tableId);
             ShowServingFailureCaption(tableId);
-            AudioManager.Instance.PlayGeneralDelayExit();
+            AudioManager.Instance.PlayGeneralDelayExit(
+                GetTableSoundPosition(tableId, tableGuests[0].transform.position));
 
             int leavingGuests = 0;
             Vector3 exitPosition = guestSpawnPoint != null

@@ -11,7 +11,7 @@ namespace Simulation.UI
     /// <summary>
     /// 결과 보고서를 "그래프 위 + 설명 아래" 형태의 페이지 4장(주문/매출/메뉴/돌발상황)으로
     /// 나눠서 보여주고, 오른손 컨트롤러 A 버튼(primaryButton)으로 다음 페이지로
-    /// 넘어갑니다. 마지막 페이지에서 A를 누르면 프로그램을 종료합니다.
+    /// 넘어갑니다. 마지막 페이지에서 A를 누르면 메인메뉴로 돌아갑니다.
     /// </summary>
     internal sealed class ResultSceneReportController : MonoBehaviour
     {
@@ -68,15 +68,24 @@ namespace Simulation.UI
             if (pageRoots.Count == 0) return;
             if (currentPage >= pageRoots.Count - 1)
             {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
+                ReturnToMainMenu();
                 return;
             }
             currentPage = Mathf.Min(currentPage + 1, pageRoots.Count - 1);
             ShowPage(currentPage);
+        }
+
+        // 결과 화면 한글 폰트(HiKR)에는 ▶·› 같은 기호가 없어 네모로 깨지므로 글자만 씁니다.
+        private const string NextButtonLabel = "다음";
+        private const string MainMenuButtonLabel = "메인메뉴";
+        private const string MainMenuSceneName = "MainMenu";
+        private bool returningToMainMenu;
+
+        private void ReturnToMainMenu()
+        {
+            if (returningToMainMenu) return;
+            returningToMainMenu = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuSceneName);
         }
 
         private void ShowPage(int index)
@@ -88,10 +97,10 @@ namespace Simulation.UI
 
             bool isLast = index >= pageRoots.Count - 1;
             pageIndicatorText.text = $"{index + 1} / {pageRoots.Count}" +
-                (isLast ? "   (컨트롤러 A 또는 버튼: 종료)" : "   (컨트롤러 A 또는 버튼: 다음)");
+                (isLast ? "   (컨트롤러 A 또는 버튼: 메인메뉴)" : "   (컨트롤러 A 또는 버튼: 다음)");
 
             if (nextButtonText != null)
-                nextButtonText.text = isLast ? "종료" : "다음 ▶";
+                nextButtonText.text = isLast ? MainMenuButtonLabel : NextButtonLabel;
         }
 
         private void ClearExisting()
@@ -645,7 +654,7 @@ namespace Simulation.UI
         }
 
         /// <summary>
-        /// 화면의 "다음 / 종료" 버튼입니다. 컨트롤러 A 버튼이 없는 맨손(핸드 트래킹) 사용 시에도
+        /// 화면의 "다음 / 메인메뉴" 버튼입니다. 컨트롤러 A 버튼이 없는 맨손(핸드 트래킹) 사용 시에도
         /// 손가락으로 가리키고 핀치하거나 가까이서 눌러서 페이지를 넘길 수 있게 합니다.
         /// 멀리서도 가리킬 수 있도록 크게 만듭니다.
         /// </summary>
@@ -683,7 +692,7 @@ namespace Simulation.UI
             nextButtonText.fontSize = 44;
             nextButtonText.color = Color.white;
             nextButtonText.raycastTarget = false;
-            nextButtonText.text = "다음 ▶";
+            nextButtonText.text = NextButtonLabel;
         }
 
         private void EnsurePageIndicator(RectTransform contentRoot)

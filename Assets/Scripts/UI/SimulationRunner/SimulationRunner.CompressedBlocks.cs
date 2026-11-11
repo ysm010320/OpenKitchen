@@ -538,7 +538,7 @@ namespace Simulation
 
                 tableOrders[requestedTable.tableId] = newOrder;
                 RecordAcceptedOrder(newOrder);
-                AudioManager.Instance.PlayGuestOrder();
+                AudioManager.Instance.PlayGuestOrder(requestedTable.transform.position);
                 CountOrderedDishes(newOrder);
                 foreach (TestGuest guest in orderingGuests)
                 {

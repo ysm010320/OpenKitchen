@@ -225,12 +225,24 @@ namespace Simulation
             }
             complaint.Bubble = bubble;
 
-            AudioManager.Instance.PlayComplaintTriggered();
+            AudioManager.Instance.PlayComplaintTriggered(
+                GetTableSoundPosition(guest.currentTableId, guest.transform.position));
 
             Debug.Log(
                 $"[FoodComplaint] 손님 {guest.guestId}에게 " +
                 $"'{command.complaintType}' 불만 발생"
             );
+        }
+
+        /// <summary>
+        /// 테이블 효과음(주문, 불만 발생/실패, 일반 지연 퇴장)을 낼 위치.
+        /// 그 테이블이 없으면 fallback(보통 손님 위치)을 씁니다.
+        /// </summary>
+        private Vector3 GetTableSoundPosition(int tableId, Vector3 fallback)
+        {
+            return tables.TryGetValue(tableId, out GameObject table) && table != null
+                ? table.transform.position
+                : fallback;
         }
 
         /// <summary>
@@ -360,7 +372,9 @@ namespace Simulation
             )
             {
                 failedComplaintCount++;
-                AudioManager.Instance.PlayComplaintFailed();
+                AudioManager.Instance.PlayComplaintFailed(complaint.Guest != null
+                    ? GetTableSoundPosition(complaint.Guest.currentTableId, complaint.Guest.transform.position)
+                    : transform.position);
                 string failure = complaint.Guest != null
                     ? $"{complaint.Guest.currentTableId}번 테이블 | {complaint.Message}"
                     : complaint.Message;
