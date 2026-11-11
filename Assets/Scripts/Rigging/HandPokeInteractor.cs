@@ -71,7 +71,8 @@ public class HandPokeInteractor : MonoBehaviour
     [Tooltip("검지 끝에 작은 점을 보여 줍니다. 아바타 손이 없는 화면(결과 보고서 등)에서 손 위치를 알 수 있게 합니다.")]
     public bool showFingertipDot = false;
     public float fingertipDotSize = 0.016f;
-    public float rayWidth = 0.004f;
+    [Tooltip("핸드 레이 굵기(m). 컨트롤러 레이 선처럼 가늘게 둡니다.")]
+    public float rayWidth = 0.0018f;
     public bool showRay = true;
     [Tooltip("손이 패스스루 창 영역(PassthroughHandHider 의 영역) 안에 있는 동안은 맨손 레이를 끕니다.")]
     public bool hideRayInPassthrough = true;
@@ -207,6 +208,7 @@ public class HandPokeInteractor : MonoBehaviour
         state.rayObject = ray.transform;
         state.rayRenderer = ray.GetComponent<Renderer>();
         state.rayRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        UseFlatMaterial(state.rayRenderer);
         ray.SetActive(false);
 
         GameObject dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -215,7 +217,15 @@ public class HandPokeInteractor : MonoBehaviour
         state.reticle = dot.transform;
         state.reticleRenderer = dot.GetComponent<Renderer>();
         state.reticleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        UseFlatMaterial(state.reticleRenderer);
         dot.SetActive(false);
+    }
+
+    /// <summary>조명 영향 없이 선명한 단색으로 그려서 컨트롤러 레이 선처럼 가늘고 또렷하게 보이게 합니다.</summary>
+    private static void UseFlatMaterial(Renderer renderer)
+    {
+        Shader flat = Shader.Find("Sprites/Default");
+        if (flat != null) renderer.material = new Material(flat);
     }
 
     private static void StripPhysics(GameObject go)
@@ -304,7 +314,14 @@ public class HandPokeInteractor : MonoBehaviour
             passthroughHider = FindFirstObjectByType<PassthroughHandHider>();
         }
 
-        return passthroughHider != null && passthroughHider.enabled && passthroughHider.IsHandInsideZone(isLeft);
+        if (passthroughHider == null || !passthroughHider.enabled) return false;
+
+        // 패스스루 창이 꺼져 있으면(주방 창문 제거, 전체 패스스루 사용) 그 영역은 더 이상 쓰지 않습니다.
+        // 꺼진 창의 영역 안에서 레이가 막히던 문제를 막습니다.
+        Transform window = passthroughHider.passthroughWindow;
+        if (window == null || !window.gameObject.activeInHierarchy) return false;
+
+        return passthroughHider.IsHandInsideZone(isLeft);
     }
 
     private void RefreshCanvases()
@@ -397,7 +414,8 @@ public class HandPokeInteractor : MonoBehaviour
         }
 
         // 원본 레이 (검지 방향 또는 Meta 포인터 포즈)
-        Vector3 rawOrigin = knuckle;
+        // 컨트롤러 레이처럼 손가락 끝에서 뻗어 나가게 시작점을 검지 끝으로 둡니다. (방향은 그대로)
+        Vector3 rawOrigin = tip;
         Vector3 rawDirection = (tip - knuckle).normalized;
         if (pointerSource == PointerSource.MetaPointerPose &&
             HandTrackingBridge.TryGetPointerPose(isLeft, out Vector3 poseOrigin, out Vector3 poseDirection))
@@ -523,9 +541,10 @@ public class HandPokeInteractor : MonoBehaviour
             return;
         }
 
+        // 평소에는 컨트롤러 레이처럼 붉은 선, 버튼 위에서는 밝은 하늘색, 클릭하는 동안은 노란색입니다.
         Color color = pressed ? new Color(1f, 0.85f, 0.2f)
             : overSelectable ? new Color(0.3f, 0.9f, 1f)
-            : new Color(1f, 1f, 1f);
+            : new Color(1f, 0.25f, 0.2f);
 
         state.rayObject.gameObject.SetActive(true);
         state.rayObject.position = ray.origin + ray.direction * (length * 0.5f);
@@ -537,7 +556,7 @@ public class HandPokeInteractor : MonoBehaviour
         if (hasHit)
         {
             state.reticle.position = ray.origin + ray.direction * length;
-            state.reticle.localScale = Vector3.one * (pressed ? 0.03f : 0.022f);
+            state.reticle.localScale = Vector3.one * (pressed ? 0.018f : 0.012f);
             state.reticleRenderer.material.color = color;
         }
     }

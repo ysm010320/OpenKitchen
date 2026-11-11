@@ -256,6 +256,102 @@ namespace Simulation
             text.alignment = TextAnchor.MiddleCenter;
         }
 
+        private GameObject kioskObject;
+
+        /// <summary>키오스크 주문 모드에서 테이블 옆에 임시 미니 키오스크를 놓습니다. 실제 모델이 생기면 교체합니다.</summary>
+        public void ShowKiosk()
+        {
+            if (kioskObject != null)
+            {
+                kioskObject.SetActive(true);
+                return;
+            }
+
+            Vector3 offset = GetKioskOffset();
+            kioskObject = new GameObject($"Kiosk_Table{tableId}");
+            kioskObject.transform.SetParent(transform, false);
+            kioskObject.transform.localPosition = offset;
+            kioskObject.transform.localRotation = Quaternion.LookRotation(-offset.normalized);
+
+            CreateKioskPart(PrimitiveType.Cube, "Stand",
+                new Vector3(0f, 0.45f, 0f), new Vector3(0.12f, 0.9f, 0.12f),
+                new Color(0.18f, 0.2f, 0.25f));
+            CreateKioskPart(PrimitiveType.Cube, "Body",
+                new Vector3(0f, 1.0f, 0f), new Vector3(0.36f, 0.26f, 0.06f),
+                new Color(0.1f, 0.12f, 0.16f));
+
+            GameObject screen = CreateKioskPart(PrimitiveType.Quad, "Screen",
+                new Vector3(0f, 1.0f, 0.032f), new Vector3(0.32f, 0.22f, 1f),
+                new Color(0.3f, 0.65f, 1f));
+            screen.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        }
+
+        /// <summary>
+        /// 키오스크를 놓을 테이블 로컬 위치입니다. 6인 같은 긴 테이블은 의자가 양옆을 차지하므로
+        /// 긴 쪽 끝 바깥에 놓고, 정사각형에 가까운 테이블은 기존처럼 옆에 놓습니다.
+        /// </summary>
+        private Vector3 GetKioskOffset()
+        {
+            const float DefaultSideOffset = 0.9f;
+            const float EndGap = 0.45f;
+            const float ElongatedRatio = 1.8f;
+
+            Transform lod = transform.Find("LOD_0");
+            Renderer top = lod != null ? lod.GetComponentInChildren<Renderer>() : null;
+            if (top == null)
+            {
+                return new Vector3(DefaultSideOffset, 0f, 0f);
+            }
+
+            Bounds bounds = top.bounds;
+            float sizeX = Mathf.Abs(Vector3.Dot(bounds.size, transform.right.normalized));
+            float sizeZ = Mathf.Abs(Vector3.Dot(bounds.size, transform.forward.normalized));
+
+            Vector3 center = transform.InverseTransformPoint(bounds.center);
+            center.y = 0f;
+
+            if (sizeZ >= sizeX * ElongatedRatio)
+            {
+                return center + new Vector3(0f, 0f, sizeZ * 0.5f + EndGap);
+            }
+
+            if (sizeX >= sizeZ * ElongatedRatio)
+            {
+                return center + new Vector3(sizeX * 0.5f + EndGap, 0f, 0f);
+            }
+
+            return new Vector3(DefaultSideOffset, 0f, 0f);
+        }
+
+        private GameObject CreateKioskPart(
+            PrimitiveType type, string partName, Vector3 localPosition, Vector3 localScale, Color color)
+        {
+            GameObject part = GameObject.CreatePrimitive(type);
+            part.name = partName;
+            part.transform.SetParent(kioskObject.transform, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localScale = localScale;
+
+            // 키오스크가 손님이나 플레이어의 이동을 막지 않게 충돌체를 제거합니다.
+            Collider collider = part.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+
+            Renderer partRenderer = part.GetComponent<Renderer>();
+            if (partRenderer != null) partRenderer.material.color = color;
+            return part;
+        }
+
+        /// <summary>키오스크 주문용: 플레이어 거리와 상관없이 주문을 요청합니다.</summary>
+        public void AutoRequestOrder()
+        {
+            OrderRequested = true;
+
+            if (orderCanvasObject != null)
+            {
+                orderCanvasObject.SetActive(false);
+            }
+        }
+
         public void ConsumeOrderRequest()
         {
             OrderRequested = false;

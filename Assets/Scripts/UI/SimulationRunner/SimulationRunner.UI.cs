@@ -339,17 +339,15 @@ namespace Simulation
                 earlyStopButtonObject.GetComponent<RectTransform>();
             canvasRect.sizeDelta = new Vector2(180f, 64f);
 
+            // 위저드의 흰 카드 버튼처럼: 밝은 면 + 얇은 테두리, 글자는 잉크색으로 차분하게 둡니다.
             Image image = earlyStopButtonObject.AddComponent<Image>();
-            image.color = new Color(0.68f, 0.5f, 0.12f, 0.95f);
+            StyleHudCard(image, HudSurface, HudButtonRadius);
 
             Button button = earlyStopButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
+            WizardSkin.TintTransition(button);
             button.onClick.AddListener(HandleEarlyStop);
             button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
-
-            Outline outline = earlyStopButtonObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.32f, 0.22f, 0.02f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
 
             GameObject textObject = new GameObject("Text");
             textObject.transform.SetParent(earlyStopButtonObject.transform, false);
@@ -364,7 +362,7 @@ namespace Simulation
             buttonText.text = "그만하기 A";
             buttonText.fontSize = 30;
             buttonText.fontStyle = FontStyle.Bold;
-            buttonText.color = Color.white;
+            buttonText.color = HudBlue;
             buttonText.alignment = TextAnchor.MiddleCenter;
             buttonText.raycastTarget = false;
 
@@ -390,7 +388,7 @@ namespace Simulation
                 earlyStopButtonRect.SetParent(vrCamera.transform, false);
             }
 
-            earlyStopButtonRect.localPosition = new Vector3(0.44f, -0.35f, 1.25f);
+            earlyStopButtonRect.localPosition = new Vector3(0.44f + KitchenEdgeOffset(), -0.35f, 1.25f);
             earlyStopButtonRect.localRotation = Quaternion.identity;
             earlyStopButtonRect.localScale = Vector3.one * 0.00135f;
         }

@@ -184,9 +184,14 @@ namespace Simulation
             rect.sizeDelta = new Vector2(160f, 60f);
 
             buttonImage = buttonObject.AddComponent<Image>();
+            // 다른 HUD 패널과 같은 위저드 스타일(흰 카드 + 얇은 테두리)로 맞춥니다.
+            WizardSkin.MakeRounded(buttonImage, 14);
+            WizardSkin.SoftShadow(buttonObject, 0.16f, 4f);
+            WizardSkin.AddBorder(buttonImage.rectTransform, WizardSkin.Line, 14, 2);
 
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonImage;
+            WizardSkin.TintTransition(button);
             button.onClick.AddListener(Toggle);
 
             GameObject textObject = new GameObject("Text");
@@ -203,11 +208,12 @@ namespace Simulation
             buttonText.fontSize = 28;
             buttonText.fontStyle = FontStyle.Bold;
             buttonText.alignment = TextAnchor.MiddleCenter;
-            buttonText.color = Color.white;
+            buttonText.color = WizardSkin.Blue;
             buttonText.raycastTarget = false;
 
             rect.SetParent(camera.transform, false);
-            rect.localPosition = buttonLocalPosition;
+            // 다른 오른쪽 패널과 같은 만큼 바깥으로 옮겨 시야 가운데를 비웁니다.
+            rect.localPosition = buttonLocalPosition + new Vector3(SimulationRunner.HudEdgeShift, 0f, 0f);
             rect.localRotation = Quaternion.identity;
             rect.localScale = Vector3.one * 0.00135f;
 
@@ -222,8 +228,8 @@ namespace Simulation
             {
                 // 꺼진 상태에서는 시야를 가리지 않도록 반투명하게 남깁니다.
                 buttonImage.color = hudVisible
-                    ? new Color(0.2f, 0.35f, 0.6f, 0.95f)
-                    : new Color(0.2f, 0.35f, 0.6f, 0.4f);
+                    ? new Color(244f / 255f, 245f / 255f, 247f / 255f, 0.97f)
+                    : new Color(244f / 255f, 245f / 255f, 247f / 255f, 0.45f);
             }
         }
     }
