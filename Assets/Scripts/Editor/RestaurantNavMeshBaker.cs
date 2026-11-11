@@ -84,6 +84,14 @@ namespace Simulation.EditorTools
                 {
                     AssetDatabase.CreateAsset(surface.navMeshData, DataPath);
                 }
+                else
+                {
+                    // 새로 구운 데이터를 기존 에셋에 덮어써서 씬이 에셋을 가리키게 한다.
+                    // (에셋이 아닌 NavMeshData가 씬에 들어가면 씬 파일이 바이너리로 저장된다.)
+                    EditorUtility.CopySerialized(surface.navMeshData, existing);
+                    EditorUtility.SetDirty(existing);
+                    surface.navMeshData = existing;
+                }
             }
 
             EditorUtility.SetDirty(surface);

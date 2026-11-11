@@ -19,6 +19,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 {
     private static HybridVRUIBootstrap instance;
 
+    /// <summary>
+    /// 지금 씬의 XR 켜기/끄기와 UI 구성이 끝났는지. 씬이 바뀌면 false가 되고,
+    /// 구성이 끝나면 true가 된다. 로딩 화면이 이걸 보고 언제 걷힐지 정한다.
+    /// </summary>
+    public static bool IsSceneConfigured { get; private set; }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
     {
@@ -33,6 +39,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     {
         SceneManager.sceneLoaded += OnSceneLoaded;
         StopXrIfDesktopScene();
+        IsSceneConfigured = false;
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -45,6 +52,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     {
         // 첫 화면을 그리기 전에 XR을 꺼서 VR 시점으로 삐뚤게 그려지지 않게 한다.
         StopXrIfDesktopScene();
+        IsSceneConfigured = false;
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -54,10 +62,14 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         yield return null;
         yield return null;
 
+        // 로딩 화면이 다음 사진으로 다 넘어갈 때까지 XR 켜기(화면이 몇 초 멈춤)를 미룬다.
+        while (LoadingScreen.HoldsHeavyWork) yield return null;
+
         yield return ConfigureXrSubsystems();
 
         ConfigureEventSystem();
         ConfigureCanvases();
+        IsSceneConfigured = true;
     }
 
     private static bool IsMainMenuScene()
@@ -229,6 +241,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             FindObjectsSortMode.None
         ))
         {
+            // 로딩 화면은 PC 화면 맨 앞에 덮는 용도라 VR 패널로 바꾸지 않는다.
+            if (canvas.GetComponentInParent<LoadingScreen>(true) != null)
+            {
+                continue;
+            }
+
             if (canvas.GetComponent<TrackedDeviceGraphicRaycaster>() == null)
             {
                 canvas.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();

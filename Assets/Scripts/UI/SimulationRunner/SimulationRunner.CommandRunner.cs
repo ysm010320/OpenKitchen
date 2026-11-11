@@ -23,6 +23,9 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
+            // 로딩 화면이 다 걷힌 뒤에 시뮬레이션을 시작한다.
+            while (LoadingScreen.IsShowing) yield return null;
+
             ResetSimulationResultTracking(commands);
             complaintRules.Clear();
             foreach (CommandData command in commands)

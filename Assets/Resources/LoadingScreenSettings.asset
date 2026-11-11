@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40fad7e9416d6bf4e82ec0aa8c24bb19, type: 3}
+  m_Name: LoadingScreenSettings
+  m_EditorClassIdentifier: Assembly-CSharp::LoadingScreenSettings
+  photos:
+  - {fileID: 2800000, guid: 628a7a5cd98cd5545884584e634699a0, type: 3}
+  - {fileID: 2800000, guid: 3b8a9561e49fa2e4ca7aa66c168fe0b3, type: 3}
+  - {fileID: 2800000, guid: 055dd392767d21b4cac06079230f87d4, type: 3}
+  - {fileID: 2800000, guid: 592a5104d0eaa174a8d3d10734a7f00d, type: 3}
+  - {fileID: 2800000, guid: da899ced42a81ab4bb8951df5e910947, type: 3}
+  simulationPhrases: {fileID: 4900000, guid: 790e26135385c1049ab4c8f44280972a, type: 3}
+  resultPhrases: {fileID: 4900000, guid: 182ec355163b2ce42bcda687edf25111, type: 3}
+  font: {fileID: 11400000, guid: face299c596c01041ad4080979aa1313, type: 2}
+  titleText: OpenKitchen
+  titleFontSize: 160
+  backgroundColor: {r: 0.04, g: 0.05, b: 0.07, a: 1}
+  firstPhotoFadeSeconds: 0.3
+  photoSeconds: 3
+  photoCrossfadeSeconds: 0.8
+  photoDim: 0.3
+  phraseFontSize: 40
+  phraseColor: {r: 1, g: 1, b: 1, a: 1}
+  phraseMargin: {x: 70, y: 60}
+  phraseSeconds: 1.6
+  phraseFadeSeconds: 0.2
+  minimumSeconds: 2
+  fadeOutSeconds: 0.4

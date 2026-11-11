@@ -36,11 +36,11 @@ namespace Simulation
         private static readonly Color PanelDelayedBackgroundColor = new Color(0.3f, 0.05f, 0.05f, 0.94f);
         private static readonly Vector3[] KitchenReadyPlateLocalPositions =
         {
-            new Vector3(3.201f, -0.106f, 1.711f),
-            new Vector3(3.201f, -0.106f, 2.178f),
-            new Vector3(3.201f, -0.106f, 2.690f),
-            new Vector3(3.201f, -0.106f, 3.139f),
-            new Vector3(3.201f, -0.106f, 3.616f)
+            new Vector3(3.201f, -0.277f, 1.711f),
+            new Vector3(3.201f, -0.277f, 2.178f),
+            new Vector3(3.201f, -0.277f, 2.690f),
+            new Vector3(3.201f, -0.277f, 3.139f),
+            new Vector3(3.201f, -0.277f, 3.616f)
         };
         private readonly List<Transform> kitchenReadyPlateSlots =
             new List<Transform>();

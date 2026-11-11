@@ -16,15 +16,15 @@ namespace Simulation
 
         [Tooltip("수동 바닥 높이(Y). 발이 뜨면 낮추고, 바닥에 박히면 올리세요.")]
         [Range(-2f, 2f)]
-        public float manualFloorHeight = -0.63f;
+        public float manualFloorHeight = 0f;
 
         [Tooltip("자동 탐색 실패 시 입구(스폰) 쪽 바닥 높이입니다.")]
         [Range(-2f, 2f)]
-        public float spawnAreaFloorHeight = -0.63f;
+        public float spawnAreaFloorHeight = 0f;
 
         [Tooltip("자동 탐색 실패 시 식당(테이블) 쪽 바닥 높이입니다.")]
         [Range(-2f, 2f)]
-        public float diningAreaFloorHeight = -0.63f;
+        public float diningAreaFloorHeight = 0f;
 
         [Tooltip("입구/식당 구역을 나눌 때 스폰 기준 거리(m)입니다.")]
         [Range(1f, 15f)]

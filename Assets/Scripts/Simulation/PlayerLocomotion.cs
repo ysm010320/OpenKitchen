@@ -73,7 +73,7 @@ namespace Simulation
         public bool alignXrFloor = true;
 
         [Tooltip("식당 바닥의 월드 Y 높이")]
-        public float xrFloorWorldY = -0.6261f;
+        public float xrFloorWorldY = 0f;
 
         [Tooltip("XR 눈높이에 추가로 더하는 높이(m). 실제로 쓴 높이 + 이 값이 됩니다.")]
         public float xrExtraHeight = 0.3f;

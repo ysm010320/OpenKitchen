@@ -121,6 +121,15 @@ namespace NodeSystem
                 $"[RunButton] {targetSceneName} 씬으로 이동"
             );
 
+            if (targetSceneName == "VRSimulationScene")
+            {
+                LoadingScreen.LoadScene(
+                    targetSceneName,
+                    LoadingScreen.Kind.Simulation
+                );
+                return;
+            }
+
             SceneManager.LoadScene(
                 targetSceneName
             );
