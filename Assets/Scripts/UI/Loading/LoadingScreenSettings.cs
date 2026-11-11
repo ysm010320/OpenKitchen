@@ -10,8 +10,10 @@ using UnityEngine;
 public sealed class LoadingScreenSettings : ScriptableObject
 {
     [Header("내용")]
-    [Tooltip("배경으로 번갈아 보여 줄 사진들(화면을 꽉 채우도록 잘려서 나옵니다)")]
+    [Tooltip("시뮬레이션으로 넘어갈 때 번갈아 보여 줄 사진들(화면을 꽉 채우도록 잘려서 나옵니다)")]
     public Texture2D[] photos;
+    [Tooltip("결과 보고서로 넘어갈 때 번갈아 보여 줄 사진들")]
+    public Texture2D[] resultPhotos;
     [Tooltip("시뮬레이션으로 넘어갈 때 나오는 문구(한 줄에 하나)")]
     public TextAsset simulationPhrases;
     [Tooltip("결과 보고서로 넘어갈 때 나오는 문구(한 줄에 하나)")]
@@ -35,10 +37,10 @@ public sealed class LoadingScreenSettings : ScriptableObject
     [Range(0f, 1f)] public float photoDim = 0.3f;
 
     [Header("문구 (왼쪽 아래)")]
-    public float phraseFontSize = 40f;
+    public float phraseFontSize = 34f;
     public Color phraseColor = Color.white;
     [Tooltip("화면 왼쪽·아래 가장자리에서 떨어진 거리(캔버스 단위)")]
-    public Vector2 phraseMargin = new Vector2(70f, 60f);
+    public Vector2 phraseMargin = new Vector2(48f, 38f);
     [Tooltip("문구 하나를 보여 주는 시간(초)")]
     public float phraseSeconds = 1.6f;
     [Tooltip("문구가 바뀔 때 사라졌다 나타나는 시간(초)")]

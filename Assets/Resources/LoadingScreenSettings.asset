@@ -18,6 +18,11 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 055dd392767d21b4cac06079230f87d4, type: 3}
   - {fileID: 2800000, guid: 592a5104d0eaa174a8d3d10734a7f00d, type: 3}
   - {fileID: 2800000, guid: da899ced42a81ab4bb8951df5e910947, type: 3}
+  resultPhotos:
+  - {fileID: 2800000, guid: 3d2dfe0f61b86904085b50e0901feb3d, type: 3}
+  - {fileID: 2800000, guid: 511b2685ada7bb74b81e2045ef1be0a2, type: 3}
+  - {fileID: 2800000, guid: c8614ca7a2dbd29439fa3c42095cfe0e, type: 3}
+  - {fileID: 2800000, guid: 261b030716d20ad46b9dc1af2d48d3b0, type: 3}
   simulationPhrases: {fileID: 4900000, guid: 790e26135385c1049ab4c8f44280972a, type: 3}
   resultPhrases: {fileID: 4900000, guid: 182ec355163b2ce42bcda687edf25111, type: 3}
   font: {fileID: 11400000, guid: face299c596c01041ad4080979aa1313, type: 2}
@@ -28,9 +33,9 @@ MonoBehaviour:
   photoSeconds: 3
   photoCrossfadeSeconds: 0.8
   photoDim: 0.3
-  phraseFontSize: 40
+  phraseFontSize: 34
   phraseColor: {r: 1, g: 1, b: 1, a: 1}
-  phraseMargin: {x: 70, y: 60}
+  phraseMargin: {x: 48, y: 38}
   phraseSeconds: 1.6
   phraseFadeSeconds: 0.2
   minimumSeconds: 2

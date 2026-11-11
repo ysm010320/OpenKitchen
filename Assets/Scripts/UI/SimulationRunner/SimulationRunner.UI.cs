@@ -407,7 +407,7 @@ namespace Simulation
             Debug.Log("[SimulationRunner] 그만하기 - 현재까지 데이터로 결과 보고서를 만듭니다.");
 
             SaveSimulationResultReport();
-            SceneManager.LoadScene("ResultScene");
+            LoadingScreen.LoadScene("ResultScene", LoadingScreen.Kind.Result);
         }
 
         private bool earlyStopButtonWasPressed;

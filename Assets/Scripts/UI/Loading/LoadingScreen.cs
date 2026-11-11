@@ -2,8 +2,10 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.XR;
 
 /// <summary>
 /// 씬을 비동기로 불러오는 동안 화면 전체를 덮는 로딩 화면.
@@ -11,6 +13,7 @@ using UnityEngine.UI;
 /// 2. 배경만 0.3초 만에 첫 사진으로 밝아지고, 이후 사진들이 겹치며 넘어간다.
 /// 3. 왼쪽 아래에 재밌는 문구가 바뀌어 가며 나온다(시뮬레이션/결과 보고서마다 다른 목록).
 /// 4. 새 씬이 다 뜨면 로딩 화면이 사라진다.
+/// PC 화면에서는 화면 전체를 덮고, 헤드셋(XR)이 켜져 있으면 눈앞의 큰 화면으로 바뀌어 머리를 따라온다.
 /// 사용: LoadingScreen.LoadScene("VRSimulationScene", LoadingScreen.Kind.Simulation);
 /// </summary>
 public sealed class LoadingScreen : MonoBehaviour
@@ -25,14 +28,28 @@ public sealed class LoadingScreen : MonoBehaviour
     // XR 구성이 끝났다는 신호가 안 오더라도 이 시간(초)이 지나면 로딩 화면을 걷는다.
     private const float ConfigureTimeoutSeconds = 15f;
 
+    // 헤드셋에서 보이는 화면: 눈앞 2m에 폭 3.4m(시야 약 80도). 주변은 검은 배경으로 덮는다.
+    private const float VrDistance = 2f;
+    private const float VrWidth = 3.4f;
+    private const float VrBackgroundSpread = 6f;
+    // 고개를 돌리면 화면이 천천히 따라온다(클수록 빨리 따라옴).
+    private const float VrFollowSpeed = 3f;
+    private static readonly Vector2 CanvasSize = new Vector2(1920f, 1080f);
+
     private static LoadingScreen active;
 
     private LoadingScreenSettings settings;
+    private Canvas canvas;
+    private CanvasScaler scaler;
     private CanvasGroup rootGroup;
+    private Image background;
+    private bool vrMode;
+    private Camera followedCamera;
     private RawImage[] photoLayers;
     private Image dim;
     private TextMeshProUGUI phrase;
     private string[] phrases;
+    private Texture2D[] photoSet;
     private string sceneName;
     private bool done;
     private bool holdHeavyWork = true;
@@ -67,6 +84,7 @@ public sealed class LoadingScreen : MonoBehaviour
         settings = LoadingScreenSettings.Load();
         sceneName = targetScene;
         phrases = ReadPhrases(kind == Kind.Simulation ? settings.simulationPhrases : settings.resultPhrases);
+        photoSet = kind == Kind.Simulation ? settings.photos : settings.resultPhotos;
         BuildUi();
         StartCoroutine(Run());
     }
@@ -145,9 +163,9 @@ public sealed class LoadingScreen : MonoBehaviour
 
     private void StartSlideshow()
     {
-        if (settings.photos != null)
+        if (photoSet != null)
         {
-            foreach (Texture2D photo in settings.photos)
+            foreach (Texture2D photo in photoSet)
                 if (photo != null) photoList.Add(photo);
         }
         Shuffle(photoList);
@@ -247,10 +265,10 @@ public sealed class LoadingScreen : MonoBehaviour
 
     private void BuildUi()
     {
-        Canvas canvas = gameObject.AddComponent<Canvas>();
+        canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = SortingOrder;
-        CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
+        scaler = gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
@@ -258,7 +276,7 @@ public sealed class LoadingScreen : MonoBehaviour
         gameObject.AddComponent<GraphicRaycaster>();
         rootGroup = gameObject.AddComponent<CanvasGroup>();
 
-        Image background = CreateGraphic<Image>("Background", transform);
+        background = CreateGraphic<Image>("Background", transform);
         Stretch(background.rectTransform);
         background.color = settings.backgroundColor;
         background.raycastTarget = true;
@@ -304,6 +322,90 @@ public sealed class LoadingScreen : MonoBehaviour
         phrase.color = settings.phraseColor;
         phrase.alpha = 0f;
         phrase.raycastTarget = false;
+
+        DrawOnTopOfScene();
+    }
+
+    /// <summary>
+    /// 헤드셋에서는 화면이 3D 공간에 놓이므로, 벽이나 가구가 앞에 있어도 가려지지 않게
+    /// 깊이 검사 없이(항상 맨 앞에) 그린다. PC 화면 모드에서는 원래 맨 앞이라 차이가 없다.
+    /// </summary>
+    private void DrawOnTopOfScene()
+    {
+        Material uiOnTop = new Material(Graphic.defaultGraphicMaterial);
+        uiOnTop.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
+        foreach (Graphic graphic in GetComponentsInChildren<Graphic>(true))
+        {
+            if (graphic is TMP_Text text)
+            {
+                Material fontOnTop = new Material(text.fontSharedMaterial);
+                fontOnTop.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
+                text.fontSharedMaterial = fontOnTop;
+            }
+            else
+            {
+                graphic.material = uiOnTop;
+            }
+        }
+    }
+
+    // ───────────────────────── 헤드셋(XR) 화면 ─────────────────────────
+
+    private void LateUpdate()
+    {
+        Camera xrCamera = FindXrCamera();
+        bool wantVr = xrCamera != null;
+        if (wantVr != vrMode) SetVrMode(wantVr);
+        if (vrMode) FollowHead(xrCamera);
+    }
+
+    /// <summary>헤드셋이 실제로 켜져 있고 두 눈으로 그리는 카메라가 있으면 그 카메라.</summary>
+    private static Camera FindXrCamera()
+    {
+        if (!XRSettings.isDeviceActive) return null;
+        Camera main = Camera.main;
+        if (main != null && main.isActiveAndEnabled && main.stereoEnabled) return main;
+        foreach (Camera camera in Camera.allCameras)
+        {
+            if (camera.isActiveAndEnabled && camera.stereoEnabled) return camera;
+        }
+        return null;
+    }
+
+    private void SetVrMode(bool on)
+    {
+        vrMode = on;
+        followedCamera = null;
+        RectTransform rect = (RectTransform)transform;
+        if (on)
+        {
+            canvas.renderMode = RenderMode.WorldSpace;
+            scaler.enabled = false;
+            rect.sizeDelta = CanvasSize;
+            rect.localScale = Vector3.one * (VrWidth / CanvasSize.x);
+            // 사진 화면 바깥도 검게 덮어서 뒤의 씬이 보이지 않게 한다.
+            background.rectTransform.offsetMin = -CanvasSize * VrBackgroundSpread;
+            background.rectTransform.offsetMax = CanvasSize * VrBackgroundSpread;
+        }
+        else
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            scaler.enabled = true;
+            rect.localScale = Vector3.one;
+            Stretch(background.rectTransform);
+        }
+    }
+
+    private void FollowHead(Camera xrCamera)
+    {
+        Transform head = xrCamera.transform;
+        Quaternion target = head.rotation;
+        // 처음 보이거나 씬이 바뀌어 카메라가 달라지면 바로 눈앞에 둔다.
+        Quaternion facing = followedCamera == xrCamera
+            ? Quaternion.Slerp(transform.rotation, target, 1f - Mathf.Exp(-VrFollowSpeed * FrameTime))
+            : target;
+        followedCamera = xrCamera;
+        transform.SetPositionAndRotation(head.position + facing * Vector3.forward * VrDistance, facing);
     }
 
     private void ApplyFont(TMP_Text text)

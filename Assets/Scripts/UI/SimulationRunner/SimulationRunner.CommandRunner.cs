@@ -202,7 +202,7 @@ namespace Simulation
             simulationResultFinishing = true;
             SaveSimulationResultReport();
             Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene 이동");
-            SceneManager.LoadScene("ResultScene");
+            LoadingScreen.LoadScene("ResultScene", LoadingScreen.Kind.Result);
         }
 
         /// <summary>
