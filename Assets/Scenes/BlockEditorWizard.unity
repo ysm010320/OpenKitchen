@@ -276,7 +276,6 @@ GameObject:
   - component: {fileID: 11325401}
   - component: {fileID: 11325400}
   - component: {fileID: 11325399}
-  - component: {fileID: 11325398}
   m_Layer: 0
   m_Name: CookFood_Button
   m_TagString: Untagged
@@ -304,18 +303,6 @@ RectTransform:
   m_AnchoredPosition: {x: 700, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &11325398
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 11325396}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &11325399
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2164,7 +2151,6 @@ GameObject:
   - component: {fileID: 168480535}
   - component: {fileID: 168480534}
   - component: {fileID: 168480533}
-  - component: {fileID: 168480532}
   m_Layer: 0
   m_Name: SeatGuest_Button
   m_TagString: Untagged
@@ -2192,18 +2178,6 @@ RectTransform:
   m_AnchoredPosition: {x: 420, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &168480532
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 168480530}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &168480533
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3310,7 +3284,6 @@ GameObject:
   - component: {fileID: 269358945}
   - component: {fileID: 269358944}
   - component: {fileID: 269358943}
-  - component: {fileID: 269358942}
   m_Layer: 0
   m_Name: Wait_Button
   m_TagString: Untagged
@@ -3338,18 +3311,6 @@ RectTransform:
   m_AnchoredPosition: {x: 980, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &269358942
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 269358940}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &269358943
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4464,7 +4425,6 @@ GameObject:
   - component: {fileID: 356190917}
   - component: {fileID: 356190916}
   - component: {fileID: 356190915}
-  - component: {fileID: 356190914}
   m_Layer: 0
   m_Name: Plus
   m_TagString: Untagged
@@ -4493,18 +4453,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &356190914
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 356190912}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &356190915
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7667,7 +7615,6 @@ GameObject:
   - component: {fileID: 535641996}
   - component: {fileID: 535641995}
   - component: {fileID: 535641994}
-  - component: {fileID: 535641993}
   m_Layer: 0
   m_Name: Plus
   m_TagString: Untagged
@@ -7696,18 +7643,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &535641993
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 535641991}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &535641994
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10380,7 +10315,6 @@ GameObject:
   - component: {fileID: 824636956}
   - component: {fileID: 824636955}
   - component: {fileID: 824636954}
-  - component: {fileID: 824636953}
   m_Layer: 0
   m_Name: GuestArrival_Button
   m_TagString: Untagged
@@ -10408,18 +10342,6 @@ RectTransform:
   m_AnchoredPosition: {x: 280, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &824636953
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 824636951}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &824636954
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10604,7 +10526,6 @@ GameObject:
   - component: {fileID: 830585057}
   - component: {fileID: 830585056}
   - component: {fileID: 830585055}
-  - component: {fileID: 830585054}
   m_Layer: 0
   m_Name: PreviousButton
   m_TagString: Untagged
@@ -10633,18 +10554,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &830585054
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 830585052}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &830585055
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12096,7 +12005,6 @@ GameObject:
   - component: {fileID: 957716174}
   - component: {fileID: 957716173}
   - component: {fileID: 957716172}
-  - component: {fileID: 957716171}
   m_Layer: 0
   m_Name: Minus
   m_TagString: Untagged
@@ -12125,18 +12033,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &957716171
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 957716169}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &957716172
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13004,21 +12900,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1019284840}
   m_CullTransparentMesh: 1
---- !u!115 &1025084923
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: AudioManager/ButtonClickSfxBound
-  m_Namespace: 
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &1033567061
 GameObject:
   m_ObjectHideFlags: 0
@@ -14867,7 +14748,6 @@ GameObject:
   - component: {fileID: 1125724200}
   - component: {fileID: 1125724199}
   - component: {fileID: 1125724198}
-  - component: {fileID: 1125724197}
   m_Layer: 0
   m_Name: Plus
   m_TagString: Untagged
@@ -14896,18 +14776,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1125724197
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1125724195}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1125724198
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15842,7 +15710,6 @@ GameObject:
   - component: {fileID: 1189702474}
   - component: {fileID: 1189702473}
   - component: {fileID: 1189702472}
-  - component: {fileID: 1189702471}
   m_Layer: 0
   m_Name: Minus
   m_TagString: Untagged
@@ -15871,18 +15738,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1189702471
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1189702469}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1189702472
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16316,7 +16171,6 @@ GameObject:
   - component: {fileID: 1222745559}
   - component: {fileID: 1222745558}
   - component: {fileID: 1222745557}
-  - component: {fileID: 1222745556}
   m_Layer: 0
   m_Name: GuestOrder_Button
   m_TagString: Untagged
@@ -16344,18 +16198,6 @@ RectTransform:
   m_AnchoredPosition: {x: 560, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &1222745556
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1222745554}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1222745557
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16797,7 +16639,6 @@ GameObject:
   - component: {fileID: 1280159521}
   - component: {fileID: 1280159520}
   - component: {fileID: 1280159519}
-  - component: {fileID: 1280159518}
   m_Layer: 0
   m_Name: Plus
   m_TagString: Untagged
@@ -16826,18 +16667,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1280159518
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1280159516}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1280159519
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17091,7 +16920,6 @@ GameObject:
   - component: {fileID: 1301958540}
   - component: {fileID: 1301958539}
   - component: {fileID: 1301958538}
-  - component: {fileID: 1301958537}
   m_Layer: 0
   m_Name: ValueBox
   m_TagString: Untagged
@@ -17121,18 +16949,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1301958537
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1301958535}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1301958538
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17968,7 +17784,6 @@ GameObject:
   - component: {fileID: 1387278187}
   - component: {fileID: 1387278186}
   - component: {fileID: 1387278185}
-  - component: {fileID: 1387278184}
   m_Layer: 0
   m_Name: ValueBox
   m_TagString: Untagged
@@ -17998,18 +17813,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1387278184
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1387278182}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1387278185
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21049,7 +20852,6 @@ GameObject:
   - component: {fileID: 1615332605}
   - component: {fileID: 1615332604}
   - component: {fileID: 1615332603}
-  - component: {fileID: 1615332602}
   m_Layer: 0
   m_Name: Minus
   m_TagString: Untagged
@@ -21078,18 +20880,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1615332602
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1615332600}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1615332603
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23693,7 +23483,6 @@ GameObject:
   - component: {fileID: 1738641775}
   - component: {fileID: 1738641774}
   - component: {fileID: 1738641773}
-  - component: {fileID: 1738641772}
   m_Layer: 0
   m_Name: Minus
   m_TagString: Untagged
@@ -23722,18 +23511,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1738641772
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1738641770}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1738641773
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24054,7 +23831,6 @@ GameObject:
   - component: {fileID: 1768742715}
   - component: {fileID: 1768742714}
   - component: {fileID: 1768742713}
-  - component: {fileID: 1768742712}
   m_Layer: 0
   m_Name: ComplaintRule_Button
   m_TagString: Untagged
@@ -24082,18 +23858,6 @@ RectTransform:
   m_AnchoredPosition: {x: 1120, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &1768742712
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1768742710}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1768742713
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24846,7 +24610,6 @@ GameObject:
   - component: {fileID: 1810474308}
   - component: {fileID: 1810474307}
   - component: {fileID: 1810474306}
-  - component: {fileID: 1810474305}
   m_Layer: 0
   m_Name: ValueBox
   m_TagString: Untagged
@@ -24876,18 +24639,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1810474305
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810474303}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1810474306
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25501,7 +25252,6 @@ GameObject:
   - component: {fileID: 1846796109}
   - component: {fileID: 1846796108}
   - component: {fileID: 1846796107}
-  - component: {fileID: 1846796106}
   m_Layer: 0
   m_Name: ServeAndEat_Button
   m_TagString: Untagged
@@ -25529,18 +25279,6 @@ RectTransform:
   m_AnchoredPosition: {x: 840, y: -20}
   m_SizeDelta: {x: 130, y: 42}
   m_Pivot: {x: 0, y: 1}
---- !u!114 &1846796106
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1846796104}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1846796107
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26342,7 +26080,6 @@ GameObject:
   - component: {fileID: 1926234133}
   - component: {fileID: 1926234132}
   - component: {fileID: 1926234131}
-  - component: {fileID: 1926234130}
   m_Layer: 0
   m_Name: NextButton
   m_TagString: Untagged
@@ -26370,18 +26107,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1926234130
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1926234128}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &1926234131
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28568,7 +28293,6 @@ GameObject:
   - component: {fileID: 2102938594}
   - component: {fileID: 2102938593}
   - component: {fileID: 2102938592}
-  - component: {fileID: 2102938591}
   m_Layer: 0
   m_Name: ValueBox
   m_TagString: Untagged
@@ -28598,18 +28322,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &2102938591
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2102938589}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1025084923}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AudioManager/ButtonClickSfxBound
 --- !u!114 &2102938592
 MonoBehaviour:
   m_ObjectHideFlags: 0
