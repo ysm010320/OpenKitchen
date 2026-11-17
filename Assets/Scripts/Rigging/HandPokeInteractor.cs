@@ -332,7 +332,9 @@ public class HandPokeInteractor : MonoBehaviour
         worldCanvases.Clear();
         foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
-            if (canvas.isRootCanvas && canvas.renderMode == RenderMode.WorldSpace)
+            // Meta Interaction SDK 입력을 붙인 캔버스는 SDK 가 누르므로 여기서는 건너뜁니다(두 번 눌림 방지).
+            if (canvas.isRootCanvas && canvas.renderMode == RenderMode.WorldSpace &&
+                !IsdkCanvasInput.IsAttached(canvas))
             {
                 worldCanvases.Add(canvas);
             }

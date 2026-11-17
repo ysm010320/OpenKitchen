@@ -218,6 +218,11 @@ namespace Simulation
             rect.localScale = Vector3.one * 0.00135f;
 
             UpdateButtonVisual();
+
+            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이는 이 버튼을 건너뜁니다).
+            // 바로 위 "그만하기" 버튼과 2.6cm(캔버스 단위 약 19)밖에 떨어져 있지 않아, 기본 여백(40)을 쓰면
+            // 서로의 레이 면이 겹쳐 이 버튼 위쪽이 "그만하기" 쪽으로 잡힙니다. 두 버튼 모두 여백을 8로 줄입니다.
+            IsdkCanvasInput.Attach(canvas, SimulationRunner.StackedHudButtonMargin);
         }
 
         private void UpdateButtonVisual()

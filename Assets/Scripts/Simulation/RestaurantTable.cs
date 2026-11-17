@@ -254,6 +254,10 @@ namespace Simulation
             text.fontSize = 48;
             text.color = Color.black;
             text.alignment = TextAnchor.MiddleCenter;
+
+            // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 TouchOrderTrigger 가 맡으므로
+            // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
+            IsdkCanvasInput.Attach(canvas, 10f, enablePoke: false);
         }
 
         private GameObject kioskObject;

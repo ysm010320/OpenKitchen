@@ -367,7 +367,17 @@ namespace Simulation
             buttonText.raycastTarget = false;
 
             AttachEarlyStopButtonToVrCamera();
+
+            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
+            // 바로 아래 "UI 끄기" 버튼과 레이 면이 겹치지 않도록 여백을 줄입니다(HeadLockedUiToggle 참고).
+            IsdkCanvasInput.Attach(canvas, StackedHudButtonMargin);
         }
+
+        /// <summary>
+        /// 시야 오른쪽 아래에 위아래로 붙어 있는 HUD 버튼("그만하기", "UI 끄기")의 레이 여백(캔버스 단위).
+        /// 두 버튼 사이 간격이 약 19라서 양쪽 여백 합이 그보다 작아야 서로의 영역을 침범하지 않습니다.
+        /// </summary>
+        public const float StackedHudButtonMargin = 8f;
 
         /// <summary>HMD 시야 오른쪽 아래에 고정합니다.</summary>
         private void AttachEarlyStopButtonToVrCamera()

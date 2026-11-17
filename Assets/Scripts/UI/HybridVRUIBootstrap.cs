@@ -170,6 +170,10 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
             desktopModule.enabled = true;
         }
+
+        // Meta Interaction SDK 입력 모듈(SDK 캔버스가 있는 씬에만 붙음): 헤드셋이면 켜고 마우스 모듈을 끕니다.
+        // 위에서 마우스 모듈을 켰으므로, 헤드셋이 켜진 지금 상태로 다시 맞춥니다.
+        IsdkCanvasInput.ApplyModuleState(eventSystem);
     }
 
     private static void ConfigureCanvases()

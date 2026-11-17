@@ -32,7 +32,6 @@ namespace Simulation
         // 주방(전체 패스스루) 안에서는 가운데 시야를 비우려고 좌우 패널을 이만큼(m) 더 바깥으로 보냅니다.
         public const float HudEdgeShift = 0.18f;
         private const float KitchenEdgeShift = HudEdgeShift;
-        private const float KitchenRayMaxDistance = 8f;
         private const float KitchenToastSeconds = 3f;
 
         private enum KitchenCookMode { Auto, StoreAndCook, CookOnly }
@@ -61,8 +60,6 @@ namespace Simulation
         private bool kitchenModeSetupDone;
         private bool inKitchenView;
         private bool kitchenButtonWasDown;
-        private bool kitchenLeftTriggerWasDown;
-        private bool kitchenRightTriggerWasDown;
         private int kitchenUiLayer = 5;
         private float nextKitchenRayScan;
         private readonly HashSet<GameObject> kitchenRayObjects = new HashSet<GameObject>();
@@ -231,8 +228,6 @@ namespace Simulation
 
                 AttachKitchenCanvases();
                 HandleKitchenButton();
-                HandleKitchenControllerTrigger();
-                UpdateKitchenControllerPointers();
                 UpdateKitchenPrompt();
                 UpdateKitchenTickets();
                 yield return null;
@@ -275,137 +270,7 @@ namespace Simulation
             }
         }
 
-        /// <summary>
-        /// 컨트롤러 트리거로 주방 UI 버튼을 누릅니다. 이 프로젝트의 런타임 UI는 XRI 기본 UI 레이캐스트에
-        /// 의존하지 않으므로(주문 말풍선도 직접 레이를 쏩니다), 같은 방식으로 레이가 닿은 버튼을 직접 누릅니다.
-        /// 핸드트래킹 핀치는 HandPokeInteractor 가 이미 처리하므로 건너뜁니다.
-        /// </summary>
-        private void HandleKitchenControllerTrigger()
-        {
-            // 핸드트래킹 핀치 레이도 여기서 한 번 더 받습니다. HandPokeInteractor 가 이미 눌렀다면
-            // KitchenPressAllowed 의 짧은 대기 시간이 두 번째 입력을 막아 중복으로 눌리지 않습니다.
-            // 눈에 보이는 컨트롤러 레이(XRRayInteractor)의 실제 시작점과 방향을 우선 씁니다.
-            // 그래야 화면에 보이는 레이가 가리키는 곳과 눌리는 곳이 같습니다.
-            // 못 찾으면 기존 트리거 레이로 대신합니다.
-            if (!TryGetKitchenControllerTriggerRay(out Ray ray) &&
-                !XRControllerInputBootstrap.TryGetTriggerRayThisFrame(out ray))
-            {
-                return;
-            }
-
-            foreach (GameObject canvasObject in new[]
-                     { kitchenTicketObject, kitchenPromptObject, earlyStopButtonObject })
-            {
-                if (canvasObject == null || !canvasObject.activeInHierarchy) continue;
-
-                Button hit = FindKitchenButtonOnRay(canvasObject, ray);
-                if (hit == null) continue;
-
-                Debug.Log($"[Kitchen] 레이 클릭 → {canvasObject.name}/{hit.name}");
-                hit.onClick.Invoke();
-                return;
-            }
-
-            // 어디도 못 맞췄을 때, 원인을 볼 수 있게 각 패널까지의 거리와 패널 안 위치를 남깁니다.
-            StringBuilder miss = new StringBuilder("[Kitchen] 레이 클릭했지만 닿은 버튼 없음");
-            foreach (GameObject canvasObject in new[]
-                     { kitchenTicketObject, kitchenPromptObject, earlyStopButtonObject })
-            {
-                if (canvasObject == null || !canvasObject.activeInHierarchy) continue;
-                miss.Append($" | {canvasObject.name}: {DescribeKitchenRayHit(canvasObject, ray)}");
-            }
-            Debug.Log(miss.ToString());
-        }
-
-        private static string DescribeKitchenRayHit(GameObject canvasObject, Ray ray)
-        {
-            Transform canvasTransform = canvasObject.transform;
-            Plane plane = new Plane(canvasTransform.forward, canvasTransform.position);
-            if (!plane.Raycast(ray, out float distance)) return "평면과 평행하거나 반대쪽을 향함";
-
-            RectTransform rect = canvasTransform as RectTransform;
-            Vector3 local = canvasTransform.InverseTransformPoint(ray.GetPoint(distance));
-            bool inside = rect != null && rect.rect.Contains(new Vector2(local.x, local.y));
-            return $"거리 {distance:F2}m, 패널 안={inside}";
-        }
-
-        /// <summary>양손 컨트롤러의 트리거를 누른 순간, 그 손의 UI 레이 시작점과 방향을 돌려줍니다.</summary>
-        private bool TryGetKitchenControllerTriggerRay(out Ray ray)
-        {
-            ray = default;
-
-            bool leftDown = ReadKitchenTrigger(XRNode.LeftHand);
-            bool rightDown = ReadKitchenTrigger(XRNode.RightHand);
-            bool leftPressed = leftDown && !kitchenLeftTriggerWasDown;
-            bool rightPressed = rightDown && !kitchenRightTriggerWasDown;
-            kitchenLeftTriggerWasDown = leftDown;
-            kitchenRightTriggerWasDown = rightDown;
-
-            if (!leftPressed && !rightPressed) return false;
-
-            foreach (XRRayInteractor interactor in FindObjectsByType<XRRayInteractor>(
-                         FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-            {
-                // 순간이동용 인터랙터는 UI 상호작용이 꺼져 있어서 제외됩니다.
-                if (!interactor.enableUIInteraction) continue;
-
-                bool isLeft = IsKitchenLeftHand(interactor.transform);
-                if ((isLeft && !leftPressed) || (!isLeft && !rightPressed)) continue;
-
-                Transform origin = interactor.rayOriginTransform != null
-                    ? interactor.rayOriginTransform
-                    : interactor.transform;
-                ray = new Ray(origin.position, origin.forward);
-                return true;
-            }
-
-            return false;
-        }
-
-        private static bool ReadKitchenTrigger(XRNode node)
-        {
-            UnityEngine.XR.InputDevice device = InputDevices.GetDeviceAtXRNode(node);
-            bool value = false;
-            return device.isValid &&
-                   device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton, out value) &&
-                   value;
-        }
-
-        private static bool IsKitchenLeftHand(Transform transform)
-        {
-            for (Transform current = transform; current != null; current = current.parent)
-            {
-                string name = current.name;
-                if (name.IndexOf("Left", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
-                if (name.IndexOf("Right", System.StringComparison.OrdinalIgnoreCase) >= 0) return false;
-            }
-
-            return false;
-        }
-
-        private static Button FindKitchenButtonOnRay(GameObject canvasObject, Ray ray)
-        {
-            Transform canvasTransform = canvasObject.transform;
-            Plane plane = new Plane(canvasTransform.forward, canvasTransform.position);
-            if (!plane.Raycast(ray, out float distance) || distance > KitchenRayMaxDistance) return null;
-
-            Vector3 point = ray.GetPoint(distance);
-            Button found = null;
-            foreach (Button button in canvasObject.GetComponentsInChildren<Button>(false))
-            {
-                if (!button.isActiveAndEnabled || !button.interactable) continue;
-
-                RectTransform rect = button.transform as RectTransform;
-                if (rect == null) continue;
-
-                Vector3 local = rect.InverseTransformPoint(point);
-                if (rect.rect.Contains(new Vector2(local.x, local.y))) found = button;
-            }
-
-            return found;
-        }
-
-        /// <summary>같은 클릭이 레이 두 경로(XRI 기본 + 직접 레이)로 중복 처리되지 않게 막습니다.</summary>
+        /// <summary>같은 클릭이 아주 짧은 간격으로 두 번 처리되지 않게 막습니다.</summary>
         private bool KitchenPressAllowed()
         {
             if (Time.unscaledTime - kitchenLastPressTime < KitchenPressCooldown) return false;
@@ -474,7 +339,7 @@ namespace Simulation
             // 운영 현황(주문 처리 현황) 패널은 일부러 옮기지 않아 주방에서는 가려집니다.
             kitchenMovedRoots.Clear();
 
-            // 컨트롤러 레이와 핸드트래킹 핀치 레이도 UI 레이어로 옮겨 주방에서 보이게 합니다.
+            // Meta 레이·커서도 UI 레이어로 옮겨 주방에서 보이게 합니다.
             kitchenUiLayer = uiLayer;
             kitchenRayObjects.Clear();
             ScanKitchenRays();
@@ -512,8 +377,8 @@ namespace Simulation
 
         /// <summary>
         /// 주방 안에서 눌러야 하는 UI를 가리키는 레이 오브젝트를 UI 레이어로 옮깁니다.
-        /// - 컨트롤러 레이: XRInteractorLineVisual 이 붙은 오브젝트
-        /// - 핸드트래킹 핀치 레이: HandPokeInteractor 가 만드는 HandPointerRay/Dot, FingertipDot
+        /// - Meta Interaction SDK 의 레이·커서(손, 컨트롤러)
+        /// - 손끝 표시: HandPokeInteractor 가 만드는 FingertipDot (HandPointerRay/Dot 은 시뮬레이션 씬에서 꺼 둠)
         /// 핸드 포인터 오브젝트는 다른 스크립트가 늦게 만들 수 있어 주방 안에서는 주기적으로 다시 찾습니다.
         /// </summary>
         private void ScanKitchenRays()
@@ -526,12 +391,6 @@ namespace Simulation
             // 그만하기 버튼 위치는 만들 때 한 번만 정해지므로, 주방 안에서는 바깥 위치를 다시 적용합니다.
             AttachEarlyStopButtonToVrCamera();
 
-            foreach (XRInteractorLineVisual lineVisual in FindObjectsByType<XRInteractorLineVisual>(
-                         FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                MoveRayToUiLayer(lineVisual.gameObject);
-            }
-
             foreach (Transform candidate in FindObjectsByType<Transform>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -543,7 +402,17 @@ namespace Simulation
                     MoveRayToUiLayer(candidate.gameObject);
                 }
             }
+
+            // Meta Interaction SDK 의 레이·커서도 UI 레이어로 옮겨 주방에서 보이게 합니다.
+            kitchenIsdkRenderers.Clear();
+            IsdkCanvasInput.CollectRigRenderers(kitchenIsdkRenderers);
+            foreach (Renderer isdkRenderer in kitchenIsdkRenderers)
+            {
+                if (isdkRenderer != null) MoveRayToUiLayer(isdkRenderer.gameObject);
+            }
         }
+
+        private readonly List<Renderer> kitchenIsdkRenderers = new List<Renderer>();
 
         private void MoveRootToUiLayerOnce(GameObject root)
         {
@@ -829,6 +698,9 @@ namespace Simulation
             kitchenToastText = CreateKitchenText(panel.transform, "Toast", string.Empty, 24,
                 FontStyle.Bold, TextAnchor.MiddleCenter, HudBlue);
             SetAnchors(kitchenToastText.rectTransform, 0.04f, 0f, 0.96f, footer / height);
+
+            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 패널을 건너뜁니다).
+            IsdkCanvasInput.Attach(kitchenTicketObject.GetComponent<Canvas>());
         }
 
         private void EnsureKitchenPrompt()
@@ -854,6 +726,9 @@ namespace Simulation
             kitchenPromptText = CreateKitchenText(buttonObject.transform, "Text", "주방 들어가기 (B)", 26,
                 FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
             SetAnchors(kitchenPromptText.rectTransform, 0.04f, 0.05f, 0.96f, 0.95f);
+
+            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
+            IsdkCanvasInput.Attach(kitchenPromptObject.GetComponent<Canvas>());
 
             kitchenPromptObject.SetActive(false);
         }
