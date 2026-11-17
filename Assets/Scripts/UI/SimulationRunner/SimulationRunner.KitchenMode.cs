@@ -378,7 +378,7 @@ namespace Simulation
         /// <summary>
         /// 주방 안에서 눌러야 하는 UI를 가리키는 레이 오브젝트를 UI 레이어로 옮깁니다.
         /// - Meta Interaction SDK 의 레이·커서(손, 컨트롤러)
-        /// - 손끝 표시: HandPokeInteractor 가 만드는 FingertipDot (HandPointerRay/Dot 은 시뮬레이션 씬에서 꺼 둠)
+        /// - 손끝 표시: HandPokeInteractor 가 만드는 FingertipDot
         /// 핸드 포인터 오브젝트는 다른 스크립트가 늦게 만들 수 있어 주방 안에서는 주기적으로 다시 찾습니다.
         /// </summary>
         private void ScanKitchenRays()
@@ -395,9 +395,7 @@ namespace Simulation
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 string candidateName = candidate.name;
-                if (candidateName.StartsWith("HandPointerRay_") ||
-                    candidateName.StartsWith("HandPointerDot_") ||
-                    candidateName == "FingertipDot")
+                if (candidateName == "FingertipDot")
                 {
                     MoveRayToUiLayer(candidate.gameObject);
                 }

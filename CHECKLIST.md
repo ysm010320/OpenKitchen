@@ -66,9 +66,12 @@ UI Set으로 통째로 바꾸지 않고, 지금 HUD 스킨(`SimulationRunner.Hud
   - PC 마우스는 Link 없이 따로 실행해서 확인
 - 바뀐 조작 (Meta 기본 규칙): 왼쪽 스틱 이동, 오른쪽 스틱 45도 스냅 회전(예전: 오른쪽 이동, 왼쪽 30도). 대화 넘기기는 손을 펴서 Meta 레이가 나온 자세로 핀치(예전: 검지 편 자세). 텔레포트하면 비네팅이 한 번 깜빡임
 - [x] 옛 레이 정리 (2026-11-17): `SimulationRunner.KitchenPointer.cs`, 주방 트리거 코드(직접 레이로 주방 버튼 누르기), 주방의 XRI 레이 선 UI 레이어 옮기기, `HandTrackingRayGate`(씬 컴포넌트 포함), 시뮬레이션 씬의 XRI 컨트롤러·레이 오브젝트 4개(XR Origin 은 남김), `XRControllerInputBootstrap.TryGetTriggerRayThisFrame`의 손 핀치·XRI 경로, `VRSimulationScene_PassthroughTest.unity`(옛 XRI 리그 테스트 씬) 삭제. 컴파일·빌드 씬 4개 Missing Script 없음·PC 모드 실행 확인
-  - 남긴 것: `HandPokeInteractor` 원거리(핀치) 레이 → 결과 씬(`ResultScene`)이 아직 SDK 리그 없이 이걸로 버튼을 누름. `XRControllerInputBootstrap`의 XRI 컨트롤러 트리거 연결 → 메인 메뉴가 XRI 컨트롤러를 씀. 대화용 왼쪽 트리거·쟁반 그립·진동
+  - 남긴 것: `XRControllerInputBootstrap`의 XRI 컨트롤러 트리거 연결 → 메인 메뉴가 XRI 컨트롤러를 씀. 대화용 왼쪽 트리거·쟁반 그립·진동
   - [ ] 헤드셋으로 한 번 더: 대화 넘기기, 음식 집기·서빙, 주방 들어가서 Meta 레이·커서가 보이고 주문 내역판이 눌리는지
-- 결과 씬도 SDK 리그로 옮기면 `HandPokeInteractor` 원거리 레이까지 지울 수 있음
+- [x] 결과 씬도 SDK 리그로 옮김 (2026-11-17, 체크인 전): 시뮬레이션 씬과 같은 `OVRComprehensiveInteractionRig`(이동 본체 끔, `IsdkHoverGate`), Meta 손·컨트롤러 모양은 켬(이 씬엔 따로 그리는 손이 없음), `HandPokeInteractor` 컴포넌트 뺌. 결과 캔버스는 `ResultSceneTmpBootstrap`에서 `IsdkCanvasInput.Attach`(머리 고정이라 손가락 누르기는 안 붙임). PC 모드 실행·컴파일 확인
+  - [x] 헤드셋 확인 (2026-11-17)
+  - [x] `HandPokeInteractor` 원거리(핀치) 레이 코드 삭제 (2026-11-17). 검지 끝 터치(주문 버블·대화·음식 접촉, SDK 를 안 붙인 월드 UI 누르기)만 남김
+- [ ] 결과 보고서에 "메뉴로 돌아가기" 버튼 (2026-11-17 추가). 지금 마지막 페이지 "종료"는 앱을 끔(에디터에서는 플레이 모드가 꺼짐, `ResultSceneReportController.NextPage`)
 - [ ] Meta 이동 설정 묶음(`LocomotionSettings`)이 꺼 둔 `Locomotor` 아래에 있어서 적용 안 됨 → 설정 창 만들 때 이 묶음을 밖으로 빼거나 직접 값을 바꾸도록 (지금은 회전만 코드로 스냅 고정)
 - [ ] 컨트롤러 이동 방식(스틱 이동 / 텔레포트)을 설정 창에서 고르게 하기 (2026-11-17 결정, 위 "VR 이동 옵션"과 함께). 기본은 스틱 이동이라 지금은 컨트롤러 텔레포트가 꺼져 있고 손 제스처 텔레포트만 됨
 - [ ] 텔레포트 대상에는 표면 컴포넌트와 함께 `ReticleDataTeleport`를 꼭 붙이기 (없으면 착지 표시가 안 그려짐)
