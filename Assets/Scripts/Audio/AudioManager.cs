@@ -117,6 +117,10 @@ public class AudioManager : MonoBehaviour
     public static void BindButtonClick(Button button)
     {
         if (button == null) return;
+        // 클릭음은 실행 중에만 필요합니다. 편집 모드에서도 UI 를 만드는 코드([ExecuteAlways] 위저드 패널 등)가
+        // 이 함수를 부르면 표시용 컴포넌트가 씬에 붙은 채 저장돼, 위저드 씬에 계속 다시 들어갔습니다
+        // (cs:121, cs:160 에서 지운 것과 같은 문제, 2026-11-18 원인 확인).
+        if (!Application.isPlaying) return;
         if (IsTransientDropdownButton(button)) return;
 
         if (button.GetComponent<ButtonClickSfxBound>() == null)
@@ -199,6 +203,8 @@ public class AudioManager : MonoBehaviour
 
     private static void EnsureDropdownClickSfx(GameObject target)
     {
+        // 버튼과 같은 이유로 실행 중에만 붙입니다(편집 모드에서 붙으면 씬에 저장됨).
+        if (!Application.isPlaying) return;
         if (target.GetComponent<DropdownClickSfxBound>() == null)
             target.AddComponent<DropdownClickSfxBound>();
     }
