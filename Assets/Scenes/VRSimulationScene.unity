@@ -222954,10 +222954,8 @@ MonoBehaviour:
   targetCanvasNames:
   - SimulationDashboard
   - RevenueDashboard
-  - EarlyStopButton
+  - KioskOrderBoard
   subtitleCanvasName: SubtitleCanvas
-  useToggleButton: 1
-  buttonLocalPosition: {x: 0.44, y: -0.46, z: 1.25}
   useLeftXButton: 1
   useKeyboardH: 1
   rememberState: 1
