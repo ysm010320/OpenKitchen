@@ -126,9 +126,22 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             if (manager.activeLoader != null)
             {
                 manager.StartSubsystems();
+
+                // 켠 직후에는 헤드셋이 아직 "켜짐"(XRSettings.isDeviceActive)으로 잡히지 않고 1초쯤 뒤에 바뀝니다.
+                // 다음 단계(입력 모듈·캔버스 구성)가 이 값을 보고 헤드셋용/PC용을 정하므로, 켜질 때까지 기다립니다.
+                // 기다리지 않으면 Meta SDK 버튼 입력 모듈(PointableCanvasModule)이 PC용으로 꺼진 채 남아,
+                // 시뮬레이션에 처음 들어가면 한동안 버튼이 안 눌렸습니다(2026-11-18 헤드셋에서 확인).
+                float deadline = Time.realtimeSinceStartup + XrDeviceActiveTimeoutSeconds;
+                while (!XRSettings.isDeviceActive && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
             }
         }
     }
+
+    /// <summary>XR 을 켠 뒤 헤드셋이 켜짐으로 잡힐 때까지 기다리는 최대 시간(초). 헤드셋이 없으면 이만큼 기다린 뒤 PC 화면으로 갑니다.</summary>
+    private const float XrDeviceActiveTimeoutSeconds = 3f;
 
     private static void ConfigureEventSystem()
     {
