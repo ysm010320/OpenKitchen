@@ -56,6 +56,7 @@ namespace Simulation
             }
 
             CreateKitchen();
+            SetupKitchenMode();
 
             for (int i = 0; i < SceneTableNames.Length; i++)
             {

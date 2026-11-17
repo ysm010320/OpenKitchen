@@ -339,17 +339,15 @@ namespace Simulation
                 earlyStopButtonObject.GetComponent<RectTransform>();
             canvasRect.sizeDelta = new Vector2(180f, 64f);
 
+            // 위저드의 흰 카드 버튼처럼: 밝은 면 + 얇은 테두리, 글자는 잉크색으로 차분하게 둡니다.
             Image image = earlyStopButtonObject.AddComponent<Image>();
-            image.color = new Color(0.68f, 0.5f, 0.12f, 0.95f);
+            StyleHudCard(image, HudSurface, HudButtonRadius);
 
             Button button = earlyStopButtonObject.AddComponent<Button>();
             button.targetGraphic = image;
+            WizardSkin.TintTransition(button);
             button.onClick.AddListener(HandleEarlyStop);
             button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
-
-            Outline outline = earlyStopButtonObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.32f, 0.22f, 0.02f, 0.9f);
-            outline.effectDistance = new Vector2(2f, -2f);
 
             GameObject textObject = new GameObject("Text");
             textObject.transform.SetParent(earlyStopButtonObject.transform, false);
@@ -364,12 +362,22 @@ namespace Simulation
             buttonText.text = "그만하기 A";
             buttonText.fontSize = 30;
             buttonText.fontStyle = FontStyle.Bold;
-            buttonText.color = Color.white;
+            buttonText.color = HudBlue;
             buttonText.alignment = TextAnchor.MiddleCenter;
             buttonText.raycastTarget = false;
 
             AttachEarlyStopButtonToVrCamera();
+
+            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
+            // 바로 아래 "UI 끄기" 버튼과 레이 면이 겹치지 않도록 여백을 줄입니다(HeadLockedUiToggle 참고).
+            IsdkCanvasInput.Attach(canvas, StackedHudButtonMargin);
         }
+
+        /// <summary>
+        /// 시야 오른쪽 아래에 위아래로 붙어 있는 HUD 버튼("그만하기", "UI 끄기")의 레이 여백(캔버스 단위).
+        /// 두 버튼 사이 간격이 약 19라서 양쪽 여백 합이 그보다 작아야 서로의 영역을 침범하지 않습니다.
+        /// </summary>
+        public const float StackedHudButtonMargin = 8f;
 
         /// <summary>HMD 시야 오른쪽 아래에 고정합니다.</summary>
         private void AttachEarlyStopButtonToVrCamera()
@@ -390,7 +398,7 @@ namespace Simulation
                 earlyStopButtonRect.SetParent(vrCamera.transform, false);
             }
 
-            earlyStopButtonRect.localPosition = new Vector3(0.44f, -0.35f, 1.25f);
+            earlyStopButtonRect.localPosition = new Vector3(0.44f + KitchenEdgeOffset(), -0.35f, 1.25f);
             earlyStopButtonRect.localRotation = Quaternion.identity;
             earlyStopButtonRect.localScale = Vector3.one * 0.00135f;
         }

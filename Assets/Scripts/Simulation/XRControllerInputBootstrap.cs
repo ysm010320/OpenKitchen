@@ -27,48 +27,19 @@ namespace Simulation
             public InputAction trigger;
         }
 
+        /// <summary>
+        /// 이번 프레임에 고르기(맨손 핀치, 컨트롤러 트리거)를 한 레이를 돌려줍니다. 시뮬레이션 씬에서만 부릅니다.
+        /// 시뮬레이션 씬은 Meta Interaction SDK 리그를 쓰므로 SDK 레이만 봅니다.
+        /// (예전의 손 핀치 레이·XRI 컨트롤러 레이 경로는 2026-11-17 SDK 전환 후 지웠습니다.)
+        /// </summary>
         public static bool TryGetTriggerRayThisFrame(out Ray ray)
         {
-            // 맨손 핀치 클릭의 레이도 컨트롤러 트리거 레이처럼 취급합니다.
-            if (HandPokeInteractor.TryGetPinchRayThisFrame(out ray))
+            if (IsdkRayInput.IsAvailable)
             {
-                return true;
+                return IsdkRayInput.TryGetSelectRayThisFrame(out ray);
             }
 
             ray = default;
-            if (instance == null)
-            {
-                return false;
-            }
-
-            foreach (TriggerRayBinding binding in instance.triggerRays)
-            {
-                if (binding.rayOrigin != null && binding.trigger != null &&
-                    binding.trigger.WasPressedThisFrame())
-                {
-                    ray = new Ray(
-                        binding.rayOrigin.position,
-                        binding.rayOrigin.forward);
-                    return true;
-                }
-            }
-
-            // ActionBasedController 검색이 실패해도 왼손 검지 트리거와
-            // 씬의 Left Controller Transform으로 레이를 만들 수 있게 합니다.
-            if (instance.leftDialogueTrigger != null &&
-                instance.leftDialogueTrigger.WasPressedThisFrame())
-            {
-                GameObject leftController = GameObject.Find("Left Controller");
-                Transform origin = leftController != null
-                    ? leftController.transform
-                    : Camera.main != null ? Camera.main.transform : null;
-                if (origin != null)
-                {
-                    ray = new Ray(origin.position, origin.forward);
-                    return true;
-                }
-            }
-
             return false;
         }
 

@@ -229,7 +229,7 @@ namespace Simulation
 
                 yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
                 EndFrontDoorTransit(team);
-                table.ShowOrderButton(GetKoreanUIFont());
+                RequestTableOrder(table);
                 expectedTableOrderCount++;
                 spawnedGuestCount += team.Count;
                 createdTeamCount++;
@@ -309,7 +309,7 @@ namespace Simulation
         {
             yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
             EndFrontDoorTransit(team);
-            table.ShowOrderButton(GetKoreanUIFont());
+            RequestTableOrder(table);
             Debug.Log($"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다.");
         }
 
@@ -410,6 +410,8 @@ namespace Simulation
 
         private IEnumerator ExecuteGuestOrderBlock(CommandData cmd)
         {
+            SetupKiosks();
+            bool kioskOrder = IsKioskOrderMode;
             int handledTableCount = 0;
 
             while (
@@ -455,18 +457,22 @@ namespace Simulation
                     }
                 }
 
-                if (orderingGuests.Count > 0)
+                // 키오스크 주문은 직원과 손님의 대화 없이 바로 접수됩니다.
+                if (!kioskOrder)
                 {
-                    CreateGuestSubtitleUI(orderingGuests[0].transform);
+                    if (orderingGuests.Count > 0)
+                    {
+                        CreateGuestSubtitleUI(orderingGuests[0].transform);
+                    }
+
+                    ShowSubtitle(
+                        "직원: 주문하시겠어요?\n" +
+                        "<size=30>(클릭 또는 컨트롤러 버튼을 누르세요.)</size>"
+                    );
+
+                    yield return StartCoroutine(WaitDialogueAdvance(true));
+                    HideSubtitle();
                 }
-
-                ShowSubtitle(
-                    "직원: 주문하시겠어요?\n" +
-                    "<size=30>(클릭 또는 컨트롤러 버튼을 누르세요.)</size>"
-                );
-
-                yield return StartCoroutine(WaitDialogueAdvance(true));
-                HideSubtitle();
 
                 string[] menus =
                     cmd.menuOptions != null && cmd.menuOptions.Length > 0
@@ -549,16 +555,19 @@ namespace Simulation
                 }
                 StartCookingOrder(newOrder);
 
-                string orderSummary = newOrder.BuildSummary();
-                ShowGuestSubtitle($"손님: {orderSummary} 주세요.");
-                yield return StartCoroutine(WaitDialogueAdvance(true));
-                HideGuestSubtitle();
+                if (!kioskOrder)
+                {
+                    string orderSummary = newOrder.BuildSummary();
+                    ShowGuestSubtitle($"손님: {orderSummary} 주세요.");
+                    yield return StartCoroutine(WaitDialogueAdvance(true));
+                    HideGuestSubtitle();
 
-                ShowSubtitle(
-                    $"직원: 네, {orderSummary} 준비해 드리겠습니다."
-                );
-                yield return StartCoroutine(WaitDialogueAdvance(true));
-                HideSubtitle();
+                    ShowSubtitle(
+                        $"직원: 네, {orderSummary} 준비해 드리겠습니다."
+                    );
+                    yield return StartCoroutine(WaitDialogueAdvance(true));
+                    HideSubtitle();
+                }
                 handledTableCount++;
             }
         }

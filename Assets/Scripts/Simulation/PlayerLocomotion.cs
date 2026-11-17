@@ -98,11 +98,25 @@ namespace Simulation
         [Tooltip("통과했던 손님과 이 간격(m) 이상 떨어지면 충돌을 다시 켭니다.")]
         [Min(0f)] public float escapeReleasePadding = 0.1f;
 
+        [Header("Meta 이동 입력 (헤드셋)")]
+        [Tooltip("Meta 이동(FirstPersonLocomotor)과 같은 가속: 스틱 입력 × 이 값만큼 속도가 붙습니다. Meta 기본값 5 × 30 = 150")]
+        public float externalAcceleration = 150f;
+
+        [Tooltip("Meta 이동과 같은 감속(바닥 마찰). 클수록 빨리 멈춥니다. Meta 기본값 40 (최고 속도 = 가속 ÷ 감속 = 초당 3.75m)")]
+        public float externalDamping = 40f;
+
         // 충돌 캡슐 바닥이 식당 바닥 메시에 걸리지 않게 띄우는 높이(m)
         private const float CapsuleFloorClearance = 0.05f;
         private const int EscapeProbeDirectionCount = 8;
+        // 텔레포트 착지 자리에 몸(캡슐)이 안 들어갈 때 비켜 앉힐 최대 거리·간격(m)과 둘러볼 방향 수
+        private const float TeleportNudgeMaxDistance = 0.5f;
+        private const float TeleportNudgeStep = 0.1f;
+        private const int TeleportNudgeDirectionCount = 16;
+        // 비켜 앉힐 자리 아래에 바닥이 있는지 볼 때 위아래로 살피는 높이(m)
+        private const float TeleportFloorProbeHeight = 0.5f;
         private readonly Collider[] guestPushBuffer = new Collider[16];
         private readonly Collider[] escapeProbeBuffer = new Collider[32];
+        private readonly RaycastHit[] teleportPathHits = new RaycastHit[16];
         private readonly List<Collider> escapeBlockingGuests = new List<Collider>();
         private readonly List<Collider> escapeIgnoredGuests = new List<Collider>();
         private float stuckTimer;
@@ -114,6 +128,14 @@ namespace Simulation
         private CharacterController characterController;
         private float locomotionRootY;
         private bool snapArmed = true;
+
+        // Meta Interaction SDK 이동 입력(IsdkLocomotionBridge 가 넣어 줌). 켜져 있으면 XR 스틱을 직접 읽지 않습니다.
+        private bool externalInputActive;
+        private Vector3 externalInputSum;
+        private int externalInputSumFrame = -1;
+        private Vector3 externalInputReady;
+        private bool externalInputHasReady;
+        private Vector3 externalVelocity;
 
         private void Awake()
         {
@@ -162,6 +184,9 @@ namespace Simulation
 
             ApplyXrFloorOffset();
             ApplyCameraHeight();
+
+            // Meta Interaction SDK 리그가 있으면 그 이동 입력(스틱, 텔레포트, 손 제스처)을 이 컴포넌트로 받습니다.
+            IsdkLocomotionBridge.AttachTo(this);
         }
 
         /// <summary>
@@ -191,6 +216,8 @@ namespace Simulation
             if (!isInteractivePhase)
             {
                 stuckTimer = 0f;
+                externalVelocity = Vector3.zero;
+                externalInputHasReady = false;
                 return;
             }
 
@@ -231,9 +258,10 @@ namespace Simulation
             }
 
             // 오른쪽 스틱은 이동, 왼쪽 스틱 좌우는 회전에 사용합니다.
+            // (Meta 이동 입력을 받는 중이면 스틱은 Meta 쪽이 맡으므로 읽지 않습니다.)
             var rightHand = UnityEngine.InputSystem.XR.XRController.rightHand;
 
-            if (rightHand != null)
+            if (!externalInputActive && rightHand != null)
             {
                 Vector2 moveInput =
                     rightHand.TryGetChildControl<Vector2Control>("primary2DAxis")?.ReadValue()
@@ -249,6 +277,7 @@ namespace Simulation
             UnityEngine.XR.InputDevice rightDevice =
                 InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             if (
+                !externalInputActive &&
                 Mathf.Abs(h) <= stickDeadzone &&
                 Mathf.Abs(v) <= stickDeadzone &&
                 rightDevice.TryGetFeatureValue(
@@ -263,7 +292,7 @@ namespace Simulation
 
             UnityEngine.XR.InputDevice leftDevice =
                 InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
-            if (leftDevice.TryGetFeatureValue(
+            if (!externalInputActive && leftDevice.TryGetFeatureValue(
                 UnityEngine.XR.CommonUsages.primary2DAxis,
                 out Vector2 leftAxis
             ))
@@ -302,7 +331,10 @@ namespace Simulation
                 MovePlayer(moveDir * moveSpeed * Time.deltaTime);
             }
 
-            UpdateStuckEscape(hasMoveInput);
+            // 헤드셋: Meta 이동 입력(스틱)을 Meta 와 같은 가속·감속으로 움직입니다.
+            bool externalMoving = ApplyExternalVelocity(Time.deltaTime);
+
+            UpdateStuckEscape(hasMoveInput || externalMoving);
 
             if (turnMode == TurnMode.Snap)
             {
@@ -322,6 +354,233 @@ namespace Simulation
             {
                 RotatePlayer(turn * turnSpeed * Time.deltaTime);
             }
+        }
+
+        // ───────────── Meta Interaction SDK 이동 입력 (IsdkLocomotionBridge 가 부름) ─────────────
+
+        /// <summary>
+        /// 헤드셋에서 Meta 이동 입력을 받기 시작하면 켭니다. 켜져 있는 동안 XR 스틱은 이 컴포넌트가 직접 읽지 않고
+        /// Meta 쪽(스틱 이동, 스냅 회전, 텔레포트, 손 제스처)이 보낸 신호로만 움직입니다. 키보드 입력은 그대로입니다.
+        /// </summary>
+        public void SetExternalInputActive(bool active)
+        {
+            externalInputActive = active;
+            if (!active)
+            {
+                externalVelocity = Vector3.zero;
+                externalInputHasReady = false;
+            }
+        }
+
+        /// <summary>Meta 스틱 이동 입력(월드 방향, 크기 0~1). 같은 프레임에 여러 손이 보내면 더합니다.</summary>
+        public void AddExternalVelocityInput(Vector3 input)
+        {
+            if (externalInputSumFrame != Time.frameCount)
+            {
+                externalInputSum = Vector3.zero;
+                externalInputSumFrame = Time.frameCount;
+            }
+
+            externalInputSum += input;
+            externalInputReady = externalInputSum;
+            externalInputHasReady = true;
+        }
+
+        /// <summary>
+        /// Meta 텔레포트: 머리가 목표 지점(바닥) 바로 위에 오도록 리그를 옮깁니다. 리그 높이(바닥 맞춤)는 그대로 둡니다.
+        /// 목표 자리가 벽·테이블에 너무 붙어 몸이 안 들어가면, 벽을 넘지 않는 50cm 안에서 가장 가까운 빈자리로 옮깁니다.
+        /// (Meta 착지 표시는 바닥만 보고 "가능"을 띄우므로, 그대로 거절하면 표시와 달리 아무 일도 안 일어납니다.)
+        /// 그 안에도 빈자리가 없으면 옮기지 않고 false 를 돌려줍니다. 손님은 비켜 가므로 장애물로 보지 않습니다.
+        /// </summary>
+        public bool TryTeleportFeetTo(Vector3 target)
+        {
+            if (!isInteractivePhase) return false;
+
+            Vector3 head = xrCamera != null ? xrCamera.position : transform.position;
+            if (!TryFindTeleportSpot(target, head, out Vector3 spot)) return false;
+
+            Vector3 offset = spot - head;
+            offset.y = 0f;
+
+            bool controllerEnabled = characterController != null && characterController.enabled;
+            if (controllerEnabled) characterController.enabled = false;
+
+            Vector3 position = transform.position + offset;
+            position.y = locomotionRootY;
+            transform.position = position;
+
+            if (controllerEnabled) characterController.enabled = true;
+
+            externalVelocity = Vector3.zero;
+            stuckTimer = 0f;
+
+            // 쟁반은 손 움직임의 가속도로 음식이 쏟아지는지 계산하므로, 순간 이동을 급가속으로 읽지 않게 알립니다.
+            ServingTray.NotifyTeleport();
+            return true;
+        }
+
+        /// <summary>Meta 손 제스처 한 걸음 이동처럼 정해진 만큼 옮깁니다. 벽·테이블 충돌은 지킵니다.</summary>
+        public void MoveRelative(Vector3 offset)
+        {
+            if (!isInteractivePhase) return;
+
+            offset.y = 0f;
+            externalVelocity = Vector3.zero;
+            MovePlayer(offset);
+        }
+
+        /// <summary>Meta 스냅·부드러운 회전: 머리를 중심으로 돕니다.</summary>
+        public void RotateYaw(float degrees)
+        {
+            if (!isInteractivePhase || Mathf.Approximately(degrees, 0f)) return;
+            RotatePlayer(degrees);
+        }
+
+        /// <summary>Meta 와 같은 가속·감속 계산으로 스틱 이동을 적용합니다. 이번 프레임에 스틱 입력이 있었으면 true.</summary>
+        private bool ApplyExternalVelocity(float dt)
+        {
+            Vector3 input = externalInputHasReady ? externalInputReady : Vector3.zero;
+            externalInputHasReady = false;
+
+            if (!externalInputActive)
+            {
+                externalVelocity = Vector3.zero;
+                return false;
+            }
+
+            input.y = 0f;
+            if (input.sqrMagnitude > 1f) input.Normalize();
+
+            externalVelocity += input * externalAcceleration * dt;
+            externalVelocity *= 1f / (1f + externalDamping * dt);
+            externalVelocity.y = 0f;
+
+            // 초당 2cm 이하면 멈춘 것으로 봅니다.
+            if (externalVelocity.sqrMagnitude < 0.0004f)
+            {
+                externalVelocity = Vector3.zero;
+                return false;
+            }
+
+            MovePlayer(externalVelocity * dt);
+            return input.sqrMagnitude > 0.01f;
+        }
+
+        /// <summary>
+        /// 텔레포트 목표 자리에 몸이 들어가면 그대로, 안 들어가면 가까운 빈자리를 찾습니다.
+        /// 목표에서 지금 머리 쪽 방향부터 둘러봐서, 테이블 건너편보다 다가온 쪽에 앉힙니다.
+        /// </summary>
+        private bool TryFindTeleportSpot(Vector3 target, Vector3 head, out Vector3 spot)
+        {
+            spot = target;
+            if (IsTeleportSpotFree(target, head.y)) return true;
+
+            int floorLayer = LayerMask.NameToLayer(IsdkLocomotionBridge.TeleportFloorLayerName);
+            if (floorLayer < 0) return false;
+            int floorMask = 1 << floorLayer;
+
+            Vector3 towardHead = head - target;
+            towardHead.y = 0f;
+            Vector3 baseDirection = towardHead.sqrMagnitude > 0.0001f ? towardHead.normalized : Vector3.forward;
+            float angleStep = 360f / TeleportNudgeDirectionCount;
+            int ringCount = Mathf.RoundToInt(TeleportNudgeMaxDistance / TeleportNudgeStep);
+
+            for (int ring = 1; ring <= ringCount; ring++)
+            {
+                float distance = ring * TeleportNudgeStep;
+
+                // 0, +1, -1, +2, -2 … 순서로 머리 쪽 방향에 가까운 방향부터 봅니다.
+                for (int i = 0; i < TeleportNudgeDirectionCount; i++)
+                {
+                    int turn = (i + 1) / 2;
+                    float angle = (i % 2 == 1 ? turn : -turn) * angleStep;
+                    Vector3 probe = target + Quaternion.Euler(0f, angle, 0f) * baseDirection * distance;
+
+                    // 같은 식당 바닥 위인지 확인하고 그 높이에 맞춥니다(벽 밖·계단 위 제외).
+                    if (!Physics.Raycast(
+                            probe + Vector3.up * TeleportFloorProbeHeight,
+                            Vector3.down,
+                            out RaycastHit floorHit,
+                            TeleportFloorProbeHeight * 2f,
+                            floorMask,
+                            QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+
+                    if (!IsTeleportPathClear(target, floorHit.point)) continue;
+                    if (!IsTeleportSpotFree(floorHit.point, head.y)) continue;
+
+                    spot = floorHit.point;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>비켜 앉힐 때 목표에서 그 자리까지 벽·문을 넘지 않는지 몸 아래쪽 높이에서 확인합니다(손님·자기 몸 제외).</summary>
+        private bool IsTeleportPathClear(Vector3 from, Vector3 to)
+        {
+            GetTeleportCapsuleSize(out float radius, out float step);
+            Vector3 start = from + Vector3.up * (step + radius);
+            Vector3 delta = to + Vector3.up * (step + radius) - start;
+            float length = delta.magnitude;
+            if (length < 0.0001f) return true;
+
+            int count = Physics.RaycastNonAlloc(
+                start,
+                delta / length,
+                teleportPathHits,
+                length,
+                Physics.AllLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = teleportPathHits[i].collider;
+                if (!BlocksPlayer(hit)) continue;
+                if (hit.GetComponentInParent<TestGuest>() != null) continue;
+                return false;
+            }
+
+            return true;
+        }
+
+        private void GetTeleportCapsuleSize(out float radius, out float step)
+        {
+            Vector3 lossy = transform.lossyScale;
+            radius = characterController != null
+                ? characterController.radius * Mathf.Max(Mathf.Abs(lossy.x), Mathf.Abs(lossy.z))
+                : 0.3f;
+            step = characterController != null ? characterController.stepOffset : 0.18f;
+        }
+
+        /// <summary>텔레포트 목표 자리에 플레이어 캡슐이 들어갈 수 있는지 확인합니다(바닥·손님·자기 자신 제외).</summary>
+        private bool IsTeleportSpotFree(Vector3 floorPoint, float headY)
+        {
+            GetTeleportCapsuleSize(out float radius, out float step);
+
+            Vector3 bottom = floorPoint + Vector3.up * (step + radius);
+            Vector3 top = new Vector3(floorPoint.x, Mathf.Max(bottom.y, headY - radius), floorPoint.z);
+
+            int count = Physics.OverlapCapsuleNonAlloc(
+                bottom,
+                top,
+                radius,
+                escapeProbeBuffer,
+                Physics.AllLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = escapeProbeBuffer[i];
+                if (!BlocksPlayer(hit)) continue;
+                if (hit.GetComponentInParent<TestGuest>() != null) continue;
+                return false;
+            }
+
+            return true;
         }
 
         private void MovePlayer(Vector3 movement)

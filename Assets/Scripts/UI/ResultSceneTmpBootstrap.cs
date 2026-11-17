@@ -76,8 +76,20 @@ namespace Simulation.UI
             if (canvasObj == null) return;
 
             Canvas canvas = canvasObj.GetComponent<Canvas>();
-            if (canvas == null || canvas.renderMode == RenderMode.WorldSpace) return;
+            if (canvas == null) return;
 
+            if (canvas.renderMode != RenderMode.WorldSpace)
+            {
+                MoveCanvasToVrCamera(canvasObj, canvas);
+            }
+
+            // Meta Interaction SDK 레이·커서로 "다음 ▶"/"종료" 버튼을 누릅니다.
+            // 머리를 따라 2m 앞에 붙어 있어 손가락이 닿지 않으므로 직접 누르기(poke)는 붙이지 않습니다.
+            IsdkCanvasInput.Attach(canvas, enablePoke: false);
+        }
+
+        private static void MoveCanvasToVrCamera(GameObject canvasObj, Canvas canvas)
+        {
             canvas.renderMode = RenderMode.WorldSpace;
 
             if (canvasObj.GetComponent<TrackedDeviceGraphicRaycaster>() == null)

@@ -134,6 +134,10 @@ namespace NodeSystem
             target.enableWordWrapping = source.horizontalOverflow != HorizontalWrapMode.Overflow;
 
             source.raycastTarget = false;
+            // 원본 글자는 투명도 0으로 숨기는데, <color=#...> 같은 색 태그는 그 투명도를 무시하고 그려져
+            // TMP 글자 위에 얇은 글자가 겹쳐 보였습니다. 원본은 태그를 해석하지 않게 해서 완전히 숨깁니다.
+            // (TMP 쪽은 source.text 를 그대로 받아 태그를 정상 처리합니다.)
+            source.supportRichText = false;
             Color hidden = source.color;
             hidden.a = 0f;
             source.color = hidden;
@@ -145,7 +149,12 @@ namespace NodeSystem
             // 대시보드가 매 프레임 Legacy Text 색상을 다시 지정해도 원본 글자가 보이지 않게 유지했음.
             if (source != null)
             {
-                Color hidden = source.color;
+                // 다른 스크립트가 Legacy Text 에 새 색을 지정하면(알파가 0이 아닌 값) 그 색을 TMP 글자에도 반영합니다.
+                // 이전에는 처음 색만 고정되어 이후 색 변화(경고 색 등)가 화면에 나오지 않았습니다.
+                Color current = source.color;
+                if (current.a > 0.001f) visibleColor = current;
+
+                Color hidden = current;
                 hidden.a = 0f;
                 source.color = hidden;
             }

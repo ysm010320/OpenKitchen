@@ -59,6 +59,7 @@ namespace Simulation
         private Text simulationDashboardTitle;
         private Text simulationDashboardBody;
         private Image simulationDashboardBackground;
+        private Image[] simulationDashboardHeader;
 
         private GameObject revenueDashboardObject;
         private Text revenueDashboardTitle;
@@ -71,6 +72,13 @@ namespace Simulation
         {
             if (order == null)
             {
+                return;
+            }
+
+            // 직접 조리 모드는 자동 조리 대신 주문 내역 UI에서 "음식 내보내기"를 눌러야 완성됩니다.
+            if (IsManualCooking)
+            {
+                BeginManualCooking(order);
                 return;
             }
 
@@ -644,6 +652,10 @@ namespace Simulation
             text.color = Color.black;
             text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false;
+
+            // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 ReadyFoodItem 이 맡으므로
+            // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
+            IsdkCanvasInput.Attach(canvas, 12f, enablePoke: false);
         }
 
         private void UpdateTableOrderPanels()
@@ -842,12 +854,9 @@ namespace Simulation
             simulationDashboardTitle.text = missionFailed
                 ? "미션 실패"
                 : "레스토랑 운영 현황";
-            simulationDashboardTitle.color = missionFailed
-                ? new Color(1f, 0.35f, 0.35f)
-                : new Color(0.35f, 0.85f, 1f);
-            simulationDashboardBackground.color = missionFailed
-                ? new Color(0.24f, 0.04f, 0.05f, 0.94f)
-                : new Color(0.035f, 0.05f, 0.08f, 0.92f);
+            simulationDashboardTitle.color = Color.white;
+            SetHudHeaderColor(simulationDashboardHeader, missionFailed ? HudRed : HudBlue);
+            simulationDashboardBackground.color = missionFailed ? HudWarningSurface : HudSurface;
 
             System.Text.StringBuilder body = new System.Text.StringBuilder();
             body.AppendLine(
@@ -922,6 +931,8 @@ namespace Simulation
             panelRect.sizeDelta = new Vector2(430f, 330f);
             simulationDashboardBackground = panel.AddComponent<Image>();
             simulationDashboardBackground.raycastTarget = false;
+            StyleHudCard(simulationDashboardBackground, HudSurface);
+            simulationDashboardHeader = CreateHudHeader(panel.transform, 0.82f, HudBlue);
 
             GameObject titleObject = new GameObject("Title");
             titleObject.transform.SetParent(panel.transform, false);
@@ -947,7 +958,7 @@ namespace Simulation
             simulationDashboardBody = bodyObject.AddComponent<Text>();
             simulationDashboardBody.font = GetKoreanUIFont();
             simulationDashboardBody.fontSize = 21;
-            simulationDashboardBody.color = Color.white;
+            simulationDashboardBody.color = HudInkSub;
             simulationDashboardBody.alignment = TextAnchor.UpperLeft;
             simulationDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             simulationDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
@@ -973,7 +984,7 @@ namespace Simulation
                 dashboardRect.SetParent(vrCamera.transform, false);
             }
 
-            dashboardRect.localPosition = new Vector3(-0.48f, -0.08f, 1.25f);
+            dashboardRect.localPosition = new Vector3(-0.48f - KitchenEdgeOffset(), -0.08f, 1.25f);
             dashboardRect.localRotation = Quaternion.identity;
             dashboardRect.localScale = Vector3.one * 0.00135f;
         }
@@ -998,9 +1009,10 @@ namespace Simulation
         {
             EnsureRevenueDashboard();
 
+            // 숫자만 위저드 파란색으로 강조합니다. 이 글꼴은 이미 굵어서 <b>를 겹치면 글자가 뭉개져 쓰지 않습니다.
             revenueDashboardBody.text =
-                $"총 매출  {liveRevenueTotal:N0}원\n" +
-                $"주문 요리  {liveOrderedDishCount:N0}개";
+                $"총 매출  <color=#007AFF>{liveRevenueTotal:N0}원</color>\n" +
+                $"주문 요리  <color=#007AFF>{liveOrderedDishCount:N0}개</color>";
         }
 
         private void EnsureRevenueDashboard()
@@ -1032,9 +1044,9 @@ namespace Simulation
             panelRect.anchoredPosition = new Vector2(20f, -20f);
             panelRect.sizeDelta = new Vector2(430f, 330f);
             Image background = panel.AddComponent<Image>();
-            // 운영 현황 패널과 같은 어두운 배경에 금색 계열로만 색을 다르게 했습니다.
-            background.color = new Color(0.08f, 0.06f, 0.02f, 0.92f);
             background.raycastTarget = false;
+            StyleHudCard(background, HudSurface);
+            CreateHudHeader(panel.transform, 0.82f, HudBlue);
 
             GameObject titleObject = new GameObject("Title");
             titleObject.transform.SetParent(panel.transform, false);
@@ -1049,7 +1061,7 @@ namespace Simulation
             revenueDashboardTitle.fontSize = 30;
             revenueDashboardTitle.fontStyle = FontStyle.Bold;
             revenueDashboardTitle.alignment = TextAnchor.MiddleLeft;
-            revenueDashboardTitle.color = new Color(1f, 0.82f, 0.25f);
+            revenueDashboardTitle.color = Color.white;
             revenueDashboardTitle.raycastTarget = false;
 
             GameObject bodyObject = new GameObject("Body");
@@ -1062,7 +1074,8 @@ namespace Simulation
             revenueDashboardBody = bodyObject.AddComponent<Text>();
             revenueDashboardBody.font = GetKoreanUIFont();
             revenueDashboardBody.fontSize = 24;
-            revenueDashboardBody.color = Color.white;
+            revenueDashboardBody.lineSpacing = 1.25f;
+            revenueDashboardBody.color = HudInkSub;
             revenueDashboardBody.alignment = TextAnchor.UpperLeft;
             revenueDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             revenueDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
@@ -1088,7 +1101,7 @@ namespace Simulation
                 dashboardRect.SetParent(vrCamera.transform, false);
             }
 
-            dashboardRect.localPosition = new Vector3(0.48f, -0.08f, 1.25f);
+            dashboardRect.localPosition = new Vector3(0.48f + KitchenEdgeOffset(), -0.08f, 1.25f);
             dashboardRect.localRotation = Quaternion.identity;
             dashboardRect.localScale = Vector3.one * 0.00135f;
         }

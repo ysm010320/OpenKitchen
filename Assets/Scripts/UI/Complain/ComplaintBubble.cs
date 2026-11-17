@@ -66,6 +66,10 @@ namespace Simulation
             bubble.touchButton = button;
             RuntimeComplaintTouch touch = root.AddComponent<RuntimeComplaintTouch>();
             touch.bubble = bubble;
+
+            // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 RuntimeComplaintTouch 가 맡으므로
+            // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
+            IsdkCanvasInput.Attach(canvas, 12f, enablePoke: false);
             return bubble;
         }
 
