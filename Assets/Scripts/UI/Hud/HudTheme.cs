@@ -28,7 +28,15 @@ namespace Simulation
             OnAccent,    // 고른 항목 글자
             DangerFill,  // 위험(종료) 버튼 바탕
             OnDanger,    // 위험 버튼 글자
-            Bar          // 창 아래 이동 막대
+            Bar,         // 창 아래 이동 막대
+            // 상태 창(2026-11-19)
+            InfoFill,    // 테이블 번호 배지 바탕
+            OnInfo,      // 배지 글자
+            Number,      // 강조 숫자·진행 막대
+            WarnFill,    // 기다리는 상태 칩 바탕(서빙 대기)
+            OnWarn,      // 기다리는 상태 칩 글자
+            GoodFill,    // 정상 칩 바탕
+            OnGood       // 정상 칩 글자
         }
 
         public static bool IsDark
@@ -62,6 +70,13 @@ namespace Simulation
                 case Role.DangerFill: return Hex(0xFCEBEB);
                 case Role.OnDanger: return Hex(0xA32D2D);
                 case Role.Bar: return Hex(0xB4B2A9);
+                case Role.InfoFill: return Hex(0xE6F1FB);
+                case Role.OnInfo: return Hex(0x0C447C);
+                case Role.Number: return Hex(0x185FA5);
+                case Role.WarnFill: return Hex(0xFAEEDA);
+                case Role.OnWarn: return Hex(0x633806);
+                case Role.GoodFill: return Hex(0xEAF3DE);
+                case Role.OnGood: return Hex(0x27500A);
                 default: return Color.magenta;
             }
         }
@@ -81,6 +96,13 @@ namespace Simulation
                 case Role.DangerFill: return Hex(0xA32D2D);
                 case Role.OnDanger: return Hex(0xFCEBEB);
                 case Role.Bar: return Hex(0x888780);
+                case Role.InfoFill: return Hex(0x0C447C);
+                case Role.OnInfo: return Hex(0xE6F1FB);
+                case Role.Number: return Hex(0x85B7EB);
+                case Role.WarnFill: return Hex(0x633806);
+                case Role.OnWarn: return Hex(0xFAEEDA);
+                case Role.GoodFill: return Hex(0x27500A);
+                case Role.OnGood: return Hex(0xEAF3DE);
                 default: return Color.magenta;
             }
         }

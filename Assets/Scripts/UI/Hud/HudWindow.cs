@@ -25,11 +25,17 @@ namespace Simulation
         private readonly List<KeyValuePair<Graphic, HudTheme.Role>> themed = new List<KeyValuePair<Graphic, HudTheme.Role>>();
         private Canvas canvas;
         private RectTransform content;
+        private RectTransform moveBar;
         private int uiLayer;
 
         public RectTransform Content => content;
+        public Canvas Canvas => canvas;
 
-        public static HudWindow Create(string objectName, Vector2 sizePixels)
+        /// <summary>
+        /// 창을 만듭니다. pivotTop 이면 창의 기준점이 위쪽 가운데라서, SetHeight 로 높이를 바꿔도 위쪽은 그대로이고
+        /// 아래로만 늘어납니다(내용에 따라 높이가 바뀌는 상태 창용).
+        /// </summary>
+        public static HudWindow Create(string objectName, Vector2 sizePixels, bool pivotTop = false)
         {
             int layer = LayerMask.NameToLayer("UI");
             if (layer < 0) layer = 5;
@@ -46,6 +52,7 @@ namespace Simulation
 
             // 캔버스는 이동 막대까지 포함하도록 아래로 조금 더 큽니다.
             RectTransform rootRect = (RectTransform)root.transform;
+            if (pivotTop) rootRect.pivot = new Vector2(0.5f, 1f);
             rootRect.sizeDelta = new Vector2(sizePixels.x, sizePixels.y + 28f);
             rootRect.localScale = Vector3.one * MetersPerPixel;
 
@@ -56,6 +63,7 @@ namespace Simulation
             Image bar = window.AddImage(rootRect, new Rect(sizePixels.x * 0.5f - 40f, sizePixels.y + 14f, 80f, 8f), HudTheme.Role.Bar, 4);
             bar.name = "MoveBar";
             bar.raycastTarget = false;
+            window.moveBar = bar.rectTransform;
 
             HudTheme.Changed += window.ApplyTheme;
             return window;
@@ -154,6 +162,19 @@ namespace Simulation
         {
             gameObject.SetActive(visible);
         }
+
+        /// <summary>바탕 높이(픽셀)를 바꿉니다. 이동 막대도 바탕 바로 아래로 따라갑니다.</summary>
+        public void SetHeight(float heightPixels)
+        {
+            float width = content.sizeDelta.x;
+            if (Mathf.Approximately(content.sizeDelta.y, heightPixels)) return;
+            ((RectTransform)transform).sizeDelta = new Vector2(width, heightPixels + 28f);
+            content.sizeDelta = new Vector2(width, heightPixels);
+            moveBar.anchoredPosition = new Vector2(moveBar.anchoredPosition.x, -(heightPixels + 14f));
+        }
+
+        /// <summary>창의 공간 크기(m)입니다. 바탕만 셉니다.</summary>
+        public Vector2 SizeMeters => content.sizeDelta * transform.lossyScale.x;
 
         private void Track(Graphic graphic, HudTheme.Role role)
         {

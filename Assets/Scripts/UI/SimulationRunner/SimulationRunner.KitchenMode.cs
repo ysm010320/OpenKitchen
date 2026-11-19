@@ -82,13 +82,6 @@ namespace Simulation
 
         private bool IsManualCooking => cookMode != KitchenCookMode.Auto;
 
-        /// <summary>
-        /// 시야 고정 패널(운영 현황, 매출 현황, 그만하기, UI 끄기)의 바깥쪽 이동량입니다.
-        /// 식당 화면과 주방(패스스루) 화면이 같은 위치를 써서 가운데 시야를 비웁니다.
-        /// 왼쪽 패널은 이 값만큼 더 왼쪽으로, 오른쪽 패널은 더 오른쪽으로 갑니다.
-        /// </summary>
-        private float KitchenEdgeOffset() => KitchenEdgeShift;
-
         private static KitchenCookMode ReadCookMode()
         {
             string value = PlayerPrefs.GetString(CookModePrefKey, CookModeAutoValue);
@@ -383,7 +376,7 @@ namespace Simulation
         {
             nextKitchenRayScan = Time.time + 0.5f;
 
-            MoveRootToUiLayerOnce(revenueDashboardObject);
+            // 상태 창(StatusWindows)은 처음부터 UI 레이어라 옮길 필요가 없습니다.
 
             foreach (Transform candidate in FindObjectsByType<Transform>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -468,7 +461,6 @@ namespace Simulation
             // XRI 레이가 이 캔버스를 인식하려면 이벤트 카메라가 필요합니다. 비어 있으면 머리 카메라를 지정합니다.
             AssignKitchenEventCamera(kitchenTicketObject, head);
             AssignKitchenEventCamera(kitchenPromptObject, head);
-            AssignKitchenEventCamera(revenueDashboardObject, head);
         }
 
         private static void AssignKitchenEventCamera(GameObject canvasObject, Camera head)

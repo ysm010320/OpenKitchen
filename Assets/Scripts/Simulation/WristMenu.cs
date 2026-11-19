@@ -31,11 +31,6 @@ namespace Simulation
         // 설정 창 몸 따라가기: 몸 앞 거리(m), 눈보다 아래로 내릴 높이(m)
         private const float SettingsDistance = 0.5f;
         private const float SettingsDrop = 0.22f;
-        // 이만큼 넘게 돌거나 옮겨야 따라가기 시작합니다(도, m)
-        private const float FollowYawDeadZone = 30f;
-        private const float FollowMoveDeadZone = 0.25f;
-        // 따라가는 빠르기(클수록 빨리 따라옴)
-        private const float FollowSpeed = 4f;
         private const float ConfirmDistance = 0.6f;
         // 설정 창이 열려 있을 때 확인 창을 설정 창보다 얼굴 쪽으로 이만큼 앞에 둡니다(m)
         private const float ConfirmAheadOfSettings = 0.06f;
@@ -62,11 +57,8 @@ namespace Simulation
         private bool leftYWasPressed;
         private float nextGestureTime;
 
-        // 몸 따라가기 기준(리그 안 좌표): 창이 맞춰 놓인 머리 위치·방향
-        private Vector3 followAnchorPosition;
-        private float followAnchorYaw;
-        private bool followTurning;
-        private bool followMoving;
+        // 몸 따라가기 기준(30도·25cm 넘게 움직이면 천천히 따라옴, HudBodyFollow 공용)
+        private readonly HudBodyFollow bodyFollow = new HudBodyFollow();
 
         public void Init(SimulationRunner owner)
         {
@@ -319,43 +311,14 @@ namespace Simulation
             Transform window = settingsWindow.transform;
             if (window.parent != rigRoot) window.SetParent(rigRoot, true);
 
-            Vector3 headLocal = rigRoot.InverseTransformPoint(head.transform.position);
-            Vector3 forwardLocal = rigRoot.InverseTransformDirection(head.transform.forward);
-            forwardLocal.y = 0f;
-            float headYaw = forwardLocal.sqrMagnitude > 0.0001f
-                ? Mathf.Atan2(forwardLocal.x, forwardLocal.z) * Mathf.Rad2Deg
-                : followAnchorYaw;
-
-            float blend = 1f - Mathf.Exp(-FollowSpeed * Time.deltaTime);
-            if (snap)
-            {
-                followAnchorYaw = headYaw;
-                followAnchorPosition = headLocal;
-                followTurning = followMoving = false;
-            }
-            else
-            {
-                if (Mathf.Abs(Mathf.DeltaAngle(followAnchorYaw, headYaw)) > FollowYawDeadZone) followTurning = true;
-                if (followTurning)
-                {
-                    followAnchorYaw = Mathf.LerpAngle(followAnchorYaw, headYaw, blend);
-                    if (Mathf.Abs(Mathf.DeltaAngle(followAnchorYaw, headYaw)) < 2f) followTurning = false;
-                }
-
-                if (Vector3.Distance(followAnchorPosition, headLocal) > FollowMoveDeadZone) followMoving = true;
-                if (followMoving)
-                {
-                    followAnchorPosition = Vector3.Lerp(followAnchorPosition, headLocal, blend);
-                    if (Vector3.Distance(followAnchorPosition, headLocal) < 0.02f) followMoving = false;
-                }
-            }
+            bodyFollow.Update(rigRoot, head.transform, snap);
+            Vector3 anchor = bodyFollow.AnchorPosition;
 
             float distance = XRSettings.isDeviceActive ? SettingsDistance : PcDistance;
-            Vector3 targetLocal = followAnchorPosition +
-                                  Quaternion.Euler(0f, followAnchorYaw, 0f) * Vector3.forward * distance +
+            Vector3 targetLocal = anchor + bodyFollow.AnchorRotation * Vector3.forward * distance +
                                   Vector3.down * SettingsDrop;
             // 창은 기준 머리 위치를 바라보게 해서 아래에 있어도 비스듬히 얼굴 쪽을 향합니다.
-            Vector3 away = targetLocal - followAnchorPosition;
+            Vector3 away = targetLocal - anchor;
             Quaternion rotationLocal = away.sqrMagnitude > 0.0001f
                 ? Quaternion.LookRotation(away.normalized, Vector3.up)
                 : window.localRotation;

@@ -55,15 +55,9 @@ namespace Simulation
             new Dictionary<int, Image>();
         private readonly Dictionary<int, Image> tableOrderPanelBackgrounds =
             new Dictionary<int, Image>();
-        private GameObject simulationDashboardObject;
-        private Text simulationDashboardTitle;
-        private Text simulationDashboardBody;
-        private Image simulationDashboardBackground;
-        private Image[] simulationDashboardHeader;
-
-        private GameObject revenueDashboardObject;
-        private Text revenueDashboardTitle;
-        private Text revenueDashboardBody;
+        // 상태 창(운영 현황·매출·키오스크 주문) 새 디자인(2026-11-19). 몸을 따라가는 창 3개
+        private StatusWindows statusWindows;
+        private readonly List<StatusWindows.TableRow> statusTableRows = new List<StatusWindows.TableRow>();
         private float liveRevenueTotal;
         private int liveOrderedDishCount;
 
@@ -848,145 +842,40 @@ namespace Simulation
 
         private void UpdateSimulationDashboard()
         {
-            EnsureSimulationDashboard();
+            EnsureStatusWindows();
 
-            bool missionFailed = servingFailureCount > 0;
-            simulationDashboardTitle.text = missionFailed
-                ? "미션 실패"
-                : "레스토랑 운영 현황";
-            simulationDashboardTitle.color = Color.white;
-            SetHudHeaderColor(simulationDashboardHeader, missionFailed ? HudRed : HudBlue);
-            simulationDashboardBackground.color = missionFailed ? HudWarningSurface : HudSurface;
-
-            System.Text.StringBuilder body = new System.Text.StringBuilder();
-            body.AppendLine(
-                $"돌발상황  성공 {resolvedComplaintCount}  |  실패 {failedComplaintCount}  |  서빙실패 {servingFailureCount}");
-            body.AppendLine("────────────────────");
-
-            if (tableOrders.Count == 0)
+            statusTableRows.Clear();
+            List<int> tableIds = new List<int>(tableOrders.Keys);
+            tableIds.Sort();
+            foreach (int tableId in tableIds)
             {
-                body.AppendLine("아직 접수된 주문이 없습니다.");
-            }
-            else
-            {
-                List<int> tableIds = new List<int>(tableOrders.Keys);
-                tableIds.Sort();
-                foreach (int tableId in tableIds)
+                TableOrderData order = tableOrders[tableId];
+                if (order == null) continue;
+
+                StatusWindows.TableState state = StatusWindows.TableState.Ordered;
+                if (order.isCooking) state = StatusWindows.TableState.Cooking;
+                if (order.isReady)
+                    state = order.isServed ? StatusWindows.TableState.Eating : StatusWindows.TableState.WaitingServe;
+                if (order.isFinished) state = StatusWindows.TableState.Done;
+
+                statusTableRows.Add(new StatusWindows.TableRow
                 {
-                    TableOrderData order = tableOrders[tableId];
-                    if (order == null)
-                    {
-                        continue;
-                    }
-
-                    int percent = Mathf.RoundToInt(Mathf.Clamp01(order.Progress) * 100f);
-                    string state = order.isCooking ? $"조리 {percent}%" : "주문 접수";
-                    if (order.isReady) state = order.isServed ? "식사 중" : "서빙 대기";
-                    if (order.isFinished) state = "완료";
-                    body.AppendLine($"{tableId}번 테이블  {order.BuildSummary(true)}  |  {state}");
-                }
+                    tableId = tableId,
+                    summary = order.BuildSummary(true),
+                    state = state,
+                    progress = order.Progress
+                });
             }
 
-            if (missionFailureMessages.Count > 0)
-            {
-                body.AppendLine("────────────────────");
-                int first = Mathf.Max(0, missionFailureMessages.Count - 3);
-                for (int i = first; i < missionFailureMessages.Count; i++)
-                {
-                    body.AppendLine($"실패: {missionFailureMessages[i]}");
-                }
-            }
-
-            simulationDashboardBody.text = body.ToString();
+            statusWindows.SetOperation(resolvedComplaintCount, failedComplaintCount, servingFailureCount,
+                servingFailureCount > 0, statusTableRows, missionFailureMessages);
+            statusWindows.SetKitchenView(inKitchenView);
         }
 
-        private void EnsureSimulationDashboard()
+        private void EnsureStatusWindows()
         {
-            if (simulationDashboardObject != null)
-            {
-                AttachDashboardToVrCamera();
-                return;
-            }
-
-            simulationDashboardObject = new GameObject("SimulationDashboard");
-            Canvas canvas = simulationDashboardObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 500;
-            simulationDashboardObject.AddComponent<CanvasScaler>();
-            simulationDashboardObject.AddComponent<
-                UnityEngine.XR.Interaction.Toolkit.UI.TrackedDeviceGraphicRaycaster>();
-
-            RectTransform canvasRect =
-                simulationDashboardObject.GetComponent<RectTransform>();
-            canvasRect.sizeDelta = new Vector2(430f, 330f);
-            AttachDashboardToVrCamera();
-
-            GameObject panel = new GameObject("Panel");
-            panel.transform.SetParent(simulationDashboardObject.transform, false);
-            RectTransform panelRect = panel.AddComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0f, 1f);
-            panelRect.anchorMax = new Vector2(0f, 1f);
-            panelRect.pivot = new Vector2(0f, 1f);
-            panelRect.anchoredPosition = new Vector2(20f, -20f);
-            panelRect.sizeDelta = new Vector2(430f, 330f);
-            simulationDashboardBackground = panel.AddComponent<Image>();
-            simulationDashboardBackground.raycastTarget = false;
-            StyleHudCard(simulationDashboardBackground, HudSurface);
-            simulationDashboardHeader = CreateHudHeader(panel.transform, 0.82f, HudBlue);
-
-            GameObject titleObject = new GameObject("Title");
-            titleObject.transform.SetParent(panel.transform, false);
-            RectTransform titleRect = titleObject.AddComponent<RectTransform>();
-            titleRect.anchorMin = new Vector2(0.04f, 0.82f);
-            titleRect.anchorMax = new Vector2(0.96f, 0.97f);
-            titleRect.offsetMin = Vector2.zero;
-            titleRect.offsetMax = Vector2.zero;
-            simulationDashboardTitle = titleObject.AddComponent<Text>();
-            simulationDashboardTitle.font = GetKoreanUIFont();
-            simulationDashboardTitle.fontSize = 30;
-            simulationDashboardTitle.fontStyle = FontStyle.Bold;
-            simulationDashboardTitle.alignment = TextAnchor.MiddleLeft;
-            simulationDashboardTitle.raycastTarget = false;
-
-            GameObject bodyObject = new GameObject("Body");
-            bodyObject.transform.SetParent(panel.transform, false);
-            RectTransform bodyRect = bodyObject.AddComponent<RectTransform>();
-            bodyRect.anchorMin = new Vector2(0.04f, 0.05f);
-            bodyRect.anchorMax = new Vector2(0.96f, 0.81f);
-            bodyRect.offsetMin = Vector2.zero;
-            bodyRect.offsetMax = Vector2.zero;
-            simulationDashboardBody = bodyObject.AddComponent<Text>();
-            simulationDashboardBody.font = GetKoreanUIFont();
-            simulationDashboardBody.fontSize = 21;
-            simulationDashboardBody.color = HudInkSub;
-            simulationDashboardBody.alignment = TextAnchor.UpperLeft;
-            simulationDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-            simulationDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
-            simulationDashboardBody.raycastTarget = false;
-        }
-
-        /// <summary>운영 현황을 HMD 시야 왼쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
-        private void AttachDashboardToVrCamera()
-        {
-            if (simulationDashboardObject == null) return;
-
-            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Exclude);
-            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
-                ? xrOrigin.Camera
-                : Camera.main;
-            if (vrCamera == null) return;
-
-            RectTransform dashboardRect =
-                simulationDashboardObject.GetComponent<RectTransform>();
-            if (dashboardRect.parent != vrCamera.transform)
-            {
-                dashboardRect.SetParent(vrCamera.transform, false);
-            }
-
-            dashboardRect.localPosition = new Vector3(-0.48f - KitchenEdgeOffset(), -0.08f, 1.25f);
-            dashboardRect.localRotation = Quaternion.identity;
-            dashboardRect.localScale = Vector3.one * 0.00135f;
+            if (statusWindows != null) return;
+            statusWindows = new GameObject("StatusWindows").AddComponent<StatusWindows>();
         }
 
         /// <summary>
@@ -1007,103 +896,8 @@ namespace Simulation
 
         private void UpdateRevenueDashboard()
         {
-            EnsureRevenueDashboard();
-
-            // 숫자만 위저드 파란색으로 강조합니다. 이 글꼴은 이미 굵어서 <b>를 겹치면 글자가 뭉개져 쓰지 않습니다.
-            revenueDashboardBody.text =
-                $"총 매출  <color=#007AFF>{liveRevenueTotal:N0}원</color>\n" +
-                $"주문 요리  <color=#007AFF>{liveOrderedDishCount:N0}개</color>";
-        }
-
-        private void EnsureRevenueDashboard()
-        {
-            if (revenueDashboardObject != null)
-            {
-                AttachRevenueDashboardToVrCamera();
-                return;
-            }
-
-            revenueDashboardObject = new GameObject("RevenueDashboard");
-            Canvas canvas = revenueDashboardObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 500;
-            revenueDashboardObject.AddComponent<CanvasScaler>();
-            revenueDashboardObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-
-            RectTransform canvasRect =
-                revenueDashboardObject.GetComponent<RectTransform>();
-            canvasRect.sizeDelta = new Vector2(430f, 330f);
-            AttachRevenueDashboardToVrCamera();
-
-            GameObject panel = new GameObject("Panel");
-            panel.transform.SetParent(revenueDashboardObject.transform, false);
-            RectTransform panelRect = panel.AddComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0f, 1f);
-            panelRect.anchorMax = new Vector2(0f, 1f);
-            panelRect.pivot = new Vector2(0f, 1f);
-            panelRect.anchoredPosition = new Vector2(20f, -20f);
-            panelRect.sizeDelta = new Vector2(430f, 330f);
-            Image background = panel.AddComponent<Image>();
-            background.raycastTarget = false;
-            StyleHudCard(background, HudSurface);
-            CreateHudHeader(panel.transform, 0.82f, HudBlue);
-
-            GameObject titleObject = new GameObject("Title");
-            titleObject.transform.SetParent(panel.transform, false);
-            RectTransform titleRect = titleObject.AddComponent<RectTransform>();
-            titleRect.anchorMin = new Vector2(0.04f, 0.82f);
-            titleRect.anchorMax = new Vector2(0.96f, 0.97f);
-            titleRect.offsetMin = Vector2.zero;
-            titleRect.offsetMax = Vector2.zero;
-            revenueDashboardTitle = titleObject.AddComponent<Text>();
-            revenueDashboardTitle.font = GetKoreanUIFont();
-            revenueDashboardTitle.text = "매출 현황";
-            revenueDashboardTitle.fontSize = 30;
-            revenueDashboardTitle.fontStyle = FontStyle.Bold;
-            revenueDashboardTitle.alignment = TextAnchor.MiddleLeft;
-            revenueDashboardTitle.color = Color.white;
-            revenueDashboardTitle.raycastTarget = false;
-
-            GameObject bodyObject = new GameObject("Body");
-            bodyObject.transform.SetParent(panel.transform, false);
-            RectTransform bodyRect = bodyObject.AddComponent<RectTransform>();
-            bodyRect.anchorMin = new Vector2(0.04f, 0.05f);
-            bodyRect.anchorMax = new Vector2(0.96f, 0.81f);
-            bodyRect.offsetMin = Vector2.zero;
-            bodyRect.offsetMax = Vector2.zero;
-            revenueDashboardBody = bodyObject.AddComponent<Text>();
-            revenueDashboardBody.font = GetKoreanUIFont();
-            revenueDashboardBody.fontSize = 24;
-            revenueDashboardBody.lineSpacing = 1.25f;
-            revenueDashboardBody.color = HudInkSub;
-            revenueDashboardBody.alignment = TextAnchor.UpperLeft;
-            revenueDashboardBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-            revenueDashboardBody.verticalOverflow = VerticalWrapMode.Overflow;
-            revenueDashboardBody.raycastTarget = false;
-        }
-
-        /// <summary>매출 현황을 HMD 시야 오른쪽 위에 고정해 이동 중에도 보이게 합니다.</summary>
-        private void AttachRevenueDashboardToVrCamera()
-        {
-            if (revenueDashboardObject == null) return;
-
-            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Exclude);
-            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
-                ? xrOrigin.Camera
-                : Camera.main;
-            if (vrCamera == null) return;
-
-            RectTransform dashboardRect =
-                revenueDashboardObject.GetComponent<RectTransform>();
-            if (dashboardRect.parent != vrCamera.transform)
-            {
-                dashboardRect.SetParent(vrCamera.transform, false);
-            }
-
-            dashboardRect.localPosition = new Vector3(0.48f + KitchenEdgeOffset(), -0.08f, 1.25f);
-            dashboardRect.localRotation = Quaternion.identity;
-            dashboardRect.localScale = Vector3.one * 0.00135f;
+            EnsureStatusWindows();
+            statusWindows.SetRevenue(liveRevenueTotal, liveOrderedDishCount);
         }
 
         private void EnsureTableOrderPanel(int tableId)
