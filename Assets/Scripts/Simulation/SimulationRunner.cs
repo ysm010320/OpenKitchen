@@ -266,8 +266,6 @@ namespace Simulation
                     canvasName.Contains("Complaint") ||
                     canvasName.Contains("FoodPickup") ||
                     canvasName.Contains("HudToggle") ||
-                    canvasName.Contains("SimulationDashboard") ||
-                    canvasName.Contains("RevenueDashboard") ||
                     canvasName.Contains("TableStatus") ||
                     canvas.GetComponentInParent<ComplaintBubble>(true) != null;
 

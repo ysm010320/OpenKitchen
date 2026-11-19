@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Simulation
 {
     /// <summary>
-    /// 시뮬레이션 화면의 HUD 패널(운영 현황, 매출 현황, 그만하기, 키오스크 주문 현황, 주방 UI)을
+    /// 시뮬레이션 화면의 예전 HUD 패널(지금은 주방 UI)을
     /// 블록 에디터 위저드와 같은 화이트 카드 + 블루 포인트 스킨으로 맞춥니다.
     /// 색은 WizardSkin 의 팔레트만 쓰고, 경고(실패, 임박)에만 빨강을 씁니다.
     /// </summary>
@@ -16,10 +16,8 @@ namespace Simulation
 
         // 카드는 위저드 Surface(#F4F5F7)에 살짝 투명을 줘서 현실 영상 위에서도 부드럽게 보입니다.
         private static readonly Color HudSurface = new Color(244f / 255f, 245f / 255f, 247f / 255f, 0.97f);
-        private static readonly Color HudWarningSurface = new Color(1f, 241f / 255f, 241f / 255f, 0.97f);
         private static readonly Color HudRowSurface = new Color(1f, 1f, 1f, 1f);
         private static readonly Color HudInk = WizardSkin.Ink;
-        private static readonly Color HudInkSub = WizardSkin.InkSub;
         private static readonly Color HudMute = WizardSkin.Mute;
         private static readonly Color HudBlue = WizardSkin.Blue;
         private static readonly Color HudRed = WizardSkin.Red;
@@ -57,15 +55,6 @@ namespace Simulation
             squareImage.raycastTarget = false;
 
             return new[] { roundedImage, squareImage };
-        }
-
-        private static void SetHudHeaderColor(Image[] header, Color color)
-        {
-            if (header == null) return;
-            foreach (Image image in header)
-            {
-                if (image != null) image.color = color;
-            }
         }
 
         /// <summary>목록 한 줄이나 버튼처럼 카드 안에 들어가는 작은 둥근 면입니다.</summary>
