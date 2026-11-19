@@ -361,7 +361,7 @@ namespace Simulation
             resultEndedByTimeLimit = true;
             SaveSimulationResultReport();
             Debug.Log("[SimulationRunner] 운영시간 종료 - ResultScene 이동");
-            UnityEngine.SceneManagement.SceneManager.LoadScene("ResultScene");
+            LoadingScreen.LoadScene("ResultScene", LoadingScreen.Kind.Result);
         }
 
         /// <summary>팀 크기를 가장 큰 테이블의 좌석 수 이내로 맞춥니다.</summary>
@@ -544,7 +544,7 @@ namespace Simulation
 
                 tableOrders[requestedTable.tableId] = newOrder;
                 RecordAcceptedOrder(newOrder);
-                AudioManager.Instance.PlayGuestOrder();
+                AudioManager.Instance.PlayGuestOrder(requestedTable.transform.position);
                 CountOrderedDishes(newOrder);
                 foreach (TestGuest guest in orderingGuests)
                 {

@@ -479,7 +479,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         PlayerPrefs.SetString("SimulationDataSource", "Wizard");
         PlayerPrefs.Save();
         Debug.Log($"[Wizard] 시뮬레이션 데이터 저장 완료\n{json}");
-        SceneManager.LoadScene(targetScene);
+        LoadingScreen.LoadScene(targetScene, LoadingScreen.Kind.Simulation);
     }
 
     public void RefreshCurrentStep()

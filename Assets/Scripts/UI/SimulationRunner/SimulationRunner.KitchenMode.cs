@@ -15,7 +15,7 @@ namespace Simulation
     /// <summary>
     /// 위저드의 조리 방식에 따른 주방 동작입니다.
     /// - 자동 조리: 주방 패스스루 창을 끄고 기존 자동 조리를 그대로 씁니다.
-    /// - 매장 운영 + 직접 조리: 주방 근처에서 B 버튼으로 전체 패스스루(현실 주방)에 들어가고 나갑니다.
+    /// - 매장 운영 + 직접 조리: 주방 근처에서 A 버튼(컨트롤러)으로 전체 패스스루(현실 주방)에 들어가고 나갑니다.
     /// - 직접 조리만: 처음부터 전체 패스스루로 시작하고 나가지 않습니다.
     /// 직접 조리에서는 주문이 들어와도 자동으로 조리되지 않고, 주문 내역 UI의 "음식 내보내기"를 눌러야
     /// 기존 완성 음식 프리팹이 원래 완성 음식 위치에 생성됩니다.
@@ -81,13 +81,6 @@ namespace Simulation
         private Text kitchenPromptText;
 
         private bool IsManualCooking => cookMode != KitchenCookMode.Auto;
-
-        /// <summary>
-        /// 시야 고정 패널(운영 현황, 매출 현황, 그만하기, UI 끄기)의 바깥쪽 이동량입니다.
-        /// 식당 화면과 주방(패스스루) 화면이 같은 위치를 써서 가운데 시야를 비웁니다.
-        /// 왼쪽 패널은 이 값만큼 더 왼쪽으로, 오른쪽 패널은 더 오른쪽으로 갑니다.
-        /// </summary>
-        private float KitchenEdgeOffset() => KitchenEdgeShift;
 
         private static KitchenCookMode ReadCookMode()
         {
@@ -242,20 +235,21 @@ namespace Simulation
 
             UnityEngine.XR.InputDevice rightHand =
                 InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            bool secondary = false;
+            // 2026-11-18 B → A 로 옮김(B 는 그만하기 확인 창). PC 키보드는 그대로 B 키입니다.
+            bool primary = false;
             if (rightHand.isValid &&
                 rightHand.TryGetFeatureValue(
-                    UnityEngine.XR.CommonUsages.secondaryButton, out secondary))
+                    UnityEngine.XR.CommonUsages.primaryButton, out primary))
             {
-                down = secondary;
+                down = primary;
             }
 
-            // 같은 B 버튼을 Input System 쪽 컨트롤로도 읽습니다. 둘 중 하나만 눌림으로 잡혀도 인정합니다.
+            // 같은 A 버튼을 Input System 쪽 컨트롤로도 읽습니다. 둘 중 하나만 눌림으로 잡혀도 인정합니다.
             if (!down)
             {
-                ButtonControl bButton = InputSystem.FindControl(
-                    "<XRController>{RightHand}/secondaryButton") as ButtonControl;
-                if (bButton != null && bButton.isPressed) down = true;
+                ButtonControl aButton = InputSystem.FindControl(
+                    "<XRController>{RightHand}/primaryButton") as ButtonControl;
+                if (aButton != null && aButton.isPressed) down = true;
             }
 
             Keyboard keyboard = Keyboard.current;
@@ -265,7 +259,7 @@ namespace Simulation
             kitchenButtonWasDown = down;
             if (pressed)
             {
-                Debug.Log($"[Kitchen] B 입력 감지 - 주방 안={inKitchenView}, 주방 근처={IsNearKitchen()}");
+                Debug.Log($"[Kitchen] A 입력 감지 - 주방 안={inKitchenView}, 주방 근처={IsNearKitchen()}");
                 ToggleKitchenView();
             }
         }
@@ -278,7 +272,7 @@ namespace Simulation
             return true;
         }
 
-        /// <summary>B 버튼 또는 프롬프트 버튼: 들어가기/나가기. 직접 조리만은 나갈 수 없습니다.</summary>
+        /// <summary>A 버튼 또는 프롬프트 버튼: 들어가기/나가기. 직접 조리만은 나갈 수 없습니다.</summary>
         private void ToggleKitchenView()
         {
             if (cookMode != KitchenCookMode.StoreAndCook) return;
@@ -369,9 +363,6 @@ namespace Simulation
             kitchenRayObjects.Clear();
             kitchenMovedRoots.Clear();
 
-            // 식당 화면의 원래 위치로 되돌립니다.
-            AttachEarlyStopButtonToVrCamera();
-
             Debug.Log("[Kitchen] 주방에서 나옴");
         }
 
@@ -385,11 +376,7 @@ namespace Simulation
         {
             nextKitchenRayScan = Time.time + 0.5f;
 
-            MoveRootToUiLayerOnce(revenueDashboardObject);
-            MoveRootToUiLayerOnce(earlyStopButtonObject);
-
-            // 그만하기 버튼 위치는 만들 때 한 번만 정해지므로, 주방 안에서는 바깥 위치를 다시 적용합니다.
-            AttachEarlyStopButtonToVrCamera();
+            // 상태 창(StatusWindows)은 처음부터 UI 레이어라 옮길 필요가 없습니다.
 
             foreach (Transform candidate in FindObjectsByType<Transform>(
                          FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -474,8 +461,6 @@ namespace Simulation
             // XRI 레이가 이 캔버스를 인식하려면 이벤트 카메라가 필요합니다. 비어 있으면 머리 카메라를 지정합니다.
             AssignKitchenEventCamera(kitchenTicketObject, head);
             AssignKitchenEventCamera(kitchenPromptObject, head);
-            AssignKitchenEventCamera(earlyStopButtonObject, head);
-            AssignKitchenEventCamera(revenueDashboardObject, head);
         }
 
         private static void AssignKitchenEventCamera(GameObject canvasObject, Camera head)
@@ -511,14 +496,14 @@ namespace Simulation
             else if (inKitchenView)
             {
                 show = true;
-                label = "주방에서 나가기 (B)";
+                label = "주방에서 나가기";
             }
             else
             {
                 show = IsNearKitchen();
                 label = kitchenPendingOrders.Count > 0
-                    ? $"주방 들어가기 (B)\n<size=18>대기 주문 {kitchenPendingOrders.Count}건</size>"
-                    : "주방 들어가기 (B)";
+                    ? $"주방 들어가기\n<size=18>대기 주문 {kitchenPendingOrders.Count}건</size>"
+                    : "주방 들어가기";
             }
 
             if (kitchenPromptObject.activeSelf != show) kitchenPromptObject.SetActive(show);
@@ -721,9 +706,21 @@ namespace Simulation
                 if (KitchenPressAllowed()) ToggleKitchenView();
             });
 
-            kitchenPromptText = CreateKitchenText(buttonObject.transform, "Text", "주방 들어가기 (B)", 26,
+            // 왼쪽에 컨트롤러 A 버튼 아이콘(들어가기·나가기 모두 A)
+            GameObject iconObject = CreateUiChild(buttonObject.transform, "AButtonIcon");
+            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
+            iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(22f, 0f);
+            iconRect.sizeDelta = new Vector2(48f, 54f);
+            Image icon = iconObject.AddComponent<Image>();
+            icon.sprite = ControllerIcons.Get(ControllerIcons.Button.A);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.color = Color.white;
+
+            kitchenPromptText = CreateKitchenText(buttonObject.transform, "Text", "주방 들어가기", 26,
                 FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-            SetAnchors(kitchenPromptText.rectTransform, 0.04f, 0.05f, 0.96f, 0.95f);
+            SetAnchors(kitchenPromptText.rectTransform, 0.22f, 0.05f, 0.96f, 0.95f);
 
             // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
             IsdkCanvasInput.Attach(kitchenPromptObject.GetComponent<Canvas>());

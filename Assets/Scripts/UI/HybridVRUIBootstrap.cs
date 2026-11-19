@@ -19,6 +19,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 {
     private static HybridVRUIBootstrap instance;
 
+    /// <summary>
+    /// 지금 씬의 XR 켜기/끄기와 UI 구성이 끝났는지. 씬이 바뀌면 false가 되고,
+    /// 구성이 끝나면 true가 된다. 로딩 화면이 이걸 보고 언제 걷힐지 정한다.
+    /// </summary>
+    public static bool IsSceneConfigured { get; private set; }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
     {
@@ -33,6 +39,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     {
         SceneManager.sceneLoaded += OnSceneLoaded;
         StopXrIfDesktopScene();
+        IsSceneConfigured = false;
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -45,6 +52,7 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     {
         // 첫 화면을 그리기 전에 XR을 꺼서 VR 시점으로 삐뚤게 그려지지 않게 한다.
         StopXrIfDesktopScene();
+        IsSceneConfigured = false;
         StartCoroutine(ConfigureAfterSceneLoad());
     }
 
@@ -54,10 +62,14 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         yield return null;
         yield return null;
 
+        // 로딩 화면이 다음 사진으로 다 넘어갈 때까지 XR 켜기(화면이 몇 초 멈춤)를 미룬다.
+        while (LoadingScreen.HoldsHeavyWork) yield return null;
+
         yield return ConfigureXrSubsystems();
 
         ConfigureEventSystem();
         ConfigureCanvases();
+        IsSceneConfigured = true;
     }
 
     private static bool IsMainMenuScene()
@@ -114,9 +126,22 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             if (manager.activeLoader != null)
             {
                 manager.StartSubsystems();
+
+                // 켠 직후에는 헤드셋이 아직 "켜짐"(XRSettings.isDeviceActive)으로 잡히지 않고 1초쯤 뒤에 바뀝니다.
+                // 다음 단계(입력 모듈·캔버스 구성)가 이 값을 보고 헤드셋용/PC용을 정하므로, 켜질 때까지 기다립니다.
+                // 기다리지 않으면 Meta SDK 버튼 입력 모듈(PointableCanvasModule)이 PC용으로 꺼진 채 남아,
+                // 시뮬레이션에 처음 들어가면 한동안 버튼이 안 눌렸습니다(2026-11-18 헤드셋에서 확인).
+                float deadline = Time.realtimeSinceStartup + XrDeviceActiveTimeoutSeconds;
+                while (!XRSettings.isDeviceActive && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
             }
         }
     }
+
+    /// <summary>XR 을 켠 뒤 헤드셋이 켜짐으로 잡힐 때까지 기다리는 최대 시간(초). 헤드셋이 없으면 이만큼 기다린 뒤 PC 화면으로 갑니다.</summary>
+    private const float XrDeviceActiveTimeoutSeconds = 3f;
 
     private static void ConfigureEventSystem()
     {
@@ -233,6 +258,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
             FindObjectsSortMode.None
         ))
         {
+            // 로딩 화면은 PC 화면 맨 앞에 덮는 용도라 VR 패널로 바꾸지 않는다.
+            if (canvas.GetComponentInParent<LoadingScreen>(true) != null)
+            {
+                continue;
+            }
+
             if (canvas.GetComponent<TrackedDeviceGraphicRaycaster>() == null)
             {
                 canvas.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();

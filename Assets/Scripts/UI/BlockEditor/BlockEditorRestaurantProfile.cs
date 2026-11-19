@@ -44,6 +44,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         public int price;
         public float foodCostRatio;
         public List<MenuIngredientEntry> ingredients = new List<MenuIngredientEntry>();
+        // 기록 탭 전용: true면 지운 재료 한 개의 기록(name = 재료 이름, ingredients[0] = 그 재료)
+        public bool isIngredient;
+        // 기록 탭 전용: 지운 재료가 들어 있던 메뉴 이름(복구할 메뉴를 찾을 때 쓴다)
+        public string ownerMenu;
     }
 
     [Serializable]
@@ -686,13 +690,21 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         }
     }
 
-    /// <summary>휴지통 아이콘이 있는 네모 버튼. 밝은 바탕에 빨간 테두리와 아이콘(메인메뉴 삭제 버튼과 같은 색).</summary>
     private RectTransform CreateMenuRowDeleteButton(Transform row)
     {
-        GameObject buttonObject = new GameObject(MenuRowDeleteButtonName,
+        return CreateTrashButton(row, MenuRowDeleteButtonName, () => DeleteMenuRow(row));
+    }
+
+    /// <summary>
+    /// 휴지통 아이콘이 있는 네모 버튼(메뉴판·재료판 공용). 밝은 바탕에 빨간 테두리와 아이콘(메인메뉴 삭제 버튼과 같은 색).
+    /// </summary>
+    private static RectTransform CreateTrashButton(
+        Transform parent, string objectName, UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject buttonObject = new GameObject(objectName,
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         RectTransform rect = buttonObject.GetComponent<RectTransform>();
-        rect.SetParent(row, false);
+        rect.SetParent(parent, false);
         rect.sizeDelta = new Vector2(MenuRowDeleteButtonSize, MenuRowDeleteButtonSize);
 
         Image image = buttonObject.GetComponent<Image>();
@@ -703,7 +715,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         button.targetGraphic = image;
         WizardSkin.TintTransition(button);
         AudioManager.BindButtonClick(button);
-        button.onClick.AddListener(() => DeleteMenuRow(row));
+        button.onClick.AddListener(onClick);
 
         GameObject iconObject = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         RectTransform icon = iconObject.GetComponent<RectTransform>();
@@ -883,6 +895,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         // 메뉴를 늘릴 때는 삭제 모드를 끈다(복제한 줄에 휴지통이 따라가지 않게).
         if (menuDeleteMode)
             SetMenuDeleteMode(false);
+        // 재료판도 복제되므로 재료 삭제 모드 휴지통이 따라가지 않게 끈다.
+        TurnOffIngredDeleteMode();
 
         GameObject row = Instantiate(menuRowTemplate, menuRowsParent);
         row.name = MenuRowObjectName;
@@ -1444,6 +1458,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         if (index < 0 || index >= panels.Count)
             return;
 
+        TurnOffIngredDeleteMode();
         EnsureIngredBlocker();
         if (ingredBlocker != null)
         {
@@ -1468,6 +1483,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private void CloseIngredPanel()
     {
         HideOpenIngredDropdowns();
+        TurnOffIngredDeleteMode();
 
         foreach (Transform panel in GetIngredPanels())
             panel.gameObject.SetActive(false);
@@ -1482,7 +1498,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         // TMP 기본 Blocker가 이 레이아웃에서 포인터를 못 받는 경우가 있어 보완.
         // 단, "연 그 클릭"으로 즉시 Hide 하면 Show/Hide가 한 프레임에 겹쳐 에디터가 멈춘다.
-        if (!HasExpandedIngredDropdown())
+        TMP_Dropdown expanded = FindExpandedIngredDropdown();
+        ScrollWhenIngredDropdownOpens(expanded);
+        if (expanded == null)
         {
             armIngredDropdownOutsideClose = false;
             return;
@@ -1579,19 +1597,76 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         }
     }
 
-    private bool HasExpandedIngredDropdown()
+    private TMP_Dropdown FindExpandedIngredDropdown()
     {
         if (ingredBox == null || !ingredBox.gameObject.activeInHierarchy)
-            return false;
+            return null;
 
         TMP_Dropdown[] dropdowns = ingredBox.GetComponentsInChildren<TMP_Dropdown>(true);
         for (int i = 0; i < dropdowns.Length; i++)
         {
             if (dropdowns[i] != null && dropdowns[i].IsExpanded)
-                return true;
+                return dropdowns[i];
         }
 
-        return false;
+        return null;
+    }
+
+    // 목록을 선택 위치로 옮겨 둔 드롭다운. 닫히면 null로 돌아가 다음에 열 때 다시 옮긴다.
+    private TMP_Dropdown scrolledIngredDropdown;
+
+    /// <summary>지역 선택처럼 재료 목록을 다시 열면 고른 재료가 가운데에 보이게 합니다.</summary>
+    private void ScrollWhenIngredDropdownOpens(TMP_Dropdown expanded)
+    {
+        if (expanded == null)
+        {
+            scrolledIngredDropdown = null;
+            return;
+        }
+
+        if (expanded == scrolledIngredDropdown)
+            return;
+
+        scrolledIngredDropdown = expanded;
+        ScrollDropdownListToSelected(expanded);
+    }
+
+    /// <summary>
+    /// 열린 목록에서 선택한 항목이 가운데에 오도록 스크롤합니다. 끝쪽 항목은 끝에서 멈춥니다.
+    /// (LocationTMPDropdown.ScrollToSelectedItem과 같은 계산, 항목은 목록의 토글 순서로 찾음)
+    /// </summary>
+    private static void ScrollDropdownListToSelected(TMP_Dropdown dropdown)
+    {
+        if (dropdown == null || dropdown.value < 0)
+            return;
+
+        ScrollRect scroll = null;
+        foreach (ScrollRect candidate in dropdown.GetComponentsInChildren<ScrollRect>())
+        {
+            if (candidate.gameObject.name == "Dropdown List")
+            {
+                scroll = candidate;
+                break;
+            }
+        }
+        if (scroll == null || scroll.content == null)
+            return;
+
+        Toggle[] items = scroll.content.GetComponentsInChildren<Toggle>();
+        if (dropdown.value >= items.Length)
+            return;
+
+        RectTransform content = scroll.content;
+        RectTransform viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+        float scrollable = content.rect.height - viewport.rect.height;
+        if (scrollable <= 0f)
+            return;
+
+        RectTransform item = (RectTransform)items[dropdown.value].transform;
+        float itemCenterY = content.InverseTransformPoint(item.TransformPoint(item.rect.center)).y;
+        float distanceFromTop = content.rect.yMax - itemCenterY;
+        scroll.verticalNormalizedPosition =
+            1f - Mathf.Clamp01((distanceFromTop - viewport.rect.height * 0.5f) / scrollable);
     }
 
     private static bool WasPrimaryPointerPressed()
@@ -1759,10 +1834,14 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         Button removeButton = FindNamedChild(panel, RemoveIngredButtonName)?.GetComponent<Button>();
         if (removeButton != null)
         {
+            // 메뉴판과 같은 방식: 위 "삭제" 버튼은 재료별 삭제 모드를 켜고 끈다(켜지면 "완료").
             removeButton.onClick.RemoveAllListeners();
             Transform captured = panel;
-            removeButton.onClick.AddListener(() => RemoveIngredRow(captured));
+            removeButton.onClick.AddListener(() => ToggleIngredDeleteMode(captured));
             AudioManager.BindButtonClick(removeButton);
+            TMP_Text headerText = removeButton.GetComponentInChildren<TMP_Text>(true);
+            if (headerText != null)
+                headerText.text = ingredDeletePanel == panel ? "완료" : "삭제";
         }
 
         foreach (Transform row in GetIngredRows(panel))
@@ -1824,6 +1903,8 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             return;
 
         HideOpenIngredDropdowns();
+        // 재료를 늘릴 때는 삭제 모드를 끈다(복제한 줄에 휴지통이 따라가지 않게).
+        TurnOffIngredDeleteMode();
         Transform content = FindNamedChild(panel, IngredRowParentName);
         Transform template = GetFirstIngredRow(panel);
         if (content == null || template == null)
@@ -1838,26 +1919,247 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         OnIngredDataChanged();
     }
 
-    private void RemoveIngredRow(Transform panel)
+    private const string IngredRowDeleteSlotName = "DeleteIngredRow_Slot";
+    private const float IngredRowDefaultHeight = 56f;
+    // 재료별 삭제 모드가 켜진 재료판(한 번에 하나만 열리므로 하나만 기억). null이면 꺼짐.
+    private Transform ingredDeletePanel;
+    // 삭제 모드에서 휴지통 자리만큼 줄인 재료 칸의 원래 선호 너비(무게 칸은 그대로 두려고)
+    private readonly Dictionary<Transform, float> ingredNameWidthsBeforeDelete = new Dictionary<Transform, float>();
+
+    private void ToggleIngredDeleteMode(Transform panel) =>
+        SetIngredDeleteMode(panel, ingredDeletePanel != panel);
+
+    private void TurnOffIngredDeleteMode()
+    {
+        if (ingredDeletePanel != null)
+            SetIngredDeleteMode(ingredDeletePanel, false);
+        ingredDeletePanel = null;
+    }
+
+    /// <summary>
+    /// 재료별 삭제 모드(메뉴판 삭제 모드와 같은 방식). 켜면 재료 줄마다 맨 앞에 휴지통 버튼이 나오고
+    /// (재료 칸이 그만큼 줄어든다), 위 버튼 글자가 "완료"로 바뀐다.
+    /// </summary>
+    private void SetIngredDeleteMode(Transform panel, bool on)
+    {
+        if (ingredDeletePanel != null && ingredDeletePanel != panel)
+            ApplyIngredDeleteMode(ingredDeletePanel, false);
+        ingredDeletePanel = on ? panel : null;
+        if (panel == null)
+            return;
+
+        if (on)
+            HideOpenIngredDropdowns();
+        ApplyIngredDeleteMode(panel, on);
+    }
+
+    private void ApplyIngredDeleteMode(Transform panel, bool on)
     {
         if (panel == null)
             return;
 
+        TMP_Text headerText = FindNamedChild(panel, RemoveIngredButtonName)
+            ?.GetComponentInChildren<TMP_Text>(true);
+        if (headerText != null)
+            headerText.text = on ? "완료" : "삭제";
+
+        foreach (Transform row in new List<Transform>(GetIngredRows(panel)))
+            ApplyIngredRowDeleteButton(panel, row, on);
+        RebuildIngredLayout(FindNamedChild(panel, IngredRowParentName));
+    }
+
+    /// <summary>
+    /// 재료 줄은 가로 레이아웃이라 휴지통을 줄 높이만큼의 칸에 담아 맨 앞에 끼운다.
+    /// 재료 칸(드롭다운)의 선호 너비를 휴지통 자리만큼 줄여 무게 칸과 단위는 그대로 둔다.
+    /// </summary>
+    private void ApplyIngredRowDeleteButton(Transform panel, Transform row, bool on)
+    {
+        Transform existing = row.Find(IngredRowDeleteSlotName);
+        LayoutElement nameLayout = FindNamedChild(row, IngredInputFieldObjectName)?.GetComponent<LayoutElement>();
+        HorizontalLayoutGroup rowGroup = row.GetComponent<HorizontalLayoutGroup>();
+        float takenWidth = MenuRowDeleteButtonSize + (rowGroup != null ? rowGroup.spacing : 0f);
+
+        if (on && existing == null)
+        {
+            if (nameLayout != null && nameLayout.preferredWidth > 0f)
+            {
+                ingredNameWidthsBeforeDelete[row] = nameLayout.preferredWidth;
+                nameLayout.preferredWidth = Mathf.Max(60f, nameLayout.preferredWidth - takenWidth);
+            }
+
+            LayoutElement rowLayout = row.GetComponent<LayoutElement>();
+            float rowHeight = rowLayout != null && rowLayout.preferredHeight > 0f
+                ? rowLayout.preferredHeight
+                : IngredRowDefaultHeight;
+
+            GameObject slot = new GameObject(IngredRowDeleteSlotName, typeof(RectTransform), typeof(LayoutElement));
+            slot.transform.SetParent(row, false);
+            slot.transform.SetAsFirstSibling();
+            LayoutElement layout = slot.GetComponent<LayoutElement>();
+            layout.minWidth = layout.preferredWidth = MenuRowDeleteButtonSize;
+            layout.minHeight = layout.preferredHeight = rowHeight;
+            layout.flexibleWidth = 0f;
+
+            RectTransform button = CreateTrashButton(slot.transform, MenuRowDeleteButtonName,
+                () => DeleteIngredRow(panel, row));
+            button.anchorMin = button.anchorMax = new Vector2(0.5f, 0.5f);
+            button.anchoredPosition = Vector2.zero;
+        }
+        else if (!on && existing != null)
+        {
+            // 같은 프레임에 이 줄을 복제해도 휴지통이 따라가지 않게 먼저 떼어 낸다.
+            existing.SetParent(null, false);
+            Destroy(existing.gameObject);
+            if (nameLayout != null && ingredNameWidthsBeforeDelete.TryGetValue(row, out float width))
+                nameLayout.preferredWidth = width;
+            ingredNameWidthsBeforeDelete.Remove(row);
+        }
+    }
+
+    /// <summary>
+    /// 그 재료 줄 하나를 지운다. 삭제 모드는 계속 켜 둔다.
+    /// 재료판에는 줄이 최소 한 개 있어야 하므로 마지막 한 줄은 지우는 대신 비우고 삭제 모드를 끈다.
+    /// </summary>
+    private void DeleteIngredRow(Transform panel, Transform row)
+    {
+        if (panel == null || row == null)
+            return;
+
         List<Transform> rows = new List<Transform>(GetIngredRows(panel));
-        if (rows.Count <= 1)
+        if (!rows.Contains(row))
             return;
 
         HideOpenIngredDropdowns();
-        DetachAndDestroyIngredRow(rows[rows.Count - 1]);
-        Transform content = FindNamedChild(panel, IngredRowParentName);
-        RebuildIngredLayout(content);
+        ArchiveIngredRow(panel, row);
+        if (rows.Count <= 1)
+        {
+            ResetIngredRow(row);
+            SetIngredDeleteMode(panel, false);
+        }
+        else
+        {
+            ingredNameWidthsBeforeDelete.Remove(row);
+            DetachAndDestroyIngredRow(row);
+        }
+
+        RebuildIngredLayout(FindNamedChild(panel, IngredRowParentName));
         OnIngredDataChanged();
+    }
+
+    /// <summary>지우려는 재료 줄에 재료가 골라져 있으면 기록 탭 맨 위에 남긴다(빈 줄은 남기지 않는다).</summary>
+    private void ArchiveIngredRow(Transform panel, Transform row)
+    {
+        if (!TryReadIngredientRow(row, out MenuIngredientEntry ingredient))
+            return;
+
+        archivedMenus.Insert(0, new MenuEntry
+        {
+            name = ingredient.displayName,
+            isIngredient = true,
+            ownerMenu = GetMenuNameAt(IndexOfIngredPanel(panel)),
+            ingredients = new List<MenuIngredientEntry> { ingredient }
+        });
+        RefreshMenuArchiveList();
+    }
+
+    /// <summary>
+    /// 지운 재료를 원래 메뉴(이름이 같은 첫 메뉴)의 재료판으로 되돌린다.
+    /// 빈 재료 줄이 있으면 거기에, 없으면 줄을 하나 늘려 넣는다.
+    /// </summary>
+    private void RestoreArchivedIngredient(int index)
+    {
+        if (index < 0 || index >= archivedMenus.Count)
+            return;
+
+        MenuEntry entry = archivedMenus[index];
+        if (!TryGetIngredientRestoreTarget(entry, out Transform panel))
+            return;
+
+        Transform target = FindEmptyIngredRow(panel);
+        if (target == null)
+        {
+            AddIngredRow(panel);
+            target = FindEmptyIngredRow(panel);
+            if (target == null)
+                return;
+        }
+
+        ApplyIngredientToRow(target, entry.ingredients[0]);
+        archivedMenus.RemoveAt(index);
+        RefreshMenuArchiveList();
+        OnIngredDataChanged();
+    }
+
+    /// <summary>재료 기록을 되돌릴 메뉴가 아직 있고 그 재료판에 자리가 있으면 그 재료판을 준다.</summary>
+    private bool TryGetIngredientRestoreTarget(MenuEntry entry, out Transform panel)
+    {
+        panel = null;
+        if (entry == null || !entry.isIngredient || entry.ingredients == null || entry.ingredients.Count == 0)
+            return false;
+
+        int menuIndex = FindMenuIndexByName(entry.ownerMenu);
+        panel = menuIndex >= 0 ? GetIngredPanelAt(menuIndex) : null;
+        if (panel == null)
+            return false;
+        return FindEmptyIngredRow(panel) != null || CountIngredRows(panel) < MaxIngredRows;
+    }
+
+    private Transform FindEmptyIngredRow(Transform panel)
+    {
+        foreach (Transform row in GetIngredRows(panel))
+        {
+            if (!TryReadIngredientRow(row, out _))
+                return row;
+        }
+        return null;
+    }
+
+    private int IndexOfIngredPanel(Transform panel)
+    {
+        int index = 0;
+        foreach (Transform candidate in GetIngredPanels())
+        {
+            if (candidate == panel)
+                return index;
+            index++;
+        }
+        return -1;
+    }
+
+    private string GetMenuNameAt(int index)
+    {
+        if (index < 0)
+            return string.Empty;
+        List<Transform> rows = new List<Transform>(GetMenuRows());
+        if (index >= rows.Count)
+            return string.Empty;
+        TryGetRowInputs(rows[index], out TMP_InputField nameInput, out TMP_InputField _);
+        return nameInput != null ? nameInput.text.Trim() : string.Empty;
+    }
+
+    private int FindMenuIndexByName(string menuName)
+    {
+        if (string.IsNullOrWhiteSpace(menuName))
+            return -1;
+        string wanted = menuName.Trim();
+        int index = 0;
+        foreach (Transform row in GetMenuRows())
+        {
+            TryGetRowInputs(row, out TMP_InputField nameInput, out TMP_InputField _);
+            if (nameInput != null && nameInput.text.Trim() == wanted)
+                return index;
+            index++;
+        }
+        return -1;
     }
 
     private void EnsureIngredRowCount(Transform panel, int targetCount)
     {
         if (panel == null)
             return;
+        // 첫 줄을 복제해 늘리므로 휴지통이 붙은 채로 복제되지 않게 먼저 끈다.
+        if (ingredDeletePanel == panel)
+            SetIngredDeleteMode(panel, false);
 
         targetCount = Mathf.Clamp(targetCount, 1, MaxIngredRows);
         Transform content = FindNamedChild(panel, IngredRowParentName);
@@ -2295,7 +2597,11 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             return;
 
         if (page != IngredBoardPage.Materials)
+        {
             HideOpenIngredDropdowns();
+            if (ingredDeletePanel == panel)
+                SetIngredDeleteMode(panel, false);
+        }
 
         bool materials = page == IngredBoardPage.Materials;
         bool cost = page == IngredBoardPage.Cost;
@@ -3212,7 +3518,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         emptyRect.offsetMin = Vector2.zero;
         emptyRect.offsetMax = Vector2.zero;
         TextMeshProUGUI emptyLabel = emptyObject.AddComponent<TextMeshProUGUI>();
-        emptyLabel.text = "지운 메뉴가 없어요.";
+        emptyLabel.text = "지운 메뉴나 재료가 없어요.";
         emptyLabel.alignment = TextAlignmentOptions.Center;
         emptyLabel.color = WizardSkin.InkSub;
         emptyLabel.raycastTarget = false;
@@ -3367,7 +3673,12 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             menuArchiveViewport.SetActive(!empty);
 
         for (int i = 0; i < archivedMenus.Count; i++)
-            CreateArchiveRow(i, archivedMenus[i], canRestore: true);
+        {
+            MenuEntry entry = archivedMenus[i];
+            bool canRestore = entry == null || !entry.isIngredient
+                || TryGetIngredientRestoreTarget(entry, out Transform _);
+            CreateArchiveRow(i, entry, canRestore);
+        }
 
         if (menuArchiveContent is RectTransform contentRect)
             LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
@@ -3392,18 +3703,32 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = true;
 
-        string menuName = entry != null ? (entry.name ?? string.Empty).Trim() : string.Empty;
+        bool isIngredient = entry != null && entry.isIngredient;
+        string entryName = entry != null ? (entry.name ?? string.Empty).Trim() : string.Empty;
         int price = entry != null ? Mathf.Max(0, entry.price) : 0;
 
-        TextMeshProUGUI nameLabel = CreateArchiveLabel(row.transform, "Name", menuName, TextAlignmentOptions.MidlineLeft);
+        CreateArchiveKindTag(row.transform, isIngredient);
+
+        // 재료 기록은 어느 메뉴에서 지웠는지 이름 옆에 흐리게 붙인다.
+        string owner = isIngredient && entry.ownerMenu != null ? entry.ownerMenu.Trim() : string.Empty;
+        string nameText = isIngredient && owner.Length > 0
+            ? $"{entryName}  <color=#{ColorUtility.ToHtmlStringRGB(WizardSkin.Mute)}>{owner}</color>"
+            : entryName;
+        TextMeshProUGUI nameLabel = CreateArchiveLabel(row.transform, "Name", nameText, TextAlignmentOptions.MidlineLeft);
         LayoutElement nameElement = nameLabel.gameObject.AddComponent<LayoutElement>();
         nameElement.flexibleWidth = 1f;
         nameElement.minWidth = 40f;
         nameLabel.overflowMode = TextOverflowModes.Ellipsis;
         nameLabel.enableWordWrapping = false;
 
+        float grams = isIngredient && entry.ingredients != null && entry.ingredients.Count > 0 && entry.ingredients[0] != null
+            ? entry.ingredients[0].grams
+            : 0f;
+        string amountText = isIngredient
+            ? (grams > 0f ? MenuPriceRecommender.FormatAmount(grams) + "g" : string.Empty)
+            : price.ToString("N0") + "원";
         TextMeshProUGUI priceLabel = CreateArchiveLabel(
-            row.transform, "Price", price.ToString("N0") + "원", TextAlignmentOptions.MidlineRight);
+            row.transform, "Price", amountText, TextAlignmentOptions.MidlineRight);
         LayoutElement priceElement = priceLabel.gameObject.AddComponent<LayoutElement>();
         priceElement.preferredWidth = 96f;
         priceElement.minWidth = 72f;
@@ -3424,7 +3749,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         WizardSkin.TintTransition(button);
         button.interactable = canRestore;
         int captured = index;
-        button.onClick.AddListener(() => RestoreArchivedMenu(captured));
+        if (isIngredient)
+            button.onClick.AddListener(() => RestoreArchivedIngredient(captured));
+        else
+            button.onClick.AddListener(() => RestoreArchivedMenu(captured));
         AudioManager.BindButtonClick(button);
 
         TextMeshProUGUI caption = CreateArchiveLabel(
@@ -3435,6 +3763,35 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         captionRect.offsetMin = Vector2.zero;
         captionRect.offsetMax = Vector2.zero;
         caption.raycastTarget = false;
+    }
+
+    private static readonly Color32 ArchiveIngredientTagColor = new Color32(52, 168, 83, 255);
+
+    /// <summary>기록 줄 맨 왼쪽의 "메뉴"/"재료" 구분 꼬리표.</summary>
+    private void CreateArchiveKindTag(Transform row, bool isIngredient)
+    {
+        GameObject tag = new GameObject(
+            "KindTag", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+        tag.transform.SetParent(row, false);
+        LayoutElement tagLayout = tag.GetComponent<LayoutElement>();
+        tagLayout.preferredWidth = tagLayout.minWidth = 44f;
+        tagLayout.flexibleWidth = 0f;
+
+        Image tagImage = tag.GetComponent<Image>();
+        tagImage.color = isIngredient ? (Color)ArchiveIngredientTagColor : WizardSkin.Blue;
+        tagImage.raycastTarget = false;
+        WizardSkin.MakeRounded(tagImage, 6);
+
+        TextMeshProUGUI tagLabel = CreateArchiveLabel(
+            tag.transform, "Label", isIngredient ? "재료" : "메뉴", TextAlignmentOptions.Center);
+        tagLabel.color = Color.white;
+        tagLabel.fontSize = 14f;
+        tagLabel.enableWordWrapping = false;
+        RectTransform labelRect = tagLabel.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
     }
 
     private TextMeshProUGUI CreateArchiveLabel(

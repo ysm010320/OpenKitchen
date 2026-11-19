@@ -316,91 +316,24 @@ namespace Simulation
             }
         }
 
-        private GameObject earlyStopButtonObject;
         private bool earlyStopTriggered;
+        private WristMenu wristMenu;
 
         /// <summary>
-        /// HMD 시야 오른쪽 아래에 고정된 "그만하기" 버튼을 만듭니다.
-        /// 누르면(또는 오른손 컨트롤러 A 버튼을 누르면) 시뮬레이션을 즉시
-        /// 중단하고, 그때까지 누적된 데이터만으로 결과 보고서를 만듭니다.
+        /// 손목 설정 창·상태 창 제스처·그만하기 확인 창(WristMenu)을 붙입니다(2026-11-18).
+        /// 예전 시야 고정 "그만하기" 버튼은 없애고 설정 창의 종료 버튼과 B 버튼으로 옮겼습니다.
         /// </summary>
-        private void CreateEarlyStopButton()
+        private void CreateWristMenu()
         {
-            if (earlyStopButtonObject != null) return;
-
-            earlyStopButtonObject = new GameObject("EarlyStopButton");
-            Canvas canvas = earlyStopButtonObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 600;
-            earlyStopButtonObject.AddComponent<GraphicRaycaster>();
-            earlyStopButtonObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-
-            RectTransform canvasRect =
-                earlyStopButtonObject.GetComponent<RectTransform>();
-            canvasRect.sizeDelta = new Vector2(180f, 64f);
-
-            // 위저드의 흰 카드 버튼처럼: 밝은 면 + 얇은 테두리, 글자는 잉크색으로 차분하게 둡니다.
-            Image image = earlyStopButtonObject.AddComponent<Image>();
-            StyleHudCard(image, HudSurface, HudButtonRadius);
-
-            Button button = earlyStopButtonObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            WizardSkin.TintTransition(button);
-            button.onClick.AddListener(HandleEarlyStop);
-            button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
-
-            GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(earlyStopButtonObject.transform, false);
-            RectTransform textRect = textObject.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            Text buttonText = textObject.AddComponent<Text>();
-            buttonText.font = GetKoreanUIFont();
-            buttonText.text = "그만하기 A";
-            buttonText.fontSize = 30;
-            buttonText.fontStyle = FontStyle.Bold;
-            buttonText.color = HudBlue;
-            buttonText.alignment = TextAnchor.MiddleCenter;
-            buttonText.raycastTarget = false;
-
-            AttachEarlyStopButtonToVrCamera();
-
-            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
-            // 바로 아래 "UI 끄기" 버튼과 레이 면이 겹치지 않도록 여백을 줄입니다(HeadLockedUiToggle 참고).
-            IsdkCanvasInput.Attach(canvas, StackedHudButtonMargin);
+            if (wristMenu != null) return;
+            wristMenu = gameObject.AddComponent<WristMenu>();
+            wristMenu.Init(this);
         }
 
-        /// <summary>
-        /// 시야 오른쪽 아래에 위아래로 붙어 있는 HUD 버튼("그만하기", "UI 끄기")의 레이 여백(캔버스 단위).
-        /// 두 버튼 사이 간격이 약 19라서 양쪽 여백 합이 그보다 작아야 서로의 영역을 침범하지 않습니다.
-        /// </summary>
-        public const float StackedHudButtonMargin = 8f;
-
-        /// <summary>HMD 시야 오른쪽 아래에 고정합니다.</summary>
-        private void AttachEarlyStopButtonToVrCamera()
+        /// <summary>그만하기 확인 창에서 "끝내기"를 누르면 부릅니다.</summary>
+        public void RequestEarlyStop()
         {
-            if (earlyStopButtonObject == null) return;
-
-            XROrigin xrOrigin = FindFirstObjectByType<XROrigin>(
-                FindObjectsInactive.Exclude);
-            Camera vrCamera = xrOrigin != null && xrOrigin.Camera != null
-                ? xrOrigin.Camera
-                : Camera.main;
-            if (vrCamera == null) return;
-
-            RectTransform earlyStopButtonRect =
-                earlyStopButtonObject.GetComponent<RectTransform>();
-            if (earlyStopButtonRect.parent != vrCamera.transform)
-            {
-                earlyStopButtonRect.SetParent(vrCamera.transform, false);
-            }
-
-            earlyStopButtonRect.localPosition = new Vector3(0.44f + KitchenEdgeOffset(), -0.35f, 1.25f);
-            earlyStopButtonRect.localRotation = Quaternion.identity;
-            earlyStopButtonRect.localScale = Vector3.one * 0.00135f;
+            HandleEarlyStop();
         }
 
         /// <summary>
@@ -415,14 +348,14 @@ namespace Simulation
             Debug.Log("[SimulationRunner] 그만하기 - 현재까지 데이터로 결과 보고서를 만듭니다.");
 
             SaveSimulationResultReport();
-            SceneManager.LoadScene("ResultScene");
+            LoadingScreen.LoadScene("ResultScene", LoadingScreen.Kind.Result);
         }
 
         private bool earlyStopButtonWasPressed;
 
         /// <summary>
-        /// 오른손 컨트롤러의 A 버튼(primaryButton)을 눌렀다 뗀 순간을 감지해
-        /// 레이로 UI 버튼을 조준하지 않아도 시뮬레이션을 그만할 수 있게 합니다.
+        /// 오른손 컨트롤러의 B 버튼(secondaryButton)을 눌렀다 뗀 순간 그만하기 확인 창을 엽니다.
+        /// (2026-11-18 A → B. A 는 주방 들어가기로 옮김. 바로 끝내지 않고 확인을 거칩니다.)
         /// </summary>
         private void UpdateEarlyStopInput()
         {
@@ -433,13 +366,13 @@ namespace Simulation
             bool isPressed =
                 rightDevice.isValid &&
                 rightDevice.TryGetFeatureValue(
-                    UnityEngine.XR.CommonUsages.primaryButton,
+                    UnityEngine.XR.CommonUsages.secondaryButton,
                     out bool pressed) &&
                 pressed;
 
-            if (isPressed && !earlyStopButtonWasPressed)
+            if (isPressed && !earlyStopButtonWasPressed && wristMenu != null)
             {
-                HandleEarlyStop();
+                wristMenu.ToggleStopConfirm();
             }
 
             earlyStopButtonWasPressed = isPressed;

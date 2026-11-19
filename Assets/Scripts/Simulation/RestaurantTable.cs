@@ -48,7 +48,7 @@ namespace Simulation
 
         private GameObject orderCanvasObject;
 
-        private const float ChatterVolume = 0.3f;
+        private const float ChatterVolume = 0.4f;
         private const float ChatterFadeInSeconds = 3f;
         private const float ChatterFadeOutSeconds = 0.5f;
         private const float ChatterMinDistance = 1f;

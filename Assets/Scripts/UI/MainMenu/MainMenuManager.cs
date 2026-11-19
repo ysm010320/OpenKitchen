@@ -516,7 +516,7 @@ public class MainMenuManager : MonoBehaviour
         Debug.Log("[MainMenuManager] 이어서 진행 클릭");
 
         // "이어서 진행"은 저장된 시뮬레이션 설정으로 VRSimulationScene을 처음부터 다시 실행합니다.
-        SceneManager.LoadScene(simulationSceneName);
+        LoadingScreen.LoadScene(simulationSceneName, LoadingScreen.Kind.Simulation);
     }
 
     private void HandleLoad()

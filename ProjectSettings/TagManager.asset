@@ -63,7 +63,7 @@ TagManager:
   - 
   - 
   - 
-  - 
+  - LoadingScreen
   m_SortingLayers:
   - name: Default
     uniqueID: 0

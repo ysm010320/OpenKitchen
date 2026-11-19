@@ -23,6 +23,9 @@ namespace Simulation
         {
             CommandData[] commands = rawCommands;
 
+            // 로딩 화면이 다 걷힌 뒤에 시뮬레이션을 시작한다.
+            while (LoadingScreen.IsShowing) yield return null;
+
             ResetSimulationResultTracking(commands);
             complaintRules.Clear();
             foreach (CommandData command in commands)
@@ -199,7 +202,7 @@ namespace Simulation
             simulationResultFinishing = true;
             SaveSimulationResultReport();
             Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - ResultScene 이동");
-            SceneManager.LoadScene("ResultScene");
+            LoadingScreen.LoadScene("ResultScene", LoadingScreen.Kind.Result);
         }
 
         /// <summary>

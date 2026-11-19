@@ -67,7 +67,7 @@ namespace Simulation
             RestaurantFloorColliderBuilder.EnsureRestaurantObstacleColliders();
 
             CreateSubtitleUI();
-            CreateEarlyStopButton();
+            CreateWristMenu();
             RefreshSimulationTMPUI();
 
             string json =
