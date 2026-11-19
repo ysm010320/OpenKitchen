@@ -29,9 +29,6 @@ namespace Simulation
         private const string KitchenPassthroughWindowName = "[BuildingBlock] Passthrough Window";
         private const int KitchenTicketRowCount = 4;
         private const float KitchenPressCooldown = 0.35f;
-        // 주방(전체 패스스루) 안에서는 가운데 시야를 비우려고 좌우 패널을 이만큼(m) 더 바깥으로 보냅니다.
-        public const float HudEdgeShift = 0.18f;
-        private const float KitchenEdgeShift = HudEdgeShift;
         private const float KitchenToastSeconds = 3f;
 
         private enum KitchenCookMode { Auto, StoreAndCook, CookOnly }
@@ -42,15 +39,6 @@ namespace Simulation
             public CameraClearFlags clearFlags;
             public Color background;
             public int cullingMask;
-        }
-
-        private class KitchenTicketRow
-        {
-            public GameObject root;
-            public Text label;
-            public Button button;
-            public Image background;
-            public Image accent;
         }
 
         // 이 거리(미터) 안으로 주방 카운터에 다가가면 '주방 들어가기' 버튼이 뜨고 B로 들어갈 수 있습니다.
@@ -72,13 +60,12 @@ namespace Simulation
         private readonly List<KeyValuePair<Transform, int>> savedKitchenLayers =
             new List<KeyValuePair<Transform, int>>();
         private readonly List<TableOrderData> kitchenPendingOrders = new List<TableOrderData>();
-        private readonly List<KitchenTicketRow> kitchenTicketRows = new List<KitchenTicketRow>();
 
-        private GameObject kitchenTicketObject;
-        private Text kitchenTicketTitle;
-        private Text kitchenToastText;
-        private GameObject kitchenPromptObject;
-        private Text kitchenPromptText;
+        // 주방 주문 내역판·주방 들어가기 버튼(2026-11-19 새 디자인, KitchenWindows.cs)
+        private KitchenOrderBoard kitchenOrderBoard;
+        private KitchenPromptButton kitchenPromptButton;
+        private GameObject kitchenTicketObject => kitchenOrderBoard != null ? kitchenOrderBoard.GameObject : null;
+        private GameObject kitchenPromptObject => kitchenPromptButton != null ? kitchenPromptButton.GameObject : null;
 
         private bool IsManualCooking => cookMode != KitchenCookMode.Auto;
 
@@ -453,13 +440,10 @@ namespace Simulation
             Camera head = GetKitchenHeadCamera();
             if (head == null) return;
 
-            // 주문 내역은 주방 안에서만 보입니다. 이때 운영 현황(왼쪽)은 가려지므로 같은 자리를 씁니다.
-            AttachToHead(kitchenTicketObject, head,
-                new Vector3(-0.48f - KitchenEdgeShift, -0.08f, 1.25f), 0.0011f);
+            // 주문 내역판은 상태 창처럼 몸을 따라갑니다(StatusWindows 가 운영 현황 자리에 놓음).
             AttachToHead(kitchenPromptObject, head, new Vector3(0f, -0.34f, 1.0f), 0.0009f);
 
             // XRI 레이가 이 캔버스를 인식하려면 이벤트 카메라가 필요합니다. 비어 있으면 머리 카메라를 지정합니다.
-            AssignKitchenEventCamera(kitchenTicketObject, head);
             AssignKitchenEventCamera(kitchenPromptObject, head);
         }
 
@@ -487,36 +471,22 @@ namespace Simulation
             if (kitchenPromptObject == null) return;
 
             bool show;
-            string label;
-            if (cookMode == KitchenCookMode.CookOnly)
-            {
-                show = false;
-                label = string.Empty;
-            }
-            else if (inKitchenView)
-            {
-                show = true;
-                label = "주방에서 나가기";
-            }
-            else
-            {
-                show = IsNearKitchen();
-                label = kitchenPendingOrders.Count > 0
-                    ? $"주방 들어가기\n<size=18>대기 주문 {kitchenPendingOrders.Count}건</size>"
-                    : "주방 들어가기";
-            }
+            if (cookMode == KitchenCookMode.CookOnly) show = false;
+            else if (inKitchenView) show = true;
+            else show = IsNearKitchen();
 
-            if (kitchenPromptObject.activeSelf != show) kitchenPromptObject.SetActive(show);
-            if (show) kitchenPromptText.text = label;
+            kitchenPromptButton.SetActive(show);
+            if (!show) return;
+            if (inKitchenView) kitchenPromptButton.Set("주방에서 나가기", 0);
+            else kitchenPromptButton.Set("주방 들어가기", kitchenPendingOrders.Count);
         }
 
         private void UpdateKitchenTickets()
         {
-            if (kitchenTicketObject == null) return;
+            if (kitchenOrderBoard == null) return;
 
             // 식당 화면의 다른 패널과 겹치지 않도록 주방 안에서만 보여 줍니다.
-            if (kitchenTicketObject.activeSelf != inKitchenView)
-                kitchenTicketObject.SetActive(inKitchenView);
+            kitchenOrderBoard.SetActive(inKitchenView);
 
             // 손님이 떠나 사라진 주문은 목록에서 뺍니다.
             kitchenPendingOrders.RemoveAll(order =>
@@ -524,13 +494,10 @@ namespace Simulation
                 !tableOrders.TryGetValue(order.tableId, out TableOrderData current) ||
                 current != order);
 
-            for (int i = 0; i < kitchenTicketRows.Count; i++)
+            kitchenOrderBoard.SetCount(kitchenPendingOrders.Count);
+            int shown = Mathf.Min(kitchenPendingOrders.Count, KitchenTicketRowCount);
+            for (int i = 0; i < shown; i++)
             {
-                KitchenTicketRow row = kitchenTicketRows[i];
-                bool has = i < kitchenPendingOrders.Count;
-                if (row.root.activeSelf != has) row.root.SetActive(has);
-                if (!has) continue;
-
                 TableOrderData order = kitchenPendingOrders[i];
                 // 일반 손님이 퇴장하는 시점까지의 남은 시간입니다. 기존 규칙과 같게
                 // 조리시간 + 유예 + 위저드 제한시간 + 일반 손님 추가 대기로 계산합니다.
@@ -540,28 +507,14 @@ namespace Simulation
                 float remaining = Mathf.Max(0f, limit - (Time.time - order.cookingStartedAt));
                 int minutes = Mathf.FloorToInt(remaining / 60f);
                 int seconds = Mathf.FloorToInt(remaining % 60f);
+                float fraction = remaining / Mathf.Max(1f, limit);
 
-                StringBuilder builder = new StringBuilder();
-                builder.Append($"<b>{order.tableId}번 테이블</b>   {minutes:00}:{seconds:00}\n");
-                builder.Append($"<size=18>{BuildKitchenOrderLine(order)}</size>");
-                row.label.text = builder.ToString();
-                // 시간이 40% 이하로 줄면 줄이 서서히 붉어집니다. 손님이 나가 주문이 사라지면 줄을 비우고,
-                // 다음 주문이 들어올 때는 이 값이 다시 0부터 시작해서 원래 색으로 돌아옵니다.
-                float lateness = Mathf.SmoothStep(0f, 1f,
-                    Mathf.Clamp01((0.4f - remaining / Mathf.Max(1f, limit)) / 0.4f));
-                row.label.color = Color.Lerp(HudInk, HudRed, lateness);
-                if (row.background != null)
-                    row.background.color = Color.Lerp(HudRowSurface, new Color(1f, 0.89f, 0.89f, 1f), lateness);
-                if (row.accent != null)
-                    row.accent.color = Color.Lerp(HudBlue, HudRed, lateness);
+                // 남은 시간이 20% 아래로 줄면 줄이 빨개집니다(예전에는 40%부터 서서히 붉어짐).
+                kitchenOrderBoard.SetRow(i, order.tableId, BuildKitchenOrderLine(order),
+                    $"{minutes:00}:{seconds:00}", fraction, fraction < 0.2f);
             }
 
-            kitchenTicketTitle.text = kitchenPendingOrders.Count > 0
-                ? $"주문 내역 ({kitchenPendingOrders.Count})"
-                : "주문 내역";
-
-            bool toast = Time.time < kitchenToastUntil;
-            kitchenToastText.text = toast ? kitchenToastMessage : string.Empty;
+            kitchenOrderBoard.SetToast(Time.time < kitchenToastUntil ? kitchenToastMessage : null);
         }
 
         /// <summary>
@@ -601,185 +554,27 @@ namespace Simulation
 
         private void EnsureKitchenTicketBoard()
         {
-            if (kitchenTicketObject != null) return;
+            if (kitchenOrderBoard != null) return;
 
-            const float width = 520f;
-            const float rowHeight = 112f;
-            const float header = 64f;
-            const float footer = 56f;
-            float height = header + rowHeight * KitchenTicketRowCount + footer;
-
-            kitchenTicketObject = CreateKitchenCanvas("KitchenTicketBoard", new Vector2(width, height));
-
-            GameObject panel = CreateUiChild(kitchenTicketObject.transform, "Panel");
-            RectTransform panelRect = panel.GetComponent<RectTransform>();
-            Stretch(panelRect);
-            Image background = panel.AddComponent<Image>();
-            background.raycastTarget = false;
-            StyleHudCard(background, HudSurface);
-            CreateHudHeader(panel.transform, 1f - header / height, HudBlue);
-
-            kitchenTicketTitle = CreateKitchenText(panel.transform, "Title", "주문 내역", 30,
-                FontStyle.Bold, TextAnchor.MiddleLeft, Color.white);
-            SetAnchors(kitchenTicketTitle.rectTransform, 0.04f, 1f - header / height, 0.96f, 1f);
-
-            for (int i = 0; i < KitchenTicketRowCount; i++)
+            kitchenOrderBoard = new KitchenOrderBoard(KitchenTicketRowCount, rowIndex =>
             {
-                int rowIndex = i;
-                float top = 1f - (header + rowHeight * i) / height;
-                float bottom = 1f - (header + rowHeight * (i + 1)) / height;
-
-                GameObject rowObject = CreateUiChild(panel.transform, $"Row{i}");
-                SetAnchors(rowObject.GetComponent<RectTransform>(), 0.03f, bottom, 0.97f, top);
-                Image rowBackground = rowObject.AddComponent<Image>();
-                rowBackground.raycastTarget = false;
-                StyleHudFace(rowBackground, HudRowSurface, HudRowRadius, true);
-
-                // 줄 왼쪽의 파란 포인트 막대(위저드 목록 줄처럼)
-                GameObject accentBar = CreateUiChild(rowObject.transform, "Accent");
-                SetAnchors(accentBar.GetComponent<RectTransform>(), 0.012f, 0.2f, 0.03f, 0.8f);
-                Image accentImage = accentBar.AddComponent<Image>();
-                accentImage.raycastTarget = false;
-                StyleHudFace(accentImage, HudBlue, 4, false);
-
-                // 글자는 왼쪽 칸 안에서만 그리고(넘치면 잘라냄), 버튼은 오른쪽 칸을 따로 씁니다.
-                Text label = CreateKitchenText(rowObject.transform, "Label", string.Empty, 24,
-                    FontStyle.Normal, TextAnchor.MiddleLeft, HudInk);
-                label.verticalOverflow = VerticalWrapMode.Truncate;
-                label.horizontalOverflow = HorizontalWrapMode.Wrap;
-                SetAnchors(label.rectTransform, 0.04f, 0.06f, 0.58f, 0.94f);
-
-                GameObject buttonObject = CreateUiChild(rowObject.transform, "SendButton");
-                SetAnchors(buttonObject.GetComponent<RectTransform>(), 0.62f, 0.2f, 0.97f, 0.8f);
-                Image buttonImage = buttonObject.AddComponent<Image>();
-                StyleHudFace(buttonImage, HudBlue, HudButtonRadius, false);
-                Button button = buttonObject.AddComponent<Button>();
-                button.targetGraphic = buttonImage;
-                WizardSkin.TintTransition(button);
-                button.onClick.AddListener(() =>
-                {
-                    if (!KitchenPressAllowed()) return;
-                    if (rowIndex < kitchenPendingOrders.Count)
-                        SendOutKitchenOrder(kitchenPendingOrders[rowIndex]);
-                });
-
-                Text buttonText = CreateKitchenText(buttonObject.transform, "Text", "음식 내보내기", 20,
-                    FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-                Stretch(buttonText.rectTransform);
-
-                rowObject.SetActive(false);
-                kitchenTicketRows.Add(new KitchenTicketRow
-                {
-                    root = rowObject,
-                    label = label,
-                    button = button,
-                    background = rowBackground,
-                    accent = accentImage
-                });
-            }
-
-            kitchenToastText = CreateKitchenText(panel.transform, "Toast", string.Empty, 24,
-                FontStyle.Bold, TextAnchor.MiddleCenter, HudBlue);
-            SetAnchors(kitchenToastText.rectTransform, 0.04f, 0f, 0.96f, footer / height);
-
-            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 패널을 건너뜁니다).
-            IsdkCanvasInput.Attach(kitchenTicketObject.GetComponent<Canvas>());
+                if (!KitchenPressAllowed()) return;
+                if (rowIndex < kitchenPendingOrders.Count) SendOutKitchenOrder(kitchenPendingOrders[rowIndex]);
+            });
+            kitchenOrderBoard.SetActive(false);
+            EnsureStatusWindows();
+            statusWindows.AttachKitchenBoard(kitchenOrderBoard.Window);
         }
 
         private void EnsureKitchenPrompt()
         {
-            if (kitchenPromptObject != null) return;
+            if (kitchenPromptButton != null) return;
 
-            // 위저드의 파란 주요 버튼처럼: 파란 둥근 면 + 흰 글자. 다른 색은 쓰지 않습니다.
-            kitchenPromptObject = CreateKitchenCanvas("KitchenPrompt", new Vector2(340f, 84f));
-
-            GameObject buttonObject = CreateUiChild(kitchenPromptObject.transform, "EnterButton");
-            Stretch(buttonObject.GetComponent<RectTransform>());
-            Image image = buttonObject.AddComponent<Image>();
-            StyleHudFace(image, HudBlue, HudButtonRadius + 4, false);
-            WizardSkin.SoftShadow(buttonObject, 0.2f, 4f);
-            Button button = buttonObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            WizardSkin.TintTransition(button);
-            button.onClick.AddListener(() =>
+            kitchenPromptButton = new KitchenPromptButton(() =>
             {
                 if (KitchenPressAllowed()) ToggleKitchenView();
             });
-
-            // 왼쪽에 컨트롤러 A 버튼 아이콘(들어가기·나가기 모두 A)
-            GameObject iconObject = CreateUiChild(buttonObject.transform, "AButtonIcon");
-            RectTransform iconRect = iconObject.GetComponent<RectTransform>();
-            iconRect.anchorMin = iconRect.anchorMax = iconRect.pivot = new Vector2(0f, 0.5f);
-            iconRect.anchoredPosition = new Vector2(22f, 0f);
-            iconRect.sizeDelta = new Vector2(48f, 54f);
-            Image icon = iconObject.AddComponent<Image>();
-            icon.sprite = ControllerIcons.Get(ControllerIcons.Button.A);
-            icon.preserveAspect = true;
-            icon.raycastTarget = false;
-            icon.color = Color.white;
-
-            kitchenPromptText = CreateKitchenText(buttonObject.transform, "Text", "주방 들어가기", 26,
-                FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-            SetAnchors(kitchenPromptText.rectTransform, 0.22f, 0.05f, 0.96f, 0.95f);
-
-            // Meta Interaction SDK 레이·커서로 누릅니다(기존 손 레이·주방 레이는 이 버튼을 건너뜁니다).
-            IsdkCanvasInput.Attach(kitchenPromptObject.GetComponent<Canvas>());
-
-            kitchenPromptObject.SetActive(false);
-        }
-
-        private GameObject CreateKitchenCanvas(string objectName, Vector2 size)
-        {
-            GameObject canvasObject = new GameObject(objectName);
-            Canvas canvas = canvasObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 600;
-            canvasObject.AddComponent<CanvasScaler>();
-            canvasObject.AddComponent<GraphicRaycaster>();
-            canvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-            canvasObject.GetComponent<RectTransform>().sizeDelta = size;
-            return canvasObject;
-        }
-
-        private static GameObject CreateUiChild(Transform parent, string objectName)
-        {
-            GameObject child = new GameObject(objectName, typeof(RectTransform));
-            child.transform.SetParent(parent, false);
-            return child;
-        }
-
-        private Text CreateKitchenText(
-            Transform parent, string objectName, string content, int fontSize,
-            FontStyle style, TextAnchor alignment, Color color)
-        {
-            GameObject textObject = CreateUiChild(parent, objectName);
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
-            text.text = content;
-            text.fontSize = fontSize;
-            text.fontStyle = style;
-            text.alignment = alignment;
-            text.color = color;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            return text;
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        private static void SetAnchors(RectTransform rect, float minX, float minY, float maxX, float maxY)
-        {
-            rect.anchorMin = new Vector2(minX, minY);
-            rect.anchorMax = new Vector2(maxX, maxY);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            kitchenPromptButton.SetActive(false);
         }
     }
 }

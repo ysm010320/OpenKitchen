@@ -173,6 +173,12 @@ namespace Simulation
             moveBar.anchoredPosition = new Vector2(moveBar.anchoredPosition.x, -(heightPixels + 14f));
         }
 
+        /// <summary>창 아래 이동 막대를 보이거나 숨깁니다(버튼처럼 쓰는 작은 창은 숨김).</summary>
+        public void SetMoveBarVisible(bool visible)
+        {
+            moveBar.gameObject.SetActive(visible);
+        }
+
         /// <summary>창의 공간 크기(m)입니다. 바탕만 셉니다.</summary>
         public Vector2 SizeMeters => content.sizeDelta * transform.lossyScale.x;
 
