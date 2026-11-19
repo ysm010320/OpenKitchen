@@ -36,7 +36,19 @@ public sealed class LoadingScreen : MonoBehaviour
     private const float VrFollowSpeed = 3f;
     private static readonly Vector2 CanvasSize = new Vector2(1920f, 1080f);
 
+    // 로딩 화면 전용 레이어(ProjectSettings 31번 "LoadingScreen").
+    // 헤드셋에서는 로딩하는 동안 카메라가 이 레이어만 찍게 한다. 2026-11-19 시뮬레이션 → 결과 로딩에서
+    // 로딩 판과 겹친 의자 모양대로 사진이 뚫려 검은 배경이 보이는 현상이 있었다(PC 렌더로는 재현 안 됨,
+    // 헤드셋 렌더에서만). 판 뒤에 식당을 아예 그리지 않아 뚫릴 대상을 없앤다. 식당 오브젝트는 그대로 둔다.
+    private const string LoadingLayerName = "LoadingScreen";
+    private const int LoadingLayerFallback = 31;
+
     private static LoadingScreen active;
+
+    private Camera hiddenSceneCamera;
+    private int savedCullingMask;
+    private CameraClearFlags savedClearFlags;
+    private Color savedBackgroundColor;
 
     private LoadingScreenSettings settings;
     private Canvas canvas;
@@ -76,6 +88,7 @@ public sealed class LoadingScreen : MonoBehaviour
 
     private void OnDestroy()
     {
+        ShowSceneAgain();
         if (active == this) active = null;
     }
 
@@ -139,6 +152,8 @@ public sealed class LoadingScreen : MonoBehaviour
         yield return null;
 
         done = true;
+        // 사라지는 동안 새 씬이 비쳐 보이도록 카메라를 원래대로 돌린다.
+        ShowSceneAgain();
         float fade = Mathf.Max(0.01f, settings.fadeOutSeconds);
         for (float t = 0f; t < fade; t += FrameTime)
         {
@@ -324,6 +339,18 @@ public sealed class LoadingScreen : MonoBehaviour
         phrase.raycastTarget = false;
 
         DrawOnTopOfScene();
+
+        int loadingLayer = LoadingLayer;
+        foreach (Transform child in GetComponentsInChildren<Transform>(true)) child.gameObject.layer = loadingLayer;
+    }
+
+    private static int LoadingLayer
+    {
+        get
+        {
+            int layer = LayerMask.NameToLayer(LoadingLayerName);
+            return layer >= 0 ? layer : LoadingLayerFallback;
+        }
     }
 
     /// <summary>
@@ -357,6 +384,41 @@ public sealed class LoadingScreen : MonoBehaviour
         bool wantVr = xrCamera != null;
         if (wantVr != vrMode) SetVrMode(wantVr);
         if (vrMode) FollowHead(xrCamera);
+
+        // 헤드셋에서 로딩 화면이 다 덮고 있는 동안에는 카메라가 로딩 화면만 찍게 한다.
+        if (vrMode && !done) HideScene(xrCamera);
+        else ShowSceneAgain();
+    }
+
+    /// <summary>카메라가 로딩 화면 레이어만 검은 바탕 위에 찍게 합니다. 원래 값은 기억해 둡니다.</summary>
+    private void HideScene(Camera camera)
+    {
+        if (camera != hiddenSceneCamera)
+        {
+            ShowSceneAgain();
+            hiddenSceneCamera = camera;
+            savedCullingMask = camera.cullingMask;
+            savedClearFlags = camera.clearFlags;
+            savedBackgroundColor = camera.backgroundColor;
+        }
+
+        int mask = 1 << LoadingLayer;
+        if (camera.cullingMask != mask) camera.cullingMask = mask;
+        if (camera.clearFlags != CameraClearFlags.SolidColor) camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = Color.black;
+    }
+
+    /// <summary>HideScene 으로 바꾼 카메라를 원래대로 돌립니다. 씬이 바뀌어 카메라가 사라졌으면 할 일이 없습니다.</summary>
+    private void ShowSceneAgain()
+    {
+        if (hiddenSceneCamera != null)
+        {
+            hiddenSceneCamera.cullingMask = savedCullingMask;
+            hiddenSceneCamera.clearFlags = savedClearFlags;
+            hiddenSceneCamera.backgroundColor = savedBackgroundColor;
+        }
+
+        hiddenSceneCamera = null;
     }
 
     /// <summary>헤드셋이 실제로 켜져 있고 두 눈으로 그리는 카메라가 있으면 그 카메라.</summary>
