@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.UI;
@@ -192,7 +193,7 @@ namespace Simulation
             return count > 0 ? sum / count : transform.position;
         }
 
-        public void ShowOrderButton(Font koreanFont)
+        public void ShowOrderButton()
         {
             if (orderCanvasObject != null)
             {
@@ -248,12 +249,13 @@ namespace Simulation
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
 
-            Text text = textObject.AddComponent<Text>();
-            text.font = koreanFont;
+            TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
+            text.font = HudWindow.HudFont;
             text.text = "주문";
             text.fontSize = 48;
             text.color = Color.black;
-            text.alignment = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignmentOptions.Center;
+            text.raycastTarget = false;
 
             // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 TouchOrderTrigger 가 맡으므로
             // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).

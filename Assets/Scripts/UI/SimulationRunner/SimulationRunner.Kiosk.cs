@@ -61,7 +61,7 @@ namespace Simulation
                 return;
             }
 
-            table.ShowOrderButton(GetKoreanUIFont());
+            table.ShowOrderButton();
         }
 
         private IEnumerator KioskAutoOrder(RestaurantTable table)

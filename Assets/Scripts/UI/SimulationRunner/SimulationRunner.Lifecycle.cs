@@ -1,3 +1,4 @@
+using NodeSystem;
 using UnityEngine;
 using Unity.XR.CoreUtils;
 using Simulation.Compiler;
@@ -22,6 +23,11 @@ namespace Simulation
         /// </summary>
         private void Start()
         {
+            // 게임 글꼴(HiKR ExtraBold)을 시작할 때 한 번 정합니다. 시뮬레이션 글자와 새 창이 모두 이 글꼴로 만들어집니다.
+            // (예전에는 매 프레임 캔버스를 훑어 예전 글자를 TMP 로 덮어 그렸습니다. 2026-11-20 처음부터 TMP 로 만들도록 바꿈)
+            HudWindow.SetFont(simulationUIFont);
+            TMPUIRuntimeConverter.ConfigureFont(simulationUIFont);
+
             CreateEnvironment();
             RestaurantFloorColliderBuilder.EnsureRestaurantFloorColliders();
             SetupRestaurantChatter();
@@ -68,7 +74,6 @@ namespace Simulation
 
             CreateSubtitleUI();
             CreateWristMenu();
-            RefreshSimulationTMPUI();
 
             string json =
                 PlayerPrefs.GetString("SimulationData", "");

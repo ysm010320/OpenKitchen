@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit;
@@ -49,8 +50,8 @@ namespace Simulation
                 new Queue<(TableOrderData order, FoodOrderUnit unit)>();
         private readonly Dictionary<int, GameObject> tableOrderPanelObjects =
             new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, Text> tableOrderPanelTexts =
-            new Dictionary<int, Text>();
+        private readonly Dictionary<int, TextMeshProUGUI> tableOrderPanelTexts =
+            new Dictionary<int, TextMeshProUGUI>();
         private readonly Dictionary<int, Image> tableOrderPanelFills =
             new Dictionary<int, Image>();
         private readonly Dictionary<int, Image> tableOrderPanelBackgrounds =
@@ -638,14 +639,9 @@ namespace Simulation
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
 
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
+            TextMeshProUGUI text = CreateSimText(textObject, 32f, Color.black, TextAlignmentOptions.Center);
             text.text = $"집기  |  {tableId}번 테이블\n{menu}";
-            text.fontSize = 32;
-            text.fontStyle = FontStyle.Bold;
-            text.color = Color.black;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
+            text.fontStyle = FontStyles.Bold;
 
             // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 ReadyFoodItem 이 맡으므로
             // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
@@ -942,17 +938,10 @@ namespace Simulation
             textRect.anchorMax = new Vector2(0.96f, 0.96f);
             textRect.offsetMin = Vector2.zero;
             textRect.offsetMax = Vector2.zero;
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
-            text.fontSize = 32;
-            text.color = Color.white;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 12;
-            text.resizeTextMaxSize = 32;
+            TextMeshProUGUI text = CreateSimText(textObject, 32f, Color.white, TextAlignmentOptions.Center);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 12f;
+            text.fontSizeMax = 32f;
 
             tableOrderPanelObjects[tableId] = panel;
             tableOrderPanelTexts[tableId] = text;

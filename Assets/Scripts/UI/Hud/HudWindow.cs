@@ -22,6 +22,20 @@ namespace Simulation
 
         private const int CornerRadius = 24;
 
+        private static TMP_FontAsset hudFont;
+
+        /// <summary>
+        /// 게임 글꼴(2026-11-20 결정: HiKR ExtraBold). 새 디자인 창과 시뮬레이션 글자가 모두 이 글꼴을 씁니다.
+        /// 씬이 시작할 때 SetFont 로 정합니다(시뮬레이션: simulationUIFont, 결과 씬: 예전 결과 판의 글꼴).
+        /// 예전에는 TMPUIRuntimeConverter 가 매 프레임 글꼴을 다시 정해서, 창을 만든 시점에 따라 글꼴이 달랐습니다.
+        /// </summary>
+        public static TMP_FontAsset HudFont => hudFont != null ? hudFont : TMPUIRuntimeConverter.KoreanFont;
+
+        public static void SetFont(TMP_FontAsset font)
+        {
+            if (font != null) hudFont = font;
+        }
+
         private readonly List<KeyValuePair<Graphic, HudTheme.Role>> themed = new List<KeyValuePair<Graphic, HudTheme.Role>>();
         private Canvas canvas;
         private RectTransform content;
@@ -81,6 +95,12 @@ namespace Simulation
             IsdkCanvasInput.Attach(canvas, 16f, enablePoke: true);
         }
 
+        /// <summary>그림 없는 빈 묶음(페이지 등)을 붙입니다. 안에 다른 요소를 넣고 통째로 켜고 끌 때 씁니다.</summary>
+        public RectTransform AddGroup(RectTransform parent, Rect rectPixels, string groupName)
+        {
+            return NewChild(parent, groupName, rectPixels);
+        }
+
         /// <summary>왼쪽 위 기준 픽셀 위치로 둥근 면을 붙입니다.</summary>
         public Image AddImage(RectTransform parent, Rect rectPixels, HudTheme.Role role, int radius)
         {
@@ -108,13 +128,13 @@ namespace Simulation
         {
             RectTransform rect = NewChild(parent, "Text", rectPixels);
             TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = TMPUIRuntimeConverter.KoreanFont;
+            label.font = HudFont;
             label.text = text;
             label.fontSize = size;
             label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             label.alignment = alignment;
             label.raycastTarget = false;
-            label.enableWordWrapping = true;
+            label.textWrappingMode = TextWrappingModes.Normal;
             Track(label, role);
             return label;
         }
