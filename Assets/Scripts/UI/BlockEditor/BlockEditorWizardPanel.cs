@@ -265,7 +265,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
         populationResultText.fontSizeMax = 20f;
 
         selectionHintText = CreateText("SelectionHint", noteBox,
-            "※ 각 항목의 선택 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있습니다.", 20f,
+            "각 항목의 선택 버튼을 누르면 원본 블록의 설정 목록을 볼 수 있습니다.", 20f,
             WizardTheme.BlueDeep, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
         Stretch(selectionHintText.rectTransform, 18f, 12f, 4f, 4f);
 
@@ -299,7 +299,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     private void BuildStepper(RectTransform parent)
     {
         // 디자인 시스템(2026-11-23): 숫자 동그라미 + 선 대신, 같은 너비의 단계 탭 5칸.
-        // 지금 단계는 강조색 바탕, 지난 단계는 앞에 ✓, 남은 단계는 조용한 행 바탕.
+        // 지금 단계는 강조색 바탕, 지난 단계는 강조색 글자, 남은 단계는 조용한 행 바탕.
+        // (게임 글꼴 HiKR 에 ✓·※ 기호가 없어 네모로 보이므로 쓰지 않습니다.)
         RectTransform stepper = CreateRect("Stepper", parent);
         SetRect(stepper, new Vector2(0.04f, 0.772f), new Vector2(0.96f, 0.838f));
 
@@ -339,7 +340,7 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             bool current = i == step;
             Color fill = current ? WizardTheme.Blue : WizardTheme.Row;
             stepperDots[i].color = fill;
-            stepperLabels[i].text = (done ? "✓  " : $"{i + 1}  ") + StepperNames[i];
+            stepperLabels[i].text = $"{i + 1}  {StepperNames[i]}";
             stepperLabels[i].color = current ? WizardTheme.OnBlue : done ? WizardTheme.Number : WizardTheme.InkSub;
         }
     }
@@ -4009,6 +4010,10 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
     {
         Canvas canvas = GetComponentInParent<Canvas>(true);
         if (canvas == null) return;
+
+        // VR(WizardVrLayout)에서는 캔버스가 월드 공간이고 배율이 0.0008 처럼 아주 작습니다.
+        // 이때 1로 되돌리면 창이 수백 m 로 커지므로, 화면 캔버스일 때만 고칩니다(2026-11-23).
+        if (canvas.renderMode == RenderMode.WorldSpace) return;
 
         Transform canvasTransform = canvas.transform;
         if (canvasTransform.localScale.sqrMagnitude < 0.01f)
