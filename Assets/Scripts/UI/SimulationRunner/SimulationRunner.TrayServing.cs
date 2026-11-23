@@ -342,7 +342,7 @@ namespace Simulation
 
             lastTrayHintTime = Time.time;
             ShowSubtitle(message);
-            StartCoroutine(HideTrayHintLater(message, 2.5f));
+            StartCoroutine(HideTrayHintLater(message, PickupHintSeconds));
         }
 
         private IEnumerator HideTrayHintLater(string message, float delay)

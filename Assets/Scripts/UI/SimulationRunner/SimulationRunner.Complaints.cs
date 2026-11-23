@@ -222,6 +222,15 @@ namespace Simulation
                     panelT.position + panelT.right * ComplaintBubbleSideOffsetX,
                     panelT.rotation
                 );
+
+                // 패널이 플레이어 쪽으로 돌 때 오른쪽에 붙은 채 같이 돕니다(2026-11-23).
+                WorldBillboard follow = bubble.gameObject.AddComponent<WorldBillboard>();
+                follow.follow = panelT;
+                follow.followRight = ComplaintBubbleSideOffsetX;
+            }
+            else
+            {
+                bubble.gameObject.AddComponent<WorldBillboard>();
             }
             complaint.Bubble = bubble;
 

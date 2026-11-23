@@ -649,40 +649,16 @@ namespace Simulation
         /// </summary>
         private IEnumerator ShowQueueLeaveBubble(Transform guestTransform)
         {
-            GameObject canvasObject = new GameObject("GuestQueueLeaveBubble");
-            canvasObject.transform.SetParent(guestTransform, false);
-            canvasObject.transform.localPosition = new Vector3(0f, guestSubtitleLocalHeight, 0f);
-            canvasObject.transform.localScale = Vector3.one * 0.008f;
+            if (guestTransform == null) yield break;
 
-            Canvas canvas = canvasObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 200;
+            // 주문 말풍선과 같은 HUD 디자인으로 만들고, 뜨는 순간 한 번만 카메라 쪽으로 돌립니다(2026-11-23).
+            GuestBubbleUi bubble = BuildGuestBubble(guestTransform);
+            bubble.window.name = "GuestQueueLeaveBubble";
+            LayoutGuestBubble(bubble, "줄 서던 손님", "너무 오래 기다렸어요. 다음에 올게요.");
+            FaceCameraOnce(bubble.window.transform);
+            GameObject canvasObject = bubble.window.gameObject;
 
-            GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(canvasObject.transform, false);
-
-            TextMeshProUGUI text = CreateSimText(textObject, guestSubtitleFontSize, Color.yellow,
-                TextAlignmentOptions.Center);
-            text.text = "손님: 너무 오래 기다렸어요. 다음에 올게요.";
-
-            RectTransform textRect = text.rectTransform;
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.sizeDelta = new Vector2(600f, 200f);
-            textRect.anchoredPosition = Vector2.zero;
-
-            float endTime = Time.time + 3f;
-            while (Time.time < endTime && canvasObject != null)
-            {
-                Camera viewer = Camera.main;
-                if (viewer != null)
-                {
-                    canvasObject.transform.rotation = Quaternion.LookRotation(
-                        canvasObject.transform.position - viewer.transform.position);
-                }
-
-                yield return null;
-            }
+            yield return new WaitForSeconds(3f);
 
             if (canvasObject != null)
             {

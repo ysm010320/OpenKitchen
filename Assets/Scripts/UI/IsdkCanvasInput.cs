@@ -51,6 +51,9 @@ public static class IsdkCanvasInput
         // PointableCanvas 가 시작될 때 PointableCanvasModule 이 이미 있어야 등록됩니다.
         EnsurePointableModule();
 
+        // 레이 길이를 늘리는 IsdkRayInput 을 미리 만들어 둡니다(멀리 있는 월드 UI 까지 레이가 닿게, 2026-11-23).
+        _ = IsdkRayInput.IsAvailable;
+
         Rect rect = ((RectTransform)canvas.transform).rect;
         int layer = canvas.gameObject.layer;
 

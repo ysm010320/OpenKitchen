@@ -110,6 +110,46 @@ namespace Simulation
             }
 
             statusWindows.SetKiosk(kioskStatusRows);
+            UpdateKioskScreens();
+        }
+
+        /// <summary>
+        /// 테이블 키오스크 화면을 주문 상태에 맞춥니다(2026-11-23). 0.25초마다 불리고,
+        /// 화면 쪽은 값이 바뀐 테이블만 다시 그립니다.
+        /// - 빈 테이블: 대기 / 손님이 앉았는데 주문 전: 주문 중 / 주문 뒤: 주문 내역·합계·조리 상태
+        /// </summary>
+        private void UpdateKioskScreens()
+        {
+            foreach (KeyValuePair<int, RestaurantTable> pair in restaurantTables)
+            {
+                RestaurantTable table = pair.Value;
+                if (table == null) continue;
+
+                if (tableOrders.TryGetValue(pair.Key, out TableOrderData order) && order != null && !order.isFinished)
+                {
+                    int total = 0;
+                    foreach (FoodOrderUnit unit in order.units)
+                    {
+                        if (unit != null) total += unit.acceptedPrice;
+                    }
+
+                    table.SetKioskScreen(RestaurantTable.KioskScreenState.Ordered, order.BuildSummary(true), total,
+                        GetOrderStateIndex(order));
+                    continue;
+                }
+
+                bool seated = tableOccupancies.TryGetValue(pair.Key, out int occupants) && occupants > 0;
+                table.SetKioskScreen(seated ? RestaurantTable.KioskScreenState.Ordering : RestaurantTable.KioskScreenState.Idle,
+                    null, 0, -1);
+            }
+        }
+
+        /// <summary>0 조리 대기, 1 조리 중, 2 서빙 대기, 3 식사 중, 4 완료</summary>
+        private static int GetOrderStateIndex(TableOrderData order)
+        {
+            if (order.isFinished) return 4;
+            if (order.isReady) return order.isServed ? 3 : 2;
+            return order.isCooking ? 1 : 0;
         }
     }
 }

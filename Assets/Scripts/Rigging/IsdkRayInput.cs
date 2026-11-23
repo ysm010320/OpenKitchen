@@ -18,6 +18,9 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-1000)]
 public sealed class IsdkRayInput : MonoBehaviour
 {
+    /// <summary>레이가 닿는 최소 길이(m). 매장 홀 반대편 테이블의 주문 버튼까지 닿게 합니다.</summary>
+    private const float MinRayLength = 15f;
+
     private static IsdkRayInput instance;
     private static int missingRigSceneHandle = -1;
 
@@ -73,6 +76,10 @@ public sealed class IsdkRayInput : MonoBehaviour
     {
         foreach (RayInteractor interactor in rig.GetComponentsInChildren<RayInteractor>(true))
         {
+            // Meta 레이 기본 길이는 5m(손·컨트롤러 프리팹)라서, 테이블 위 주문 버튼·돌발상황 말풍선·음식 집기 버튼처럼
+            // 몇 m 떨어진 월드 UI 에는 레이가 닿지 않아 눌리지 않았습니다(2026-11-23). 홀 끝까지 닿게 늘립니다.
+            interactor.MaxRayLength = Mathf.Max(interactor.MaxRayLength, MinRayLength);
+
             ISelector selector = FindSelector(interactor);
             if (selector == null) continue;
 

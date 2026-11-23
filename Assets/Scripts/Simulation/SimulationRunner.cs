@@ -229,7 +229,6 @@ namespace Simulation
         /// </summary>
         private void Update()
         {
-            UpdateGuestCanvasRotation();
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
             UpdateServingTray();

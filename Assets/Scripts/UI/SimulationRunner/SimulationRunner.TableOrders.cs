@@ -31,10 +31,6 @@ namespace Simulation
         // 일반(돌발상황 미선정) 손님의 퇴장 기준 = 위자드에서 설정한 돌발상황 제한시간 + 이 값.
         private const float GeneralExitExtraSeconds = 30f;
         private const float DefaultComplaintTimeLimit = 30f;
-        private static readonly Color PanelNormalFillColor = new Color(1f, 0.55f, 0.12f, 1f);
-        private static readonly Color PanelNormalBackgroundColor = new Color(0.06f, 0.08f, 0.12f, 0.94f);
-        private static readonly Color PanelDelayedFillColor = new Color(0.85f, 0.16f, 0.16f, 1f);
-        private static readonly Color PanelDelayedBackgroundColor = new Color(0.3f, 0.05f, 0.05f, 0.94f);
         private static readonly Vector3[] KitchenReadyPlateLocalPositions =
         {
             new Vector3(3.201f, -0.277f, 1.711f),
@@ -50,12 +46,6 @@ namespace Simulation
                 new Queue<(TableOrderData order, FoodOrderUnit unit)>();
         private readonly Dictionary<int, GameObject> tableOrderPanelObjects =
             new Dictionary<int, GameObject>();
-        private readonly Dictionary<int, TextMeshProUGUI> tableOrderPanelTexts =
-            new Dictionary<int, TextMeshProUGUI>();
-        private readonly Dictionary<int, Image> tableOrderPanelFills =
-            new Dictionary<int, Image>();
-        private readonly Dictionary<int, Image> tableOrderPanelBackgrounds =
-            new Dictionary<int, Image>();
         // 상태 창(운영 현황·매출·키오스크 주문) 새 디자인(2026-11-19). 몸을 따라가는 창 3개
         private StatusWindows statusWindows;
         private readonly List<StatusWindows.TableRow> statusTableRows = new List<StatusWindows.TableRow>();
@@ -600,30 +590,51 @@ namespace Simulation
             FoodOrderUnit unit
         )
         {
-            GameObject canvasObject = new GameObject("FoodPickupButton");
+            // 1인칭 HUD 창과 같은 카드(2026-11-23): 테이블 번호 배지 + 메뉴 + 파란 "집기" 버튼.
+            // 예전 주황 카드(0.9m)는 옆 접시(약 0.47m 간격) 버튼과 겹쳐서 0.4m 폭으로 줄였습니다.
+            const float Width = 200f;
+            const float Height = 130f;
+            const float Pad = 12f;
+            HudWindow window = HudWindow.Create("FoodPickupButton", new Vector2(Width, Height));
+            window.SetMoveBarVisible(false);
+            window.Canvas.sortingOrder = 160;
+
+            GameObject canvasObject = window.gameObject;
             canvasObject.transform.SetParent(parent, false);
-            canvasObject.transform.localPosition = new Vector3(0f, 0.75f, 0f);
-            canvasObject.transform.localScale = Vector3.one * 0.0035f;
-
-            Canvas canvas = canvasObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 160;
-            canvasObject.AddComponent<GraphicRaycaster>();
+            canvasObject.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            canvasObject.transform.localScale = Vector3.one * 0.002f;
             canvasObject.AddComponent<TrackedDeviceGraphicRaycaster>();
-            RectTransform rect = canvasObject.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(260f, 110f);
 
-            Image image = canvasObject.AddComponent<Image>();
-            image.color = new Color(1f, 0.55f, 0.12f, 0.98f);
+            RectTransform content = window.Content;
+            Image surface = content.GetComponent<Image>();
 
+            Image badge = window.AddImage(content, new Rect(Pad, Pad, 64f, 28f), HudTheme.Role.InfoFill, 8);
+            window.AddText(badge.rectTransform, new Rect(0f, 0f, 64f, 28f), $"{tableId}번", 16f,
+                HudTheme.Role.OnInfo, TextAlignmentOptions.Center, true);
+
+            TextMeshProUGUI menuText = window.AddText(content, new Rect(Pad, 44f, Width - Pad * 2f, 32f), menu, 20f,
+                HudTheme.Role.Text, TextAlignmentOptions.MidlineLeft, true);
+            menuText.enableAutoSizing = true;
+            menuText.fontSizeMin = 12f;
+            menuText.fontSizeMax = 20f;
+            menuText.textWrappingMode = TextWrappingModes.NoWrap;
+            menuText.overflowMode = TextOverflowModes.Ellipsis;
+
+            Image pickStrip = window.AddImage(content, new Rect(Pad, 84f, Width - Pad * 2f, 34f),
+                HudTheme.Role.AccentFill, 12);
+            window.AddText(pickStrip.rectTransform, new Rect(0f, 0f, Width - Pad * 2f, 34f), "집기", 18f,
+                HudTheme.Role.OnAccent, TextAlignmentOptions.Center, true);
+
+            // 카드 어디를 눌러도 집기
             Button button = canvasObject.AddComponent<Button>();
-            button.targetGraphic = image;
+            button.targetGraphic = surface;
+            button.transition = Selectable.Transition.None;
             button.onClick.AddListener(() => PickupTableOrder(tableId, unit));
             button.onClick.AddListener(AudioManager.Instance.PlayButtonClick);
 
             BoxCollider collider = canvasObject.AddComponent<BoxCollider>();
             collider.isTrigger = true;
-            collider.size = new Vector3(260f, 110f, 18f);
+            collider.size = new Vector3(Width, Height + 28f, 18f);
 
             ReadyFoodItem pickup = canvasObject.AddComponent<ReadyFoodItem>();
             pickup.runner = this;
@@ -631,21 +642,14 @@ namespace Simulation
             pickup.unit = unit;
             canvasObject.AddComponent<FoodPickupButtonBillboard>();
 
-            GameObject textObject = new GameObject("Text");
-            textObject.transform.SetParent(canvasObject.transform, false);
-            RectTransform textRect = textObject.AddComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
+            // 예전처럼 기본 레이어(주방 패스스루 전환 코드가 필요하면 UI 레이어로 옮김), 주방 물건에 가려지지 않게.
+            WorldUiOverlay.SetLayerRecursive(canvasObject.transform, 0);
+            WorldUiOverlay.Apply(canvasObject);
 
-            TextMeshProUGUI text = CreateSimText(textObject, 32f, Color.black, TextAlignmentOptions.Center);
-            text.text = $"집기  |  {tableId}번 테이블\n{menu}";
-            text.fontStyle = FontStyles.Bold;
-
-            // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 ReadyFoodItem 이 맡으므로
-            // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
-            IsdkCanvasInput.Attach(canvas, 12f, enablePoke: false);
+            // 레이와 손가락 누르기 모두 Meta Interaction SDK 가 맡습니다(2026-11-23). 예전에는 손가락을
+            // ReadyFoodItem(충돌체)으로만 받아서 핸드트래킹으로 눌리지 않았습니다.
+            // 두 번 눌려도 같은 음식을 두 손에 집지 않게 PickupTableOrder 에서 막습니다.
+            IsdkCanvasInput.Attach(window.Canvas, 30f, enablePoke: true);
         }
 
         private void UpdateTableOrderPanels()
@@ -660,23 +664,29 @@ namespace Simulation
 
                 EnsureTableOrderPanel(order.tableId);
 
+                // 이 테이블 손님이 대사를 말하는 동안에는 패널을 숨겼다가, 대사가 끝나면 보여 줍니다(2026-11-23).
+                GameObject panelObject = tableOrderPanelObjects[order.tableId];
+                bool showPanel = order.tableId != CurrentSpeakingTableId;
+                if (panelObject.activeSelf != showPanel) panelObject.SetActive(showPanel);
+
+                // 상태: 0 조리 대기, 1 조리 중, 2 서빙 대기, 3 식사 중, 4 완료
                 float progress = Mathf.Clamp01(order.Progress);
-                string state = "조리 대기";
+                int state = 0;
 
                 if (order.isCooking)
                 {
-                    state = "조리 중";
+                    state = 1;
                 }
                 else if (order.isReady)
                 {
                     progress = 1f;
-                    state = order.isServed ? "식사 중" : "서빙 대기";
+                    state = order.isServed ? 3 : 2;
                 }
 
                 if (order.isFinished)
                 {
                     progress = 1f;
-                    state = "완료";
+                    state = 4;
                 }
 
                 // 메뉴 조리시간보다 10초 지나면 그라데이션으로 점점 빨갛게,
@@ -695,13 +705,8 @@ namespace Simulation
                         ? 0f
                         : Mathf.Clamp01((elapsedCookTime - delayStart) / generalLeaveWindow));
 
-                tableOrderPanelFills[order.tableId].fillAmount = progress;
-                tableOrderPanelFills[order.tableId].color =
-                    Color.Lerp(PanelNormalFillColor, PanelDelayedFillColor, delayRatio);
-                tableOrderPanelBackgrounds[order.tableId].color =
-                    Color.Lerp(PanelNormalBackgroundColor, PanelDelayedBackgroundColor, delayRatio);
-                tableOrderPanelTexts[order.tableId].text =
-                    $"{order.tableId}번 테이블\n{order.BuildSummary(true)}\n{state}  {Mathf.RoundToInt(progress * 100f)}%";
+                // 바뀐 값만 다시 그립니다(매 프레임 글자를 새로 만들지 않음, 2026-11-23).
+                RefreshTableOrderPanel(order, state, progress, delayRatio);
 
                 if (isDelayed && !order.delayDialogueShown)
                 {
@@ -725,17 +730,6 @@ namespace Simulation
                 {
                     order.incidentFailed = true;
                     StartCoroutine(HandleGeneralDelayExit(order));
-                }
-
-                GameObject panel = tableOrderPanelObjects[order.tableId];
-                if (Camera.main != null)
-                {
-                    Vector3 direction = panel.transform.position -
-                        Camera.main.transform.position;
-                    if (direction.sqrMagnitude > 0.001f)
-                    {
-                        panel.transform.rotation = Quaternion.LookRotation(direction);
-                    }
                 }
             }
         }
@@ -762,7 +756,7 @@ namespace Simulation
 
         private IEnumerator ShowServingFailureCaptionRoutine(int tableId)
         {
-            ShowSubtitle($"{tableId}번 테이블 서빙 실패");
+            ShowSubtitle($"{tableId}번 테이블 서빙 실패", SubtitleTone.Danger);
             yield return new WaitForSeconds(ServingFailureCaptionDuration);
             HideSubtitle();
         }
@@ -896,58 +890,8 @@ namespace Simulation
             statusWindows.SetRevenue(liveRevenueTotal, liveOrderedDishCount);
         }
 
-        private void EnsureTableOrderPanel(int tableId)
-        {
-            if (tableOrderPanelObjects.ContainsKey(tableId))
-            {
-                return;
-            }
-
-            GameObject panel = new GameObject($"TableStatusPanel_{tableId}");
-            panel.transform.SetParent(tables[tableId].transform, false);
-            panel.transform.localPosition = new Vector3(0f, 2.75f, 0f);
-            panel.transform.localScale = Vector3.one * 0.0035f;
-
-            Canvas canvas = panel.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 120;
-            RectTransform panelRect = panel.GetComponent<RectTransform>();
-            panelRect.sizeDelta = new Vector2(300f, 160f);
-
-            Image background = panel.AddComponent<Image>();
-            background.color = new Color(0.06f, 0.08f, 0.12f, 0.94f);
-            background.raycastTarget = false;
-
-            GameObject fillObject = new GameObject("ProgressFill");
-            fillObject.transform.SetParent(panel.transform, false);
-            RectTransform fillRect = fillObject.AddComponent<RectTransform>();
-            fillRect.anchorMin = new Vector2(0.05f, 0.06f);
-            fillRect.anchorMax = new Vector2(0.95f, 0.22f);
-            fillRect.offsetMin = Vector2.zero;
-            fillRect.offsetMax = Vector2.zero;
-            Image fill = fillObject.AddComponent<Image>();
-            fill.color = new Color(1f, 0.55f, 0.12f, 1f);
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.raycastTarget = false;
-
-            GameObject textObject = new GameObject("StatusText");
-            textObject.transform.SetParent(panel.transform, false);
-            RectTransform textRect = textObject.AddComponent<RectTransform>();
-            textRect.anchorMin = new Vector2(0.04f, 0.23f);
-            textRect.anchorMax = new Vector2(0.96f, 0.96f);
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-            TextMeshProUGUI text = CreateSimText(textObject, 32f, Color.white, TextAlignmentOptions.Center);
-            text.enableAutoSizing = true;
-            text.fontSizeMin = 12f;
-            text.fontSizeMax = 32f;
-
-            tableOrderPanelObjects[tableId] = panel;
-            tableOrderPanelTexts[tableId] = text;
-            tableOrderPanelFills[tableId] = fill;
-            tableOrderPanelBackgrounds[tableId] = background;
-        }
+        // 테이블 주문 현황 패널(EnsureTableOrderPanel / RefreshTableOrderPanel)은
+        // SimulationRunner.WorldLabels.cs 로 옮겼습니다(2026-11-23).
 
         private void UpdateHeldFoodTableContact()
         {
@@ -1012,6 +956,12 @@ namespace Simulation
                 return;
             }
 
+            // 이미 손에 든 음식이면 다시 집지 않습니다(레이·손가락·충돌체가 한 번에 같이 눌러도 한 번만).
+            if (rightHandFood.unit == unit || leftHandFood.unit == unit)
+            {
+                return;
+            }
+
             // 쟁반 서빙 모드: 손 대신 쟁반에 담습니다. (useServingTray 를 끄면 아래 기존 방식)
             if (TryLoadFoodOnTray(tableId, unit))
             {
@@ -1071,7 +1021,10 @@ namespace Simulation
             // 집어서 접시가 비는 순간 다음 완성 주문을 해당 접시에 채웁니다.
             FillNextWaitingReadyFood();
 
-            ShowSubtitle($"{unit.menuName}: {tableId}번 테이블 주문입니다.");
+            // 어느 테이블 음식인지 잠깐만 알려 주고 사라집니다(2026-11-23, 예전에는 서빙할 때까지 떠 있었음).
+            string pickupHint = $"{unit.menuName}: {tableId}번 테이블 주문입니다.";
+            ShowSubtitle(pickupHint);
+            StartCoroutine(HideTrayHintLater(pickupHint, PickupHintSeconds));
         }
 
         /// <summary>
@@ -1346,9 +1299,7 @@ namespace Simulation
             }
 
             tableOrderPanelObjects.Remove(tableId);
-            tableOrderPanelTexts.Remove(tableId);
-            tableOrderPanelFills.Remove(tableId);
-            tableOrderPanelBackgrounds.Remove(tableId);
+            tableOrderPanelUis.Remove(tableId);
             tableOrders.Remove(tableId);
 
             if (rightHandFood.orderTableId == tableId)
