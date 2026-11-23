@@ -265,7 +265,7 @@ public sealed class BlockEditorPopulationConnector : MonoBehaviour
             dropdown.captionText.transform.parent);
         placeholder.name = "Placeholder";
         placeholder.text = label;
-        placeholder.color = WizardSkin.InkSub;
+        placeholder.color = WizardTheme.InkSub;
         placeholder.raycastTarget = false;
         dropdown.placeholder = placeholder;
     }

@@ -157,6 +157,10 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
     private void Start()
     {
+        // 메뉴·재료 줄을 복제하기 전에 씬의 왼쪽·재료 패널을 지금 테마(밝게/어둡게) 색으로 칠합니다.
+        GameObject nodeCanvas = GameObject.Find("NodeCanvas");
+        if (nodeCanvas != null) WizardTheme.ApplyToScenePanels(nodeCanvas.transform);
+
         EnsureIngredientApiClient();
         EnsureAllMenuNameFields();
         FindAndBindUI();
@@ -708,9 +712,9 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         rect.sizeDelta = new Vector2(MenuRowDeleteButtonSize, MenuRowDeleteButtonSize);
 
         Image image = buttonObject.GetComponent<Image>();
-        image.color = WizardSkin.Surface;
+        image.color = WizardTheme.Surface;
         WizardSkin.MakeRounded(image, 6);
-        WizardSkin.AddBorder(rect, WizardSkin.Red, 6);
+        WizardSkin.AddBorder(rect, WizardTheme.Red, 6);
         Button button = buttonObject.GetComponent<Button>();
         button.targetGraphic = image;
         WizardSkin.TintTransition(button);
@@ -724,7 +728,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         icon.sizeDelta = new Vector2(26f, 26f);
         Image iconImage = iconObject.GetComponent<Image>();
         iconImage.sprite = TrashIconSprite();
-        iconImage.color = WizardSkin.Red;
+        iconImage.color = WizardTheme.Red;
         iconImage.raycastTarget = false;
         return rect;
     }
@@ -2426,7 +2430,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         rect.offsetMax = new Vector2(anchorMaxX >= 1f ? 0f : -4f, 0f);
 
         Image image = obj.GetComponent<Image>();
-        image.color = WizardSkin.Field;
+        image.color = WizardTheme.Field;
         WizardSkin.MakeRounded(image, 8);
 
         Button button = obj.GetComponent<Button>();
@@ -2443,7 +2447,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         TextMeshProUGUI label = labelObject.AddComponent<TextMeshProUGUI>();
         label.text = caption;
         label.alignment = TextAlignmentOptions.Center;
-        label.color = WizardSkin.Ink;
+        label.color = WizardTheme.Ink;
         label.raycastTarget = false;
         ApplyPanelFont(bar.parent, label, 16f);
         return button;
@@ -2464,14 +2468,14 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         TextMeshProUGUI title = CreateIngredPageText(panel, page.transform, "FoodCostRatioTitle", "원가율");
         PlaceTop(title.rectTransform, 0f, 22f);
         title.fontSize = 15f;
-        title.color = WizardSkin.InkSub;
+        title.color = WizardTheme.InkSub;
         title.alignment = TextAlignmentOptions.Center;
 
         TextMeshProUGUI value = CreateIngredPageText(panel, page.transform, FoodCostRatioValueName, "30%");
         PlaceTop(value.rectTransform, 26f, 36f);
         value.fontSize = 28f;
         value.fontStyle = FontStyles.Bold;
-        value.color = WizardSkin.Ink;
+        value.color = WizardTheme.Ink;
         value.alignment = TextAlignmentOptions.Center;
 
         CreateFoodCostRatioSlider(page.transform);
@@ -2479,7 +2483,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         TextMeshProUGUI reasonHeading = CreateIngredPageText(panel, page.transform, "FoodCostRatioReasonHeading", "알림");
         PlaceTop(reasonHeading.rectTransform, 112f, 22f);
         reasonHeading.fontSize = 15f;
-        reasonHeading.color = WizardSkin.InkSub;
+        reasonHeading.color = WizardTheme.InkSub;
         reasonHeading.alignment = TextAlignmentOptions.MidlineLeft;
 
         CreateIngredAlertList(page.transform);
@@ -2495,14 +2499,14 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         RectTransform sliderRect = sliderObject.GetComponent<RectTransform>();
         PlaceTop(sliderRect, 72f, 28f);
 
-        Image background = CreateSliderGraphic(sliderObject.transform, "Background", WizardSkin.Field, 6);
+        Image background = CreateSliderGraphic(sliderObject.transform, "Background", WizardTheme.Field, 6);
         Stretch(background.rectTransform, 0f, 0f, 8f, 8f);
 
         GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(sliderObject.transform, false);
         Stretch(fillArea.GetComponent<RectTransform>(), 0f, 0f, 8f, 8f);
 
-        Image fill = CreateSliderGraphic(fillArea.transform, "Fill", WizardSkin.Blue, 6);
+        Image fill = CreateSliderGraphic(fillArea.transform, "Fill", WizardTheme.Blue, 6);
         RectTransform fillRect = fill.rectTransform;
         fillRect.anchorMin = Vector2.zero;
         fillRect.anchorMax = new Vector2(0f, 1f);
@@ -2636,7 +2640,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             {
                 if (string.IsNullOrWhiteSpace(text))
                     continue;
-                CreateAlertRow(panel, list, FoodCostRatioAlertRowName, WizardSkin.Blue, text.Trim());
+                CreateAlertRow(panel, list, FoodCostRatioAlertRowName, WizardTheme.Blue, text.Trim());
             }
         }
 
@@ -2664,7 +2668,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             string recommendedText = FormatWon(recommended);
             string text = "<b>" + costText + " ÷ " + percent + "% = " + recommendedText + "</b>\n" +
                 "현재 계산된 값은 " + recommendedText + "입니다. " + recommendedText + " 이상을 추천합니다.";
-            Transform row = CreateAlertRow(panel, list, PriceAlertRowName, WizardSkin.Red, text);
+            Transform row = CreateAlertRow(panel, list, PriceAlertRowName, WizardTheme.Red, text);
             row.SetAsFirstSibling();
         }
 
@@ -2770,7 +2774,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         ApplyPanelFont(panel, mark, 14f);
         mark.fontStyle = FontStyles.Bold;
 
-        measure.color = WizardSkin.Ink;
+        measure.color = WizardTheme.Ink;
         measure.alignment = TextAlignmentOptions.TopLeft;
         measure.textWrappingMode = TextWrappingModes.Normal;
         measure.overflowMode = TextOverflowModes.Overflow;
@@ -2851,11 +2855,11 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         Image image = tab.GetComponent<Image>();
         if (image != null)
-            image.color = selected ? WizardSkin.Blue : WizardSkin.Field;
+            image.color = selected ? WizardTheme.Blue : WizardTheme.Field;
 
         TextMeshProUGUI label = tab.GetComponentInChildren<TextMeshProUGUI>(true);
         if (label != null)
-            label.color = selected ? Color.white : WizardSkin.Ink;
+            label.color = selected ? WizardTheme.OnBlue : WizardTheme.Ink;
     }
 
     private static TextMeshProUGUI CreateIngredPageText(
@@ -3467,7 +3471,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         IgnoreUiLayout(obj);
 
         Image image = obj.GetComponent<Image>();
-        image.color = WizardSkin.Field;
+        image.color = WizardTheme.Field;
         WizardSkin.MakeRounded(image, 8);
 
         Button button = obj.GetComponent<Button>();
@@ -3520,7 +3524,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         TextMeshProUGUI emptyLabel = emptyObject.AddComponent<TextMeshProUGUI>();
         emptyLabel.text = "지운 메뉴나 재료가 없어요.";
         emptyLabel.alignment = TextAlignmentOptions.Center;
-        emptyLabel.color = WizardSkin.InkSub;
+        emptyLabel.color = WizardTheme.InkSub;
         emptyLabel.raycastTarget = false;
         ApplyMenuFont(emptyLabel, 16f);
         menuArchiveEmpty = emptyObject;
@@ -3712,7 +3716,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         // 재료 기록은 어느 메뉴에서 지웠는지 이름 옆에 흐리게 붙인다.
         string owner = isIngredient && entry.ownerMenu != null ? entry.ownerMenu.Trim() : string.Empty;
         string nameText = isIngredient && owner.Length > 0
-            ? $"{entryName}  <color=#{ColorUtility.ToHtmlStringRGB(WizardSkin.Mute)}>{owner}</color>"
+            ? $"{entryName}  <color=#{ColorUtility.ToHtmlStringRGB(WizardTheme.Mute)}>{owner}</color>"
             : entryName;
         TextMeshProUGUI nameLabel = CreateArchiveLabel(row.transform, "Name", nameText, TextAlignmentOptions.MidlineLeft);
         LayoutElement nameElement = nameLabel.gameObject.AddComponent<LayoutElement>();
@@ -3742,7 +3746,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         buttonLayout.minWidth = 64f;
 
         Image image = buttonObject.GetComponent<Image>();
-        image.color = WizardSkin.Field;
+        image.color = WizardTheme.Field;
         WizardSkin.MakeRounded(image, 8);
 
         Button button = buttonObject.GetComponent<Button>();
@@ -3778,7 +3782,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         tagLayout.flexibleWidth = 0f;
 
         Image tagImage = tag.GetComponent<Image>();
-        tagImage.color = isIngredient ? (Color)ArchiveIngredientTagColor : WizardSkin.Blue;
+        tagImage.color = isIngredient ? (Color)ArchiveIngredientTagColor : WizardTheme.Blue;
         tagImage.raycastTarget = false;
         WizardSkin.MakeRounded(tagImage, 6);
 
@@ -3802,7 +3806,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         TextMeshProUGUI label = obj.AddComponent<TextMeshProUGUI>();
         label.text = text;
         label.alignment = alignment;
-        label.color = WizardSkin.Ink;
+        label.color = WizardTheme.Ink;
         label.raycastTarget = false;
         ApplyMenuFont(label, 16f);
         return label;
