@@ -648,8 +648,52 @@ public class MainMenuManager : MonoBehaviour
         SetListRect(closeLabel.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         closeLabel.raycastTarget = false;
 
+        // 화면 모드(2026-11-23): 위저드·시뮬레이션·결과 보고서 창을 밝게/어둡게 중 무엇으로 열지 고릅니다.
+        // 시뮬레이션 설정 창과 같은 저장값(HudTheme)을 씁니다. 메인메뉴 화면 자체는 밝은 그대로입니다.
+        TMP_Text modeLabel = NewListText(
+            "ThemeLabel", card, font, "화면 모드", 22f, WizardSkin.Ink, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+        SetListRect(modeLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(32f, -28f), new Vector2(0f, 28f));
+        Image lightImage = CreateThemeButton(card, font, "밝게", new Vector2(-216f, -28f), new Vector2(-124f, 28f), false);
+        Image darkImage = CreateThemeButton(card, font, "어둡게", new Vector2(-116f, -28f), new Vector2(-24f, 28f), true);
+
+        void PaintThemeButtons()
+        {
+            bool dark = Simulation.HudTheme.IsDark;
+            PaintThemeButton(lightImage, !dark);
+            PaintThemeButton(darkImage, dark);
+        }
+
+        lightImage.GetComponent<Button>().onClick.AddListener(() => { Simulation.HudTheme.IsDark = false; PaintThemeButtons(); });
+        darkImage.GetComponent<Button>().onClick.AddListener(() => { Simulation.HudTheme.IsDark = true; PaintThemeButtons(); });
+        PaintThemeButtons();
+
         root.gameObject.SetActive(false);
         return root.gameObject;
+    }
+
+    private static Image CreateThemeButton(RectTransform card, TMP_FontAsset font, string text,
+        Vector2 offsetMin, Vector2 offsetMax, bool dark)
+    {
+        RectTransform rect = NewListRect(dark ? "ThemeDark" : "ThemeLight", card);
+        SetListRect(rect, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), offsetMin, offsetMax);
+        Image image = rect.gameObject.AddComponent<Image>();
+        WizardSkin.MakeRounded(image, 8);
+        Button button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        WizardSkin.TintTransition(button);
+        AudioManager.BindButtonClick(button);
+        TMP_Text label = NewListText("Label", rect, font, text, 20f, WizardSkin.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
+        SetListRect(label.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        label.raycastTarget = false;
+        return image;
+    }
+
+    private static void PaintThemeButton(Image image, bool selected)
+    {
+        image.color = selected ? (Color)WizardSkin.Blue : WizardSkin.Field;
+        TMP_Text label = image.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.color = selected ? Color.white : (Color)WizardSkin.Ink;
     }
 
     private void HandleNewGame()
