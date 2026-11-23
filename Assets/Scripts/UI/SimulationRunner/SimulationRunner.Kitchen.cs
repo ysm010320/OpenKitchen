@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -111,14 +112,7 @@ namespace Simulation
                     false
                 );
 
-                Text st =
-                    signText.AddComponent<Text>();
-
-                st.font = GetKoreanUIFont();
-                st.fontSize = 40;
-                st.color = Color.yellow;
-                st.alignment =
-                    TextAnchor.MiddleCenter;
+                CreateSimText(signText, 40f, Color.yellow, TextAlignmentOptions.Center);
 
                 RectTransform stRect =
                     signText.GetComponent<RectTransform>();
@@ -318,16 +312,8 @@ namespace Simulation
                 false
             );
 
-            Text bringFoodBtnText =
-                textObj.AddComponent<Text>();
-
-            bringFoodBtnText.font =
-                GetKoreanUIFont();
-
-            bringFoodBtnText.fontSize = 40;
-            bringFoodBtnText.color = Color.white;
-            bringFoodBtnText.alignment =
-                TextAnchor.MiddleCenter;
+            TextMeshProUGUI bringFoodBtnText =
+                CreateSimText(textObj, 40f, Color.white, TextAlignmentOptions.Center);
 
             bringFoodBtnText.text =
                 "음식 가져오기";

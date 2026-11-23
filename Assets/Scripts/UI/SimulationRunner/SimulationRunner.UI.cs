@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -19,36 +20,19 @@ namespace Simulation
     public partial class SimulationRunner
     {
         /// <summary>
-        /// 운영체제에 설치된 한글 폰트를 생성
-        /// 한글 폰트를 찾지 못하면 Unity 기본 폰트를 사용
+        /// 시뮬레이션 글자를 게임 글꼴(HiKR ExtraBold, HudWindow.HudFont)의 TMP 로 만듭니다(2026-11-20).
+        /// 예전에는 OS 글꼴로 만든 Text 를 매 프레임 TMP 로 덮어 그렸습니다(RefreshSimulationTMPUI, 지움).
         /// </summary>
-        private Font GetKoreanUIFont()
+        private static TextMeshProUGUI CreateSimText(GameObject target, float fontSize, Color color,
+            TextAlignmentOptions alignment)
         {
-            Font font = Font.CreateDynamicFontFromOSFont(
-                new string[]
-                {
-                    "Malgun Gothic",
-                    "맑은 고딕",
-                    "Noto Sans CJK KR",
-                    "Noto Sans KR",
-                    "Arial Unicode MS"
-                },
-                50
-            );
-
-            if (font == null)
-            {
-                Debug.LogWarning(
-                    "한글 OS 폰트를 찾지 못했습니다."
-                );
-
-                font =
-                    Resources.GetBuiltinResource<Font>(
-                        "LegacyRuntime.ttf"
-                    );
-            }
-
-            return font;
+            TextMeshProUGUI text = target.AddComponent<TextMeshProUGUI>();
+            text.font = HudWindow.HudFont;
+            text.fontSize = fontSize;
+            text.color = color;
+            text.alignment = alignment;
+            text.raycastTarget = false;
+            return text;
         }
 
         /// <summary>
@@ -113,33 +97,10 @@ namespace Simulation
                 false
             );
 
-            guestSubtitleText =
-                textObj.AddComponent<Text>();
-
-            guestSubtitleText.font =
-                GetKoreanUIFont();
-
-            guestSubtitleText.fontSize = guestSubtitleFontSize;
-            guestSubtitleText.alignment =
-                TextAnchor.MiddleCenter;
-
-            // 문장이 길면 화면 폭을 넘어가 좌우로 잘려 보였던 문제.
-            // 고정 폭 안에서 줄바꿈되도록 바꾼다.
-            guestSubtitleText.horizontalOverflow =
-                HorizontalWrapMode.Wrap;
-
-            guestSubtitleText.verticalOverflow =
-                VerticalWrapMode.Overflow;
-
-            guestSubtitleText.color = Color.green;
-            guestSubtitleText.supportRichText = true;
-
-            Outline outline =
-                textObj.AddComponent<Outline>();
-
-            outline.effectColor = Color.black;
-            outline.effectDistance =
-                new Vector2(2, -2);
+            // 고정 폭 안에서 줄바꿈합니다(문장이 길면 좌우로 잘려 보였던 문제).
+            guestSubtitleText = CreateSimText(textObj, guestSubtitleFontSize, Color.green,
+                TextAlignmentOptions.Center);
+            guestSubtitleText.richText = true;
 
             RectTransform textRect =
                 textObj.GetComponent<RectTransform>();
@@ -234,31 +195,8 @@ namespace Simulation
                 false
             );
 
-            subtitleText =
-                textObj.AddComponent<Text>();
-
-            subtitleText.font =
-                GetKoreanUIFont();
-
-            subtitleText.fontSize = 32;
-            subtitleText.alignment =
-                TextAnchor.MiddleCenter;
-
-            subtitleText.horizontalOverflow =
-                HorizontalWrapMode.Wrap;
-
-            subtitleText.verticalOverflow =
-                VerticalWrapMode.Overflow;
-
-            subtitleText.color = Color.yellow;
-            subtitleText.supportRichText = true;
-
-            Outline outline =
-                textObj.AddComponent<Outline>();
-
-            outline.effectColor = Color.black;
-            outline.effectDistance =
-                new Vector2(2, -2);
+            subtitleText = CreateSimText(textObj, 32f, Color.yellow, TextAlignmentOptions.Center);
+            subtitleText.richText = true;
 
             RectTransform textRect =
                 textObj.GetComponent<RectTransform>();

@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using TMPro;
+using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 using System.Collections;
@@ -12,9 +13,9 @@ namespace Simulation
     public sealed class ComplaintBubble : MonoBehaviour
     {
         [Header("기존 말풍선 UI")]
-        [SerializeField] private Text messageText;
-        [SerializeField] private Text timerText;
-        [SerializeField] private Text stateText;
+        [SerializeField] private TextMeshProUGUI messageText;
+        [SerializeField] private TextMeshProUGUI timerText;
+        [SerializeField] private TextMeshProUGUI stateText;
         [SerializeField] private Button touchButton;
 
         [Header("테이블 현황 패널 기준 위치")]
@@ -28,7 +29,6 @@ namespace Simulation
 
         public static ComplaintBubble CreateRuntime(Transform parent)
         {
-            Font font = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 32);
             GameObject root = new GameObject("RuntimeComplaintBubble");
             root.transform.SetParent(parent, false);
             root.transform.localScale = Vector3.one * 0.0035f;
@@ -52,11 +52,11 @@ namespace Simulation
             touchCollider.isTrigger = true;
             touchCollider.size = new Vector3(240f, 130f, 20f);
 
-            Text message = CreateRuntimeText(root.transform, "Message", font,
+            TextMeshProUGUI message = CreateRuntimeText(root.transform, "Message",
                 new Vector2(0.04f, 0.43f), new Vector2(0.96f, 0.94f), 20);
-            Text timer = CreateRuntimeText(root.transform, "Timer", font,
+            TextMeshProUGUI timer = CreateRuntimeText(root.transform, "Timer",
                 new Vector2(0.05f, 0.08f), new Vector2(0.35f, 0.4f), 18);
-            Text state = CreateRuntimeText(root.transform, "State", font,
+            TextMeshProUGUI state = CreateRuntimeText(root.transform, "State",
                 new Vector2(0.36f, 0.08f), new Vector2(0.95f, 0.4f), 16);
 
             ComplaintBubble bubble = root.AddComponent<ComplaintBubble>();
@@ -73,8 +73,8 @@ namespace Simulation
             return bubble;
         }
 
-        private static Text CreateRuntimeText(
-            Transform parent, string objectName, Font font,
+        private static TextMeshProUGUI CreateRuntimeText(
+            Transform parent, string objectName,
             Vector2 anchorMin, Vector2 anchorMax, int fontSize)
         {
             GameObject textObject = new GameObject(objectName);
@@ -84,17 +84,15 @@ namespace Simulation
             rect.anchorMax = anchorMax;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
-            Text text = textObject.AddComponent<Text>();
-            text.font = font;
+            TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
+            text.font = HudWindow.HudFont;
             text.fontSize = fontSize;
             text.color = Color.black;
-            text.alignment = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Truncate;
-            text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 10;
-            text.resizeTextMaxSize = fontSize;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 10f;
+            text.fontSizeMax = fontSize;
             return text;
         }
 
