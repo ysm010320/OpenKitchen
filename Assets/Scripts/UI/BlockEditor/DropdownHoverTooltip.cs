@@ -95,7 +95,7 @@ internal static class DropdownHoverTooltip
         labelRect.offsetMax = Vector2.zero;
 
         label = labelObject.GetComponent<TextMeshProUGUI>();
-        label.color = WizardSkin.Ink;
+        label.color = WizardTheme.Ink;
         label.alignment = TextAlignmentOptions.Center;
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.raycastTarget = false;

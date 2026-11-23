@@ -77,11 +77,18 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         return SceneManager.GetActiveScene().name == "MainMenu";
     }
 
-    /// <summary>메인메뉴와 위저드는 PC 화면 전용이라 XR을 쓰지 않습니다.</summary>
+    /// <summary>
+    /// 메인메뉴는 PC 화면 전용이라 XR을 쓰지 않습니다.
+    /// 위저드(설정 화면)는 2026-11-23부터 헤드셋이 있으면 VR(공간 창 두 개, WizardVrLayout), 없으면 PC 화면입니다.
+    /// </summary>
     private static bool IsDesktopScene()
     {
-        string sceneName = SceneManager.GetActiveScene().name;
-        return sceneName == "MainMenu" || sceneName == "BlockEditorWizard";
+        return SceneManager.GetActiveScene().name == "MainMenu";
+    }
+
+    private static bool IsWizardScene()
+    {
+        return SceneManager.GetActiveScene().name == "BlockEditorWizard";
     }
 
     private static void StopXrIfDesktopScene()
@@ -294,6 +301,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
                 rect.position - xrCamera.transform.position,
                 Vector3.up
             );
+        }
+
+        // 위저드: 헤드셋이 켜져 있으면 화면 전체 캔버스를 공간 창 두 개로 나눠 띄웁니다(Meta 리그라 위 XROrigin 경로를 타지 않음).
+        if (IsWizardScene() && XRSettings.isDeviceActive)
+        {
+            WizardVrLayout.Apply();
         }
     }
 

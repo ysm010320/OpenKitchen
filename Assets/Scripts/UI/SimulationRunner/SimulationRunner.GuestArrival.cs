@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -660,18 +661,9 @@ namespace Simulation
             GameObject textObject = new GameObject("Text");
             textObject.transform.SetParent(canvasObject.transform, false);
 
-            Text text = textObject.AddComponent<Text>();
-            text.font = GetKoreanUIFont();
-            text.fontSize = guestSubtitleFontSize;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.color = Color.yellow;
+            TextMeshProUGUI text = CreateSimText(textObject, guestSubtitleFontSize, Color.yellow,
+                TextAlignmentOptions.Center);
             text.text = "손님: 너무 오래 기다렸어요. 다음에 올게요.";
-
-            Outline outline = textObject.AddComponent<Outline>();
-            outline.effectColor = Color.black;
-            outline.effectDistance = new Vector2(2f, -2f);
 
             RectTransform textRect = text.rectTransform;
             textRect.anchorMin = Vector2.zero;

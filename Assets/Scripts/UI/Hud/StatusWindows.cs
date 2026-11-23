@@ -12,7 +12,7 @@ namespace Simulation
     ///   몸을 크게 돌리거나 자리를 옮기면 천천히 다시 앞으로 옵니다. 시야를 계속 가리지 않습니다.
     /// - 창 높이는 내용(테이블 줄 수)에 맞춰 바뀝니다. 줄은 미리 만들어 두고 켜고 끄기만 합니다.
     /// - 캔버스 이름은 예전과 같아(SimulationDashboard 등) HeadLockedUiToggle(X 버튼·H 키·왼손 메뉴 제스처)로 켜고 끕니다.
-    /// - 주방(전체 패스스루) 안에서는 왼쪽 자리를 주방 주문 내역이 쓰므로 운영 현황·키오스크 주문을 숨깁니다.
+    /// - 주방(전체 패스스루) 안에서는 왼쪽 자리를 주방 주문 내역판(AttachKitchenBoard)이 쓰고, 운영 현황·키오스크 주문을 숨깁니다.
     /// 값은 SimulationRunner 가 SetOperation / SetRevenue / SetKiosk 로 넣습니다.
     /// </summary>
     public sealed class StatusWindows : MonoBehaviour
@@ -92,6 +92,7 @@ namespace Simulation
         private TextMeshProUGUI revenueDishes;
 
         private HudWindow kiosk;
+        private HudWindow kitchenBoard;
         private Image kioskChip;
         private TextMeshProUGUI kioskChipText;
         private readonly List<KioskRowUi> kioskRows = new List<KioskRowUi>();
@@ -197,6 +198,12 @@ namespace Simulation
             kiosk.SetHeight(y - RowGap + Pad);
         }
 
+        /// <summary>주방 주문 내역판도 같은 몸 따라가기 기준으로 놓습니다(주방 안에서 운영 현황 자리).</summary>
+        public void AttachKitchenBoard(HudWindow board)
+        {
+            kitchenBoard = board;
+        }
+
         /// <summary>주방(전체 패스스루) 안에서는 왼쪽 창(운영 현황·키오스크 주문)을 숨깁니다.</summary>
         public void SetKitchenView(bool inKitchen)
         {
@@ -272,6 +279,8 @@ namespace Simulation
                 ? TopHeight - operation.Content.sizeDelta.y * Scale - StackGap
                 : TopHeight;
             Place(kiosk, rigRoot, -SideAngle, kioskTop);
+            if (kitchenBoard != null && kitchenBoard.gameObject.activeSelf)
+                Place(kitchenBoard, rigRoot, -SideAngle, TopHeight);
         }
 
         /// <summary>기준 머리 둘레(Distance)에서 좌우 angle 만큼 돌린 자리에, 위쪽이 top 높이가 되게 놓습니다.</summary>
