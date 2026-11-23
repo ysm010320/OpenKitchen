@@ -569,6 +569,17 @@ public class MainMenuManager : MonoBehaviour
 
         Transform footer = buttonNewGame.transform.parent;
         Transform existing = footer != null ? footer.Find("Button_Settings") : null;
+        // 설정 버튼은 지금 위쪽 머리말(Header)에 있어 새로 만들기 버튼 줄에서는 찾지 못합니다(2026-11-23 확인).
+        // 메인메뉴 패널 전체에서 이름으로 찾습니다.
+        if (existing == null)
+        {
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name != "Button_Settings") continue;
+                existing = child;
+                break;
+            }
+        }
         if (existing == null)
             return;
 
@@ -621,11 +632,11 @@ public class MainMenuManager : MonoBehaviour
         RectTransform card = NewListRect("Card", root);
         card.anchorMin = new Vector2(0.5f, 0.5f);
         card.anchorMax = new Vector2(0.5f, 0.5f);
-        card.sizeDelta = new Vector2(480f, 280f);
+        card.sizeDelta = new Vector2(480f, 220f);
         Image cardImage = card.gameObject.AddComponent<Image>();
         cardImage.color = WizardSkin.Surface;
         WizardSkin.MakeRounded(cardImage, 12);
-        WizardSkin.SoftShadow(card.gameObject);
+        // 그림자(Shadow)는 월드 캔버스에서 카드 양옆에 가는 세로줄로 보여서 쓰지 않습니다(2026-11-23).
 
         TMP_Text title = NewListText(
             "Title", card, font, "설정", 28f, WizardSkin.Ink, FontStyles.Bold, TextAlignmentOptions.Center);
@@ -644,7 +655,8 @@ public class MainMenuManager : MonoBehaviour
         closeButton.onClick.AddListener(CloseSettingsPanel);
         AudioManager.BindButtonClick(closeButton);
         TMP_Text closeLabel = NewListText(
-            "Label", close, font, "×", 28f, WizardSkin.Ink, FontStyles.Normal, TextAlignmentOptions.Center);
+            // 글자 칸(40)이 글자 크기의 약 1.45배보다 낮으면 TMP 가 줄을 통째로 숨겨 ×가 안 보입니다. 24로 둡니다.
+            "Label", close, font, "×", 24f, WizardSkin.Ink, FontStyles.Normal, TextAlignmentOptions.Center);
         SetListRect(closeLabel.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         closeLabel.raycastTarget = false;
 
@@ -653,9 +665,9 @@ public class MainMenuManager : MonoBehaviour
         TMP_Text modeLabel = NewListText(
             "ThemeLabel", card, font, "화면 모드", 22f, WizardSkin.Ink, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
         SetListRect(modeLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(32f, -28f), new Vector2(0f, 28f));
-        Image lightImage = CreateThemeButton(card, font, "밝게", new Vector2(-216f, -28f), new Vector2(-124f, 28f), false);
-        Image darkImage = CreateThemeButton(card, font, "어둡게", new Vector2(-116f, -28f), new Vector2(-24f, 28f), true);
+            new Vector2(32f, -48f), new Vector2(0f, 8f));
+        Image lightImage = CreateThemeButton(card, font, "밝게", new Vector2(-216f, -48f), new Vector2(-124f, 8f), false);
+        Image darkImage = CreateThemeButton(card, font, "어둡게", new Vector2(-116f, -48f), new Vector2(-24f, 8f), true);
 
         void PaintThemeButtons()
         {
