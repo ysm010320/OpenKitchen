@@ -243,6 +243,9 @@ Meta 기본: 손바닥을 내 쪽으로 뒤집고 엄지·검지 핀치 → 왼�
 - [ ] 소상공인365나 원본 데이터에 업소별 매출 구간이나 분포가 있는지 (있으면 임의 값 대신 사용)
 - [ ] 서버에서 업종별 지역 순위를 함께 내려줄 수 있는지 (예: 대전 백반 중 상위 20% 동네)
 
+## 최종 확인
+- [ ] 전시회용 시연 영상 찍어 두기
+
 ## 확인이 남은 시험
 - [ ] 가게 수준 % 값 결정 (지금 60%·150%는 근거 없는 임시값)
 - [ ] 시간대 버튼(아침·점심 등) + `시간대별 자동` 조합
@@ -297,6 +300,8 @@ Meta 기본: 손바닥을 내 쪽으로 뒤집고 엄지·검지 핀치 → 왼�
 - [ ] 안드로이드(퀘스트 단독 실행) 빌드 (2026-11-17 확인)
   - 이미 된 것: Android 빌드 모듈, OpenXR(Android), IL2CPP·ARM64, Vulkan, 손 추적·패스스루 사용 설정(`OculusProjectConfig`), `ApiConfig.txt` apiKey 비어 있음
   - [ ] 메인메뉴·위저드 VR화: 지금 `HybridVRUIBootstrap`이 두 씬에서 XR을 끄고 모니터 화면 UI로 보여 줌 → 퀘스트 단독에서는 아무것도 안 보임. 공간 패널(월드 캔버스) + Meta 레이 입력(`IsdkCanvasInput`)으로 바꾸기 (위 줄과 같은 작업)
+    - 배경 (2026-11-23 결정): 설정 화면(위저드) 뒤 공간은 결과 화면과 같은 배경. 메인메뉴는 인트로부터 로딩 화면처럼 검은 배경 → 인트로가 끝나자마자 검은 배경이 페이드아웃되며 결과 화면과 같은 배경이 드러남. 메뉴 창을 중심으로 바깥쪽으로 안개가 걷히듯 서서히
+    - 안드로이드 빌드용이라 최적화 고려해서 제작 (무거운 후처리·전체 화면 반투명 겹치기 대신 가벼운 방식)
   - [ ] 한글 글꼴: PC 글꼴 "맑은 고딕"을 실행 중에 불러오는 곳(`CreateDynamicFontFromOSFont`)이 퀘스트에 없어 글자가 깨질 수 있음 → 프로젝트의 Noto Sans KR로 교체. 8곳: `HeadLockedUiToggle`, `ComplaintBubble`, `SimulationRunner.UI`, `BlockNode.InputUI`(2곳), `GuestArrivalBlock`, `TMPUIRuntimeConverter`
   - [ ] 위저드 글자 입력용 퀘스트 시스템 키보드 켜기 (`OculusProjectConfig.requiresSystemKeyboard` 지금 0)
   - [ ] 안드로이드 매니페스트(`Assets/Plugins/Android/AndroidManifest.xml`)에 손 추적·패스스루 선언이 없음 → Meta 도구로 다시 만들기

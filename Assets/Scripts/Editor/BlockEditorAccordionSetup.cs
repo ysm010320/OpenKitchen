@@ -27,11 +27,11 @@ internal static class BlockEditorAccordionSetup
             return;
         }
 
-        // 1) 위쪽 기준으로 아래로만 늘어나게
+        // 1) 화면 가운데 기준: 펼치면 위아래로 함께 늘어남 (2026-11-23, 예전엔 위쪽 기준 +215 라 창이 위로 치우침)
         RectTransform containerRect = (RectTransform)container;
         Undo.RecordObject(containerRect, "아코디언");
-        containerRect.pivot = new Vector2(0.5f, 1f);
-        containerRect.anchoredPosition = new Vector2(0f, 215f);
+        containerRect.pivot = new Vector2(0.5f, 0.5f);
+        containerRect.anchoredPosition = Vector2.zero;
 
         foreach (string name in new[] { "CustomFields", "PresetFields" })
         {
