@@ -211,7 +211,9 @@ namespace Simulation
             if (settingsWindow != null) return;
 
             const float width = 360f;
-            const float height = 352f;
+            // 눈높이 줄(시뮬레이션에만 있음) 높이
+            const float eyeRowHeight = 72f;
+            float height = resultMode ? 352f : 352f + eyeRowHeight;
             settingsWindow = HudWindow.Create("WristSettingsWindow", new Vector2(width, height));
             RectTransform panel = settingsWindow.Content;
 
@@ -248,24 +250,40 @@ namespace Simulation
             followLabel = followButton.GetComponentInChildren<TextMeshProUGUI>();
             RefreshPlacementSegments();
 
-            settingsWindow.AddImage(panel, new Rect(24f, 218f, width - 48f, 1f), HudTheme.Role.Line, 0);
-            settingsWindow.AddButton(panel, new Rect(24f, 234f, width - 48f, 48f), resultMode ? "메인메뉴로" : "시뮬레이션 종료", 20f,
+            // 눈높이: 다시 맞추기 (2026-11-28). 지금 자세 그대로 손님 눈높이에 맞춥니다(PlayerLocomotion.AlignEyeHeight).
+            // 결과 씬에는 이동 리그가 없어 시뮬레이션에만 둡니다.
+            float y = 218f;
+            if (!resultMode)
+            {
+                settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+                settingsWindow.AddText(panel, new Rect(24f, y + 12f, 160f, 30f), "눈높이", 20f, HudTheme.Role.Text,
+                    TextAlignmentOptions.MidlineLeft);
+                settingsWindow.AddText(panel, new Rect(24f, y + 40f, 180f, 22f), "앉아도 서도 손님 눈높이로", 13f,
+                    HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft);
+                settingsWindow.AddButton(panel, new Rect(width - 148f, y + 14f, 124f, 44f), "다시 맞추기", 17f,
+                    HudTheme.Role.Row, HudTheme.Role.Text, 12, AlignEyeHeight);
+                y += eyeRowHeight;
+            }
+
+            settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+            settingsWindow.AddButton(panel, new Rect(24f, y + 16f, width - 48f, 48f), resultMode ? "메인메뉴로" : "시뮬레이션 종료", 20f,
                 HudTheme.Role.DangerFill, HudTheme.Role.OnDanger, 24, ShowStopConfirm);
 
             // 버튼 안내
-            settingsWindow.AddImage(panel, new Rect(24f, 296f, width - 48f, 1f), HudTheme.Role.Line, 0);
+            settingsWindow.AddImage(panel, new Rect(24f, y + 78f, width - 48f, 1f), HudTheme.Role.Line, 0);
+            float hintY = y + 90f;
             if (resultMode)
             {
-                AddControllerHint(panel, 24f, ControllerIcons.Button.Y, "설정");
-                AddControllerHint(panel, 136f, ControllerIcons.Button.A, "다음");
+                AddControllerHint(panel, 24f, hintY, ControllerIcons.Button.Y, "설정");
+                AddControllerHint(panel, 136f, hintY, ControllerIcons.Button.A, "다음");
             }
             else
             {
-                AddControllerHint(panel, 24f, ControllerIcons.Button.X, "상태 창");
-                AddControllerHint(panel, 136f, ControllerIcons.Button.Y, "설정");
-                AddControllerHint(panel, 248f, ControllerIcons.Button.B, "종료");
+                AddControllerHint(panel, 24f, hintY, ControllerIcons.Button.X, "상태 창");
+                AddControllerHint(panel, 136f, hintY, ControllerIcons.Button.Y, "설정");
+                AddControllerHint(panel, 248f, hintY, ControllerIcons.Button.B, "종료");
             }
-            handHint = settingsWindow.AddText(panel, new Rect(24f, 306f, width - 48f, 36f),
+            handHint = settingsWindow.AddText(panel, new Rect(24f, y + 88f, width - 48f, 36f),
                 resultMode
                     ? "왼손 손바닥을 보이고  엄지·중지 <b>설정</b>"
                     : "왼손 손바닥을 보이고  엄지·검지 <b>상태 창</b>  ·  엄지·중지 <b>설정</b>", 14f,
@@ -276,12 +294,18 @@ namespace Simulation
             settingsWindow.Show(false);
         }
 
-        private void AddControllerHint(RectTransform panel, float x, ControllerIcons.Button button, string text)
+        private void AddControllerHint(RectTransform panel, float x, float y, ControllerIcons.Button button, string text)
         {
-            controllerHints.Add(settingsWindow.AddIcon(panel, new Rect(x, 308f, 30f, 34f), button,
+            controllerHints.Add(settingsWindow.AddIcon(panel, new Rect(x, y, 30f, 34f), button,
                 HudTheme.Role.TextSub).gameObject);
-            controllerHints.Add(settingsWindow.AddText(panel, new Rect(x + 36f, 308f, 70f, 34f), text, 16f,
+            controllerHints.Add(settingsWindow.AddText(panel, new Rect(x + 36f, y, 70f, 34f), text, 16f,
                 HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft).gameObject);
+        }
+
+        private static void AlignEyeHeight()
+        {
+            PlayerLocomotion locomotion = FindFirstObjectByType<PlayerLocomotion>();
+            if (locomotion != null) locomotion.AlignEyeHeight();
         }
 
         /// <summary>지금 맨손이면 제스처 안내, 컨트롤러(또는 PC)면 버튼 아이콘 안내를 보여 줍니다.</summary>

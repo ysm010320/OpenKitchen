@@ -59,6 +59,9 @@ namespace Simulation
                 // 머리 추적 카메라를 이동 방향과 회전 기준으로 사용합니다.
                 loco.xrCamera = trackingCamera.transform;
                 loco.isInteractivePhase = true;
+                // VR 눈높이를 남자 손님 눈높이에 맞춥니다(손님은 식당 크기에 맞춰 키워져 있음, 2026-11-28).
+                loco.avatarEyeHeight = PlayerLocomotion.MaleGuestModelEyeHeight *
+                                       Mathf.Clamp(guestPlacement.scaleMultiplier, 0.5f, 1.5f);
             }
 
             CreateKitchen();
