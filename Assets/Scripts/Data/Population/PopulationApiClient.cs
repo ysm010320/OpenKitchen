@@ -68,9 +68,43 @@ public sealed class PopulationApiClient : MonoBehaviour
             cachedNational = data;
     }
 
+    private static string GetCacheKey(string regionCode)
+    {
+        return $"/population/{regionCode}";
+    }
+
+    /// <summary>로컬 먼저: 저장 기간(30일) 안의 값이 있으면 true입니다.</summary>
+    private static bool TryGetCached(string regionCode, out PopulationData data)
+    {
+        data = null;
+        if (!LocalApiCache.TryGet(GetCacheKey(regionCode), out string json))
+            return false;
+
+        try
+        {
+            data = JsonUtility.FromJson<PopulationData>(json);
+        }
+        catch (Exception)
+        {
+            data = null;
+        }
+
+        return data != null && data.totalPopulation >= 0;
+    }
+
     private static IEnumerator RequestPopulation(string regionCode,
         Action<PopulationData> onSuccess, Action<string> onError)
     {
+        if (TryGetCached(regionCode, out PopulationData cachedData))
+        {
+            // 서버 응답과 같은 순서로 동작하도록 다음 프레임에 돌려줍니다.
+            yield return null;
+            Debug.Log($"[LocalCache] 로컬 값 사용: {GetCacheKey(regionCode)}");
+            CacheIfNational(regionCode, cachedData);
+            onSuccess?.Invoke(cachedData);
+            yield break;
+        }
+
         // 일부 빌드 환경(구형 .NET/Windows 기본값)은 TLS 1.2를 기본으로
         // 켜지 않아 HTTPS 요청이 조용히 실패합니다. 에디터에서는 우연히
         // 시스템 기본값으로 되는 경우가 많아 빌드에서만 재현됩니다.
@@ -155,6 +189,7 @@ public sealed class PopulationApiClient : MonoBehaviour
                 yield break;
             }
 
+            LocalApiCache.Save(GetCacheKey(regionCode), request.downloadHandler.text);
             CacheIfNational(regionCode, data);
             onSuccess?.Invoke(data);
         }
@@ -220,6 +255,7 @@ public sealed class PopulationApiClient : MonoBehaviour
                     yield break;
                 }
 
+                LocalApiCache.Save(GetCacheKey(regionCode), readTask.Result);
                 CacheIfNational(regionCode, data);
                 onSuccess?.Invoke(data);
             }

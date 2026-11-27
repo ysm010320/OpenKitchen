@@ -24,6 +24,18 @@ public sealed class CustomerApiClient : MonoBehaviour
     private static IEnumerator Request(string regionCode, Action<CustomerModel> onSuccess,
         Action onNotFound, Action<string> onError)
     {
+        // 로컬 먼저: 저장 기간(30일) 안의 값이 있으면 서버에 묻지 않습니다.
+        string cacheKey = $"/customers/{regionCode}";
+        if (LocalApiCache.TryGet(cacheKey, out string cachedJson) &&
+            TryParseModel(cachedJson, out CustomerModel cachedModel, out _))
+        {
+            // 서버 응답과 같은 순서로 동작하도록 다음 프레임에 돌려줍니다.
+            yield return null;
+            Debug.Log($"[LocalCache] 로컬 값 사용: {cacheKey}");
+            onSuccess?.Invoke(cachedModel);
+            yield break;
+        }
+
         try
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -60,25 +72,38 @@ public sealed class CustomerApiClient : MonoBehaviour
                 yield break;
             }
 
-            CustomerModel model;
-            try
+            string json = request.downloadHandler.text;
+            if (!TryParseModel(json, out CustomerModel model, out string parseError))
             {
-                model = JsonUtility.FromJson<CustomerModel>(
-                    CustomerCalc.FixNulls(request.downloadHandler.text));
-            }
-            catch (Exception exception)
-            {
-                onError?.Invoke($"손님 모델 응답 형식 오류: {exception.Message}");
+                onError?.Invoke(parseError);
                 yield break;
             }
 
-            if (model?.items == null || model.items.Length == 0)
-            {
-                onError?.Invoke("손님 모델 응답에 업종 데이터가 없습니다.");
-                yield break;
-            }
-
+            LocalApiCache.Save(cacheKey, json);
             onSuccess?.Invoke(model);
         }
+    }
+
+    private static bool TryParseModel(string json, out CustomerModel model, out string error)
+    {
+        try
+        {
+            model = JsonUtility.FromJson<CustomerModel>(CustomerCalc.FixNulls(json));
+        }
+        catch (Exception exception)
+        {
+            model = null;
+            error = $"손님 모델 응답 형식 오류: {exception.Message}";
+            return false;
+        }
+
+        if (model?.items == null || model.items.Length == 0)
+        {
+            error = "손님 모델 응답에 업종 데이터가 없습니다.";
+            return false;
+        }
+
+        error = null;
+        return true;
     }
 }
