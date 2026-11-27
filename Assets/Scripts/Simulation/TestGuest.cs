@@ -13,8 +13,7 @@ namespace Simulation
     {
         public bool isMoving = false;
         public bool isFemale;
-        public float footstepStrideLength = 1.4f;
-        private Vector3 lastFootstepPosition;
+        private float lastWalkPhase;
         private Animator[] characterAnimators;
         private RuntimeAnimatorController[] movementControllers;
         private RuntimeAnimatorController seatedController;
@@ -379,8 +378,7 @@ namespace Simulation
             );
             SnapFeetToFloor(floorHeightY);
 
-            Vector3 target = seatTransform.position -
-                seatTransform.forward * Placement.standDistanceFromSeat;
+            Vector3 target = GetSitStartPosition(seatTransform);
             float destinationFloorY = RestaurantFloorUtility.ResolveFloorHeight(
                     target,
                     Placement,
@@ -394,10 +392,22 @@ namespace Simulation
                 target
             };
 
-            StartCoroutine(MovePathRoutine(path, () =>
+            System.Action arrived = () =>
             {
                 transform.rotation = seatTransform.rotation;
                 onComplete?.Invoke();
+            };
+
+            // 길찾기는 NavMesh 위 가장 가까운 점까지만 가므로, 앉기 시작 자리가 NavMesh 밖(의자 옆)이면
+            // 마지막 몇 걸음은 곧장 걸어 정확히 그 자리에 섭니다. 앉는 순간 골반이 의자 위에 오게 하려는 것입니다.
+            StartCoroutine(MovePathRoutine(path, () =>
+            {
+                if (HorizontalDistance(transform.position, target) > 0.05f)
+                {
+                    StartCoroutine(MovePathRoutine(new[] { target }, arrived, null, 1));
+                    return;
+                }
+                arrived();
             }));
         }
 
@@ -414,63 +424,68 @@ namespace Simulation
             StartCoroutine(SitOnChairRoutine(onComplete));
         }
 
+        /// <summary>
+        /// 앉기 동작을 시작할 자리입니다. 앉는 순간 골반이 뺀 의자의 자리 위에 오도록 섭니다
+        /// (예전: 자리 뒤 standDistanceFromSeat, 그 뒤 끝 자세로 건너뛰며 자리에 맞춤).
+        /// </summary>
+        private Vector3 GetSitStartPosition(Transform seat)
+        {
+            float scale = Mathf.Max(transform.lossyScale.y, 0.01f);
+            Vector3 pulledSeat = seat.position - seat.forward * Placement.chairPullDistance;
+            return pulledSeat -
+                seat.right * (GuestAnimationTuning.SitClipHipsSide * scale) -
+                seat.forward * (GuestAnimationTuning.SitClipHipsForward * scale);
+        }
+
         private IEnumerator SitOnChairRoutine(System.Action onComplete)
         {
             Transform chair = currentChairAnchor != null
                 ? currentChairAnchor.chair
                 : null;
+            float scale = Mathf.Max(transform.lossyScale.y, 0.01f);
 
+            // 동작을 처음부터 끝까지 틀고, 의자는 손이 당길 때·당겨 앉을 때 함께 움직입니다(2026-11-27).
+            // 예전에는 동작 전에 의자를 0.3초 만에 빼고, 동작 0.9초 뒤 의자를 넣은 다음 앉은 끝 자세로 건너뛰어서
+            // 손과 의자가 따로 움직였습니다.
+            PlaySitAnimation();
+
+            yield return new WaitForSeconds(GuestAnimationTuning.SitClipPullStart);
             if (chair != null)
             {
                 Vector3 pulledPosition =
                     currentChairAnchor.chairRestPosition -
                     currentSeatTransform.forward * Placement.chairPullDistance;
-                yield return MoveChairRoutine(
-                    chair,
-                    pulledPosition,
-                    Placement.chairPullDuration,
-                    true
-                );
+                yield return MoveChairRoutine(chair, pulledPosition, GuestAnimationTuning.SitClipPullEnd - GuestAnimationTuning.SitClipPullStart, 0f);
             }
-
-            PlaySitAnimation();
-
-            float sitDuration = Placement.sitAnimationDuration;
-            float startRootY = transform.position.y;
-            float targetRootY = ComputeSitRootHeight();
-            float elapsed = 0f;
-            while (elapsed < sitDuration)
+            else
             {
-                elapsed += Time.deltaTime;
-                float progress = Mathf.SmoothStep(0f, 1f, elapsed / sitDuration);
-                floorHeightY = Mathf.Lerp(startRootY, targetRootY, progress);
-                yield return null;
+                yield return new WaitForSeconds(GuestAnimationTuning.SitClipPullEnd - GuestAnimationTuning.SitClipPullStart);
             }
 
+            yield return new WaitForSeconds(GuestAnimationTuning.SitClipScootStart - GuestAnimationTuning.SitClipPullEnd);
             if (chair != null)
             {
+                // 동작도 골반을 앞으로 옮기므로, 손님 루트는 의자가 가는 거리에서 그만큼 뺀 만큼만 같이 옮깁니다.
+                float guestShare = Mathf.Clamp01(
+                    (Placement.chairPullDistance - GuestAnimationTuning.SitClipScootForward * scale) /
+                    Mathf.Max(Placement.chairPullDistance, 0.01f));
                 yield return MoveChairRoutine(
                     chair,
                     currentChairAnchor.chairRestPosition,
-                    Placement.chairPushDuration,
-                    true
-                );
+                    GuestAnimationTuning.SitClipScootEnd - GuestAnimationTuning.SitClipScootStart,
+                    guestShare);
+            }
+            else
+            {
+                yield return new WaitForSeconds(GuestAnimationTuning.SitClipScootEnd - GuestAnimationTuning.SitClipScootStart);
             }
 
+            yield return new WaitForSeconds(GuestAnimationTuning.SitClipSettled - GuestAnimationTuning.SitClipScootEnd);
             yield return new WaitForSeconds(Placement.postSitAlignDelay);
             AlignToChairSeat();
             SetState(GuestState.WaitingForOrder);
             IsSeated = true;
             onComplete?.Invoke();
-        }
-
-        /// <summary>
-        /// 착석 애니메이션은 골반 자세만 담당하고 캐릭터 루트는 1층 바닥에 유지합니다.
-        /// 좌석 높이를 루트 높이로 사용하면 애니메이션 상태가 없는 캐릭터가 테이블 위로 올라갑니다.
-        /// </summary>
-        private float ComputeSitRootHeight()
-        {
-            return floorHeightY;
         }
 
         private Transform GetHumanHipsTransform()
@@ -493,12 +508,15 @@ namespace Simulation
             return null;
         }
 
-        /// <summary>의자를 빼거나 넣고, 넣을 때는 앉은 손님도 같은 거리만큼 이동했음.</summary>
+        /// <summary>
+        /// 의자를 빼거나 넣습니다. guestShare 는 의자가 움직인 거리 중 손님도 같이 옮길 비율입니다
+        /// (0: 의자만, 1: 앉은 손님도 같은 거리).
+        /// </summary>
         private IEnumerator MoveChairRoutine(
             Transform chair,
             Vector3 target,
             float duration,
-            bool moveGuestTogether
+            float guestShare
         )
         {
             Vector3 start = chair.position;
@@ -511,19 +529,13 @@ namespace Simulation
                 Vector3 next = Vector3.Lerp(start, target, progress);
                 Vector3 delta = next - chair.position;
                 chair.position = next;
-                if (moveGuestTogether)
-                {
-                    transform.position += delta;
-                }
+                transform.position += delta * guestShare;
                 yield return null;
             }
 
             Vector3 finalDelta = target - chair.position;
             chair.position = target;
-            if (moveGuestTogether)
-            {
-                transform.position += finalDelta;
-            }
+            transform.position += finalDelta * guestShare;
         }
 
         /// <summary>움직이는 캐릭터에는 변형 MeshCollider 대신 안정적인 캡슐 충돌체를 적용했음.</summary>
@@ -684,10 +696,14 @@ namespace Simulation
             }
             exitPosition.y = transform.position.y;
 
+            // 일어나면 먼저 의자 밖으로 곧장 빠져나옵니다(2026-11-27). 앉은 자리는 NavMesh 밖이라,
+            // 바로 길찾기를 하면 자기 의자·테이블을 가로질러 걸었습니다.
+            Vector3 standPoint = GetStandUpExitPoint();
+
             // 입장할 때 X축 방향으로 먼저 이동한 뒤 Z축으로 좌석에
             // 접근했으므로, 퇴장은 그 경로를 역순(Z → X)으로 되돌아갑니다.
             Vector3 firstPoint = new Vector3(
-                transform.position.x,
+                standPoint.x,
                 transform.position.y,
                 exitPosition.z
             );
@@ -698,6 +714,7 @@ namespace Simulation
                 // 문 바깥까지 나간 시점을 대기 줄 입장 조건으로 사용합니다.
                 Vector3[] insidePath =
                 {
+                    standPoint,
                     firstPoint,
                     exitPosition,
                     GetDoorLanePoint(doorInsidePosition, false),
@@ -705,21 +722,105 @@ namespace Simulation
                 };
                 Vector3[] outsidePath = { outdoorSpawnPosition };
 
-                StartCoroutine(MovePathRoutine(insidePath, () =>
+                // 문 안쪽 지점(3번)까지는 가게 안 속도, 문 바깥으로 나가는 구간(4번)부터는 밖 속도입니다.
+                StartCoroutine(StandUpThenWalkRoutine(MovePathRoutine(insidePath, () =>
                 {
                     stillInsideWhileLeaving = false;
                     onExitedDoor?.Invoke();
-                    StartCoroutine(MovePathRoutine(outsidePath, onComplete));
-                }));
+                    StartCoroutine(MovePathRoutine(outsidePath, onComplete, AllOutdoorLegs));
+                }, leg => leg >= 4, 1)));
                 return;
             }
 
-            Vector3[] path = { firstPoint, exitPosition };
-            StartCoroutine(MovePathRoutine(path, () =>
+            Vector3[] path = { standPoint, firstPoint, exitPosition };
+            StartCoroutine(StandUpThenWalkRoutine(MovePathRoutine(path, () =>
             {
                 onExitedDoor?.Invoke();
                 onComplete?.Invoke();
-            }));
+            }, null, 1)));
+        }
+
+        /// <summary>
+        /// 일어날 때 앉을 때를 거꾸로 합니다(2026-11-27): 의자를 손님과 함께 뒤로 빼고, 손님이 걸어 나간 뒤
+        /// 의자를 제자리로 밀어 넣습니다. 예전에는 의자를 넣어 둔 채로 일어나 자기 의자를 뚫고 물러났습니다.
+        /// </summary>
+        private IEnumerator StandUpThenWalkRoutine(IEnumerator walk)
+        {
+            Transform chair = currentChairAnchor != null ? currentChairAnchor.chair : null;
+            if (chair != null && currentSeatTransform != null)
+            {
+                Vector3 pulledPosition =
+                    currentChairAnchor.chairRestPosition -
+                    currentSeatTransform.forward * Placement.chairPullDistance;
+                yield return MoveChairRoutine(chair, pulledPosition, Placement.chairPullDuration, 1f);
+                StartCoroutine(PushChairBackRoutine(chair, currentChairAnchor.chairRestPosition));
+            }
+
+            yield return walk;
+        }
+
+        /// <summary>
+        /// 일어나서 처음 걸어갈 곳입니다. 의자를 손님과 함께 뺀 뒤에는 의자가 손님 바로 뒤에 있으므로,
+        /// 뒤가 아니라 옆(통로 쪽)으로 한 걸음 빠집니다. 양옆 중 NavMesh 위이고 다른 의자(빠진 자리 포함)와
+        /// 겹치지 않는 쪽, 둘 다 되면 나가는 문에 가까운 쪽을 고릅니다. 둘 다 안 되면 예전처럼 의자 뒤로 물러납니다.
+        /// </summary>
+        private Vector3 GetStandUpExitPoint()
+        {
+            if (currentSeatTransform == null) return transform.position;
+
+            Vector3 behind = currentSeatTransform.position -
+                currentSeatTransform.forward * Placement.standDistanceFromSeat;
+            behind.y = transform.position.y;
+
+            Transform chair = currentChairAnchor != null ? currentChairAnchor.chair : null;
+            if (chair == null) return behind;
+
+            Vector3 afterPull = transform.position - currentSeatTransform.forward * Placement.chairPullDistance;
+            Vector3 exitTarget = hasOutdoorRoute ? doorInsidePosition : entrancePosition;
+            Vector3 best = behind;
+            float bestDistance = float.PositiveInfinity;
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Vector3 candidate = afterPull + currentSeatTransform.right * (side * GuestAnimationTuning.StandUpSideStep);
+                candidate.y = transform.position.y;
+                if (!NavMesh.SamplePosition(candidate, out NavMeshHit _, 0.2f, NavMesh.AllAreas)) continue;
+                if (IsNearOtherChair(candidate)) continue;
+
+                float distance = HorizontalDistance(candidate, exitTarget);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>다른 의자의 제자리나 빠진 자리(같은 팀이 함께 일어날 때)와 가까우면 true 입니다.</summary>
+        private bool IsNearOtherChair(Vector3 point)
+        {
+            foreach (ChairSeatAnchor anchor in FindObjectsByType<ChairSeatAnchor>(FindObjectsSortMode.None))
+            {
+                if (anchor == null || anchor == currentChairAnchor || anchor.chair == null) continue;
+
+                Vector3 rest = anchor.chairRestPosition;
+                Vector3 pulled = rest - anchor.transform.forward * Placement.chairPullDistance;
+                if (HorizontalDistance(point, rest) < GuestAnimationTuning.StandUpChairClearance ||
+                    HorizontalDistance(point, pulled) < GuestAnimationTuning.StandUpChairClearance)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>손님이 의자에서 조금 떨어진 뒤 의자를 제자리로 밀어 넣습니다.</summary>
+        private IEnumerator PushChairBackRoutine(Transform chair, Vector3 restPosition)
+        {
+            yield return new WaitForSeconds(GuestAnimationTuning.ChairPushBackDelay);
+            yield return MoveChairRoutine(chair, restPosition, Placement.chairPushDuration, 0f);
         }
 
         /// <summary>
@@ -765,7 +866,8 @@ namespace Simulation
             Vector3 laneInside = GetDoorLanePoint(doorInsidePosition, true);
             Vector3[] path = { laneOutside, laneInside, arrivalPosition };
 
-            yield return MovePathRoutine(path, null);
+            // 문 안쪽 지점(1번)에 닿을 때까지는 밖 속도, 그 뒤 대기 위치까지는 가게 안 속도입니다.
+            yield return MovePathRoutine(path, null, leg => leg < 2);
             IsArriving = false;
             onComplete?.Invoke();
         }
@@ -829,7 +931,7 @@ namespace Simulation
                 yield return new WaitForSeconds(startDelay);
             }
 
-            yield return MovePathRoutine(path, null);
+            yield return MovePathRoutine(path, null, AllOutdoorLegs);
 
             IsWalkingToQueueSlot = false;
             ResetCrowdPassThrough(false);
@@ -884,7 +986,8 @@ namespace Simulation
                 GetDoorLanePoint(doorInsidePosition, true)
             };
 
-            yield return MovePathRoutine(toDoor, null);
+            // 줄에서 문 안쪽 지점까지는 밖 속도입니다. 그 뒤 자리까지(MoveToSeat)는 가게 안 속도입니다.
+            yield return MovePathRoutine(toDoor, null, AllOutdoorLegs);
 
             IsArriving = false;
             MoveToSeat(tableId, seatIdx, seatTransform, () => Sit(onSeated));
@@ -917,7 +1020,7 @@ namespace Simulation
             SetState(GuestState.Leaving);
 
             Vector3[] path = { lanePoint, outdoorSpawnPosition };
-            StartCoroutine(MovePathRoutine(path, onComplete));
+            StartCoroutine(MovePathRoutine(path, onComplete, AllOutdoorLegs));
         }
 
         /// <summary>퇴장할 때 의자 고정을 해제하고 해당 의자와의 충돌을 복원했음.</summary>
@@ -938,25 +1041,20 @@ namespace Simulation
         }
 
         /// <summary>
-        /// 캐릭터마다 다른 루트 피벗 높이를 렌더러 발끝 기준으로 보정해 처음부터 바닥에 붙였음.
+        /// 손님을 바닥에 세웁니다. 사람 모델(Man_*·Girl_* 17개)은 루트 기준점이 발바닥에 있어서(2026-11-27 측정:
+        /// 서 있을 때 발바닥이 루트에서 -1.6~+1.0cm, 걸을 때 -3.1~+1.1cm) 루트를 바닥 높이에 그대로 둡니다.
+        /// 예전에는 발목뼈를 바닥에 맞춰서, 발목~발바닥 거리(6~9cm)만큼 발이 떠 있었습니다.
+        /// 사람 뼈대가 없는 모델만 렌더러 아래 끝으로 맞춥니다.
         /// </summary>
         public void SnapFeetToFloor(float floorY)
         {
             floorHeightY = floorY;
 
-            foreach (Animator animator in characterAnimators)
+            if (HasHumanoidAnimator())
             {
-                if (animator != null)
-                {
-                    animator.Update(0f);
-                }
-            }
-
-            float footY = GetLowestFootWorldY();
-            if (!float.IsNegativeInfinity(footY))
-            {
-                transform.position += Vector3.up * (floorY - footY);
-                floorHeightY = transform.position.y;
+                Vector3 position = transform.position;
+                position.y = floorY;
+                transform.position = position;
                 return;
             }
 
@@ -985,39 +1083,19 @@ namespace Simulation
             floorHeightY = transform.position.y;
         }
 
-        private float GetLowestFootWorldY()
+        private bool HasHumanoidAnimator()
         {
-            float lowestFootY = float.PositiveInfinity;
-
-            if (characterAnimators == null) return float.NegativeInfinity;
+            if (characterAnimators == null) return false;
 
             foreach (Animator animator in characterAnimators)
             {
-                if (
-                    animator == null ||
-                    animator.avatar == null ||
-                    !animator.avatar.isHuman
-                )
+                if (animator != null && animator.avatar != null && animator.avatar.isHuman)
                 {
-                    continue;
-                }
-
-                Transform leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                Transform rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
-                if (leftFoot != null)
-                {
-                    lowestFootY = Mathf.Min(lowestFootY, leftFoot.position.y);
-                }
-
-                if (rightFoot != null)
-                {
-                    lowestFootY = Mathf.Min(lowestFootY, rightFoot.position.y);
+                    return true;
                 }
             }
 
-            return float.IsPositiveInfinity(lowestFootY)
-                ? float.NegativeInfinity
-                : lowestFootY;
+            return false;
         }
 
         /// <summary>
@@ -1071,37 +1149,59 @@ namespace Simulation
         private const float StuckWalkSeconds = 3f;
         private const float MinimumWalkProgress = 0.02f;
 
+        /// <summary>
+        /// to 가 NavMesh 밖이면 가장 가까운 NavMesh 위 점으로 옮깁니다(높이는 건드리지 않음). 가장자리를 따라
+        /// 미끄러지듯 걷게 되어 멈춰 서지 않습니다. to 가 NavMesh 위면 그대로 둡니다(경로 꺾임점은 가장자리 위에
+        /// 있어서, 가장자리에 닿기만 해도 막힌 것으로 보면 손님이 그 자리에 멈춰 섰습니다).
+        /// </summary>
+        private static Vector3 KeepOnNavMesh(Vector3 to)
+        {
+            Vector3 flatTo = new Vector3(to.x, 0f, to.z);
+            if (NavMesh.SamplePosition(flatTo, out NavMeshHit _, 0.05f, NavMesh.AllAreas)) return to;
+            if (!NavMesh.SamplePosition(flatTo, out NavMeshHit nearest, 0.5f, NavMesh.AllAreas)) return to;
+
+            return new Vector3(nearest.position.x, to.y, nearest.position.z);
+        }
+
+        /// <summary>모든 구간이 가게 밖인 경로(줄 서기·줄에서 문까지·돌아가기)에 씁니다.</summary>
+        private static readonly System.Func<int, bool> AllOutdoorLegs = _ => true;
+
+        /// <param name="isOutdoorLeg">
+        /// 요청한 경로의 몇 번째 점으로 가는 구간이 가게 밖인지 알려 줍니다(2026-11-27). 밖은 outdoorWalkSpeed,
+        /// 안은 walkSpeed 로 걷습니다. 없으면 모두 가게 안입니다.
+        /// </param>
+        /// <param name="straightLegs">
+        /// 앞에서부터 이만큼의 구간은 길찾기 없이 곧장 걷습니다(일어나서 의자 옆으로 빠지기, 앉기 시작 자리까지 마지막 몇 걸음).
+        /// </param>
         private IEnumerator MovePathRoutine(
             Vector3[] path,
-            System.Action onComplete
+            System.Action onComplete,
+            System.Func<int, bool> isOutdoorLeg = null,
+            int straightLegs = 0
         )
         {
             isMoving = true;
             PlayWalkAnimation();
-            lastFootstepPosition = transform.position;
+            lastWalkPhase = 0f;
 
-            path = ResolveNavigationPath(path);
+            path = ResolveNavigationPath(path, straightLegs, out int[] legOfPoint, out bool[] fromNavMesh);
+            float appliedSpeed = -1f;
 
             for (int pathIndex = 0; pathIndex < path.Length; pathIndex++)
             {
+                bool outdoor = isOutdoorLeg != null && isOutdoorLeg(legOfPoint[pathIndex]);
+                float moveSpeed = outdoor ? Placement.outdoorWalkSpeed : Placement.walkSpeed;
+                if (!Mathf.Approximately(moveSpeed, appliedSpeed))
+                {
+                    SetWalkAnimationSpeed(moveSpeed);
+                    appliedSpeed = moveSpeed;
+                }
+
                 Vector3 target = path[pathIndex];
                 float startRootY = transform.position.y;
-                float startSurfaceY = RestaurantFloorUtility.ResolveFloorHeight(
-                        transform.position,
-                        Placement,
-                        Placement.floorSamplePadding
-                    );
-                float rootToFloorOffset = startRootY - startSurfaceY;
-                float targetRootY = RestaurantFloorUtility.ResolveFloorHeight(
-                        target,
-                        Placement,
-                        Placement.floorSamplePadding
-                    ) + rootToFloorOffset;
-                // 1층 이동 중 잘못 검출된 상층 메시로 순간 상승하는 것을 마지막으로 차단합니다.
-                targetRootY = Mathf.Clamp(
-                    targetRootY,
-                    startRootY - 0.25f,
-                    startRootY + 0.25f);
+                float targetRootY = GetTargetRootHeight(target);
+                bool onNavMeshLeg = fromNavMesh[pathIndex];
+                bool followExactly = onNavMeshLeg || legOfPoint[pathIndex] < straightLegs;
                 Vector3 segmentStart = transform.position;
                 float closestDistance = HorizontalDistance(transform.position, target);
                 float lastProgressTime = Time.time;
@@ -1132,38 +1232,11 @@ namespace Simulation
                         : 1f;
                     floorHeightY = Mathf.Lerp(startRootY, targetRootY, segmentProgress);
 
-                    Vector3 moveDirection = GetObstacleAvoidanceDirection(
-                        flatDelta.normalized);
-                    moveDirection = GetCrowdSeparatedDirection(moveDirection);
-                    if (moveDirection.sqrMagnitude > 0.001f)
-                    {
-                        transform.rotation = Quaternion.Slerp(
-                            transform.rotation,
-                            Quaternion.LookRotation(moveDirection),
-                            12f * Time.deltaTime
-                        );
-                    }
-
-                    Vector3 nextPosition =
-                        transform.position +
-                        moveDirection.normalized *
-                        Mathf.Min(
-                            flatDelta.magnitude,
-                            Placement.walkSpeed * Time.deltaTime);
-                    if (nextPosition.x != nextPosition.x ||
-                        nextPosition.z != nextPosition.z)
-                    {
-                        nextPosition = transform.position;
-                    }
+                    Vector3 nextPosition = GetNextWalkPosition(flatDelta, moveSpeed, onNavMeshLeg, followExactly);
                     nextPosition.y = floorHeightY;
                     transform.position = nextPosition;
 
-                    if (Vector3.Distance(transform.position, lastFootstepPosition) >=
-                        footstepStrideLength)
-                    {
-                        AudioManager.Instance.PlayFootstep(isFemale, transform.position);
-                        lastFootstepPosition = transform.position;
-                    }
+                    PlayFootstepOnContact();
 
                     yield return null;
                 }
@@ -1178,21 +1251,95 @@ namespace Simulation
         }
 
         /// <summary>
+        /// 이번 구간 끝점에서의 루트 높이입니다. 지금 루트와 바닥 사이 간격을 유지하고,
+        /// 1층 이동 중 잘못 검출된 상층 메시로 순간 상승하지 않게 ±0.25m 안으로 막습니다.
+        /// </summary>
+        private float GetTargetRootHeight(Vector3 target)
+        {
+            float startRootY = transform.position.y;
+            float startSurfaceY = RestaurantFloorUtility.ResolveFloorHeight(
+                transform.position, Placement, Placement.floorSamplePadding);
+            float targetRootY = RestaurantFloorUtility.ResolveFloorHeight(
+                target, Placement, Placement.floorSamplePadding) + (startRootY - startSurfaceY);
+            return Mathf.Clamp(targetRootY, startRootY - 0.25f, startRootY + 0.25f);
+        }
+
+        /// <summary>
+        /// 한 프레임 걸은 뒤의 위치(높이 제외)를 정하고, 걷는 방향으로 몸을 돌립니다.
+        /// - 장애물 피하기: NavMesh 로 찾은 구간·일부러 곧장 걷는 구간(followExactly)에서는 쓰지 않습니다(2026-11-27).
+        ///   NavMesh 경로는 이미 테이블·의자를 피해 있어서, 같이 쓰면 경로 옆 가구에 걸려 지그재그로 걷거나 맴돌았습니다.
+        /// - 손님끼리 비켜 가기: 항상 씁니다.
+        /// - NavMesh 구간에서 비켜 가다 NavMesh 밖으로 밀리면, 비켜 가기를 빼고 다음 꺾임점 쪽으로 걸은 자리를
+        ///   가장 가까운 NavMesh 위로 옮깁니다(문 옆 Table_6 의자를 스치던 문제).
+        /// </summary>
+        private Vector3 GetNextWalkPosition(Vector3 flatDelta, float moveSpeed, bool onNavMeshLeg, bool followExactly)
+        {
+            float stepLength = Mathf.Min(flatDelta.magnitude, moveSpeed * Time.deltaTime);
+            Vector3 moveDirection = followExactly
+                ? flatDelta.normalized
+                : GetObstacleAvoidanceDirection(flatDelta.normalized);
+            moveDirection = GetCrowdSeparatedDirection(moveDirection);
+            if (moveDirection.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.Slerp(
+                    transform.rotation,
+                    Quaternion.LookRotation(moveDirection),
+                    12f * Time.deltaTime);
+            }
+
+            Vector3 nextPosition = transform.position + moveDirection.normalized * stepLength;
+            if (nextPosition.x != nextPosition.x || nextPosition.z != nextPosition.z)
+            {
+                nextPosition = transform.position;
+            }
+
+            if (onNavMeshLeg && HorizontalDistance(KeepOnNavMesh(nextPosition), nextPosition) > 0.001f)
+            {
+                nextPosition = KeepOnNavMesh(transform.position + flatDelta.normalized * stepLength);
+            }
+
+            return nextPosition;
+        }
+
+        /// <summary>
         /// 베이크된 NavMesh가 있으면 코너 경로를 사용하고, 없으면 기존 목적지에
         /// 로컬 Collider 회피를 적용합니다.
         /// </summary>
-        private Vector3[] ResolveNavigationPath(Vector3[] requestedPath)
+        /// <param name="legOfPoint">돌려준 경로의 각 점이 요청한 경로의 몇 번째 점으로 가는 길인지입니다.</param>
+        /// <param name="fromNavMesh">
+        /// 돌려준 경로의 각 점이 NavMesh 로 찾은 길인지입니다. straightLegs(일부러 곧장 걷는 구간)와
+        /// 길을 못 찾아 직선으로 가는 구간은 false 입니다.
+        /// </param>
+        private Vector3[] ResolveNavigationPath(
+            Vector3[] requestedPath,
+            int straightLegs,
+            out int[] legOfPoint,
+            out bool[] fromNavMesh)
         {
             if (requestedPath == null || requestedPath.Length == 0)
             {
-                return requestedPath;
+                legOfPoint = new int[0];
+                fromNavMesh = new bool[0];
+                return requestedPath ?? new Vector3[0];
             }
 
             List<Vector3> resolved = new List<Vector3>();
+            List<int> legs = new List<int>();
+            List<bool> navMeshPoints = new List<bool>();
             Vector3 current = transform.position;
 
-            foreach (Vector3 destination in requestedPath)
+            for (int leg = 0; leg < requestedPath.Length; leg++)
             {
+                Vector3 destination = requestedPath[leg];
+                if (leg < straightLegs)
+                {
+                    resolved.Add(destination);
+                    legs.Add(leg);
+                    navMeshPoints.Add(false);
+                    current = destination;
+                    continue;
+                }
+
                 if (NavMesh.SamplePosition(current, out NavMeshHit startHit, 2f,
                         NavMesh.AllAreas) &&
                     NavMesh.SamplePosition(destination, out NavMeshHit endHit, 2f,
@@ -1204,19 +1351,31 @@ namespace Simulation
                         navPath.status == NavMeshPathStatus.PathComplete &&
                         navPath.corners.Length > 1)
                     {
-                        for (int i = 1; i < navPath.corners.Length; i++)
+                        // 지금 자리가 NavMesh 밖(일어난 자리 등)이면 가장 가까운 NavMesh 점부터 밟고 갑니다.
+                        // 첫 꺾임점으로 곧장 가면 그 사이 가구를 가로지를 수 있습니다.
+                        int firstCorner = HorizontalDistance(current, navPath.corners[0]) > 0.1f ? 0 : 1;
+                        for (int i = firstCorner; i < navPath.corners.Length; i++)
                         {
                             resolved.Add(navPath.corners[i]);
+                            legs.Add(leg);
+                            navMeshPoints.Add(true);
                         }
-                        current = destination;
+                        // 다음 구간은 손님이 실제로 도착하는 곳(NavMesh 위 끝점)에서 길을 찾습니다(2026-11-27).
+                        // 예전에는 요청한 점에서 찾아서, 그 점이 가구 안쪽이면 실제 도착점에서 다음 경로 첫 꺾임점까지
+                        // 곧장 걸으며 가구를 가로질렀습니다(문 옆 Table_6 의자).
+                        current = navPath.corners[navPath.corners.Length - 1];
                         continue;
                     }
                 }
 
                 resolved.Add(destination);
+                legs.Add(leg);
+                navMeshPoints.Add(false);
                 current = destination;
             }
 
+            legOfPoint = legs.ToArray();
+            fromNavMesh = navMeshPoints.ToArray();
             return resolved.ToArray();
         }
 
@@ -1350,8 +1509,10 @@ namespace Simulation
                 }
             }
 
+            // 미는 힘은 가까울수록 세게(거리에 따른 weight 합, 최대 1) 줍니다(2026-11-27). 예전에는 방향만 남기고
+            // 항상 최대 힘으로 밀어서, 범위 끝(0.65m)에 걸친 두 손님이 좁은 통로에서 서로 밀어내며 맴돌았습니다.
             return (desiredDirection +
-                    separation.normalized * Placement.guestSeparationStrength)
+                    Vector3.ClampMagnitude(separation, 1f) * Placement.guestSeparationStrength)
                 .normalized;
         }
 
@@ -1387,6 +1548,54 @@ namespace Simulation
                 }
                 animator.Update(0f);
             }
+        }
+
+        /// <summary>걷기 동작을 이동 속도에 맞춰 틉니다. 이동 속도가 걷기 동작 속도와 같으면 1배입니다.</summary>
+        private void SetWalkAnimationSpeed(float moveSpeed)
+        {
+            if (characterAnimators == null) return;
+            float groundSpeed = GuestAnimationTuning.WalkClipGroundSpeed * Mathf.Max(transform.lossyScale.y, 0.01f);
+            float animationSpeed = moveSpeed / groundSpeed;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null && animator.runtimeAnimatorController != null)
+                {
+                    animator.speed = animationSpeed;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 걷기 동작에서 발이 땅에 닿는 지점을 지날 때 발소리를 냅니다(2026-11-27).
+        /// 예전에는 걸은 거리(footstepStrideLength)마다 내서 동작과 소리가 따로 놀았습니다.
+        /// </summary>
+        private void PlayFootstepOnContact()
+        {
+            Animator animator = null;
+            foreach (Animator candidate in characterAnimators)
+            {
+                if (candidate != null && candidate.isActiveAndEnabled)
+                {
+                    animator = candidate;
+                    break;
+                }
+            }
+            if (animator == null) return;
+
+            float phase = Mathf.Repeat(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+            bool wrapped = phase < lastWalkPhase;
+            foreach (float contact in GuestAnimationTuning.FootContactPhases)
+            {
+                bool crossed = wrapped
+                    ? contact > lastWalkPhase || contact <= phase
+                    : contact > lastWalkPhase && contact <= phase;
+                if (crossed)
+                {
+                    AudioManager.Instance.PlayFootstep(isFemale, transform.position);
+                    break;
+                }
+            }
+            lastWalkPhase = phase;
         }
 
         /// <summary>테이블 또는 좌석에 도착하면 캐릭터 애니메이션을 즉시 멈췄음.</summary>

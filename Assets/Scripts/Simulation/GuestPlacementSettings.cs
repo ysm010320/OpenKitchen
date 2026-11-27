@@ -45,9 +45,13 @@ namespace Simulation
         public float scaleMultiplier = 1f;
 
         [Header("이동")]
-        [Tooltip("테이블/좌석으로 걸어갈 때 이동 속도입니다.")]
+        [Tooltip("가게 안(문 안쪽 지점부터 자리까지)에서 걷는 속도(m/초)입니다. 걷기 동작 속도는 이 값에 맞춰 바뀝니다.")]
         [Range(0.5f, 6f)]
         public float walkSpeed = 3f;
+
+        [Tooltip("가게 밖(스폰점·대기 줄·문 바깥, 줄 포기·퇴장 후 돌아가는 길)에서 걷는 속도(m/초)입니다(2026-11-27). 보통 걸음 1.4")]
+        [Range(0.5f, 6f)]
+        public float outdoorWalkSpeed = 1.4f;
 
         [Header("좌석 접근")]
         [Tooltip("착석 전 의자 앞에서 멈추는 거리입니다. 값을 키우면 의자에서 더 멀리 섭니다.")]
@@ -81,19 +85,15 @@ namespace Simulation
         public float guestSeparationStrength = 1.35f;
 
         [Header("착석 애니메이션")]
-        [Tooltip("앉는 동작 길이(초)입니다.")]
-        [Range(0.3f, 2f)]
-        public float sitAnimationDuration = 0.9f;
-
-        [Tooltip("착석 전 의자를 뒤로 빼는 거리입니다.")]
+        [Tooltip("착석 전 의자를 뒤로 빼는 거리입니다. 앉을 때 의자를 빼고 넣는 시간은 앉기 동작에 맞춰 정해집니다(TestGuest).")]
         [Range(0.1f, 0.6f)]
         public float chairPullDistance = 0.32f;
 
-        [Tooltip("의자를 뒤로 빼는 시간(초)입니다.")]
+        [Tooltip("일어날 때 의자를 손님과 함께 뒤로 빼는 시간(초)입니다.")]
         [Range(0.1f, 1f)]
         public float chairPullDuration = 0.3f;
 
-        [Tooltip("착석 후 의자를 다시 넣는 시간(초)입니다.")]
+        [Tooltip("일어나서 걸어 나간 뒤 의자를 다시 넣는 시간(초)입니다.")]
         [Range(0.1f, 1.5f)]
         public float chairPushDuration = 0.55f;
 

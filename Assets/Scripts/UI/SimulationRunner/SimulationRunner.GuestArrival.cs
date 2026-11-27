@@ -58,7 +58,7 @@ namespace Simulation
 
         private const int MaxGuestsPerTeam = 6;
 
-        // 한 번에 한 팀만 입장합니다. 입장이 정해진 팀이 모두 앉을 때까지 다른 팀은 줄에서 기다립니다.
+        // 한 번에 한 팀만 입장합니다. 입장이 정해진 팀이 모두 문 안쪽 지점을 지날 때까지 다른 팀은 줄에서 기다립니다.
         private List<TestGuest> frontDoorTransitTeam;
 
         private bool frontDoorTeamInTransit => frontDoorTransitTeam != null;
@@ -250,7 +250,7 @@ namespace Simulation
             return FindBestAvailableTable(teamSize);
         }
 
-        /// <summary>이 팀이 자리에 모두 앉을 때까지 다른 팀의 입장을 막습니다.</summary>
+        /// <summary>이 팀이 모두 문 안쪽 지점을 지날 때까지 다른 팀의 입장을 막습니다(EnterTeamToTable 에서 풀어 줌).</summary>
         private void BeginFrontDoorTransit(List<TestGuest> team)
         {
             frontDoorTransitTeam = team;
@@ -420,6 +420,10 @@ namespace Simulation
             RemoveFromGuestQueue(entry);
             RefreshGuestQueueSlots();
             ForgetPendingArrivals(entry.Team);
+
+            // 문도 이때 다음 팀에게 넘깁니다(2026-11-27). 예전에는 이 팀이 모두 앉을 때까지 기다려서,
+            // 가게 안을 천천히 걷는 동안 줄의 다음 팀이 오래 기다리다 돌아가는 일이 생겼습니다.
+            EndFrontDoorTransit(entry.Team);
 
             while (pendingSeats > 0)
             {
