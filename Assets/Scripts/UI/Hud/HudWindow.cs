@@ -312,6 +312,22 @@ namespace Simulation
             ((RectTransform)transform).sizeDelta = new Vector2(width, heightPixels + 28f);
             content.sizeDelta = new Vector2(width, heightPixels);
             moveBar.anchoredPosition = new Vector2(moveBar.anchoredPosition.x, -(heightPixels + 14f));
+
+            // 창을 옮기고 키울 수 있는 창(HudWindowPlacement)은 이동 막대 판정과 아래쪽 모서리 손잡이도 같이 내립니다(2026-11-28).
+            Transform hit = moveBar.parent.Find("MoveBarHit");
+            if (hit != null)
+            {
+                RectTransform hitRect = (RectTransform)hit;
+                hitRect.anchoredPosition = new Vector2(hitRect.anchoredPosition.x,
+                    moveBar.anchoredPosition.y - moveBar.sizeDelta.y * 0.5f);
+            }
+            for (int i = 2; i <= 3; i++)
+            {
+                Transform corner = transform.Find("CornerHandle" + i);
+                if (corner == null) continue;
+                RectTransform cornerRect = (RectTransform)corner;
+                cornerRect.anchoredPosition = new Vector2(cornerRect.anchoredPosition.x, -(heightPixels - CornerRadius));
+            }
         }
 
         /// <summary>창 아래 이동 막대를 보이거나 숨깁니다(버튼처럼 쓰는 작은 창은 숨김).</summary>

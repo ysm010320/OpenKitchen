@@ -8,11 +8,16 @@ using UnityEngine.InputSystem;
 namespace Simulation
 {
     /// <summary>
-    /// HUD 창 하나의 자리·크기를 맡습니다(2026-11-23, Meta Horizon OS 창 방식). 지금은 결과 보고서 창에 씁니다.
+    /// HUD 창 하나의 자리·크기를 맡습니다(2026-11-23, Meta Horizon OS 창 방식).
+    /// 결과 보고서 창과 시뮬레이션 상태 창(운영 현황·매출·키오스크 주문·주방 주문 내역판, 2026-11-28)에 씁니다.
     ///
     /// 배치 방식(설정 창 '창 배치', HudPlacement)
-    /// - 직접 놓기: 처음 뜬 자리(또는 이동 막대로 옮긴 자리)에 그대로 있습니다.
-    /// - 따라오기: 몸을 크게 돌리거나 자리를 옮기면 천천히 앞으로 옵니다(HudBodyFollow). 옮긴 자리는 '몸 기준 자리'로 기억합니다.
+    /// - 직접 놓기: 월드 공간에 고정(2026-11-28). 걷기·스틱 이동·텔레포트·스냅 회전을 해도 놓인 자리에 그대로 있습니다.
+    ///   거리 한계는 0.4~4m 입니다.
+    /// - 따라오기: 옮긴 자리를 '몸 기준 자리'로 기억하고, 몸을 크게 돌리거나(65도) 자리를 옮기면(25cm) 좌우만 천천히
+    ///   따라옵니다(HudBodyFollow). 자리는 거리 0.5~2m, 좌우 60도, 위 30도·아래 45도 안으로 제한합니다.
+    ///   직접 놓기에서 따라오기로 바꾸면 지금 자리를 몸 기준 자리로 바꾸고, 제한 밖이면 가장 가까운 제한 안 자리로 당겨 옵니다.
+    /// - 창 배치 초기화(HudPlacement.RequestReset)·화면 다시 맞추기: 지금 보는 방향의 처음 기본 자리·기본 크기로 돌아옵니다.
     ///
     /// 이동 막대(창 아래): 레이로 잡고(손 집기·컨트롤러 트리거) 움직이면 셀카봉처럼 레이 끝(잡은 거리)에 창이 붙어 움직입니다.
     /// 잡은 점은 늘 레이 위에 있어 포인터가 막대에서 떨어지지 않습니다.
@@ -23,7 +28,8 @@ namespace Simulation
     /// 모서리 손잡이(네 꼭짓점): 잡고 창 가운데에서 멀어지거나 가까워지면 크기가 기본의 70~130% 로 바뀝니다.
     /// 화면 다시 맞추기(Meta 버튼 길게 = 리센터): 지금 보는 방향의 기본 자리·기본 크기로 돌아옵니다.
     ///
-    /// 창은 리그 루트 아래에 두어 스틱 이동·텔레포트·스냅 회전 때 같이 움직입니다. 창은 항상 기준 머리 위치를 바라봅니다.
+    /// 따라오기에서는 창을 리그 루트 아래에 두어 스틱 이동·텔레포트·스냅 회전 때 같이 움직이고,
+    /// 직접 놓기에서는 리그 밖(월드)에 둡니다. 창은 기준 머리 위치를 바라봅니다.
     /// </summary>
     public sealed class HudWindowPlacement : MonoBehaviour
     {
@@ -38,13 +44,24 @@ namespace Simulation
         private const float WheelSpeed = 0.002f;
         /// <summary>잡은 뒤 이만큼(m) 움직이기 전에는 창을 옮기지 않습니다(집는 순간 레이 튐 무시).</summary>
         private const float MoveDeadZone = 0.015f;
+        // 따라오기에서 놓을 수 있는 자리(몸 기준, 눈높이·정면 기준, 2026-11-28)
+        public const float FollowMinDistance = 0.5f;
+        public const float FollowMaxDistance = 2f;
+        public const float FollowMaxYaw = 60f;
+        public const float FollowMaxUp = 30f;
+        public const float FollowMaxDown = 45f;
 
         private HudWindow window;
+        // 기본 자리(기준 머리에서 본 offset: x 오른쪽, y 위, z 앞)와, 그 거리(이 거리에서 창 배율이 baseScale)
+        private Vector3 defaultOffset;
         private float defaultDistance;
-        private float defaultDrop;
         private float baseScale;
+        // 사용자가 이동 막대나 모서리로 옮기거나 키웠는지. 안 옮긴 창은 SetDefaultOffset 으로 기본 자리를 따라갑니다.
+        private bool userMoved;
 
-        private readonly HudBodyFollow follow = new HudBodyFollow();
+        // 따라오기 시작 각도는 놓을 수 있는 좌우 한계(60도)보다 크게 둡니다(2026-11-28): 옆에 둔 창을 보려고
+        // 고개를 돌렸을 때 창이 따라 움직이지 않게. 설정 창(WristMenu)은 기본 30도 그대로입니다.
+        private readonly HudBodyFollow follow = new HudBodyFollow { YawDeadZone = FollowMaxYaw + 5f };
         // 기준(리그 안 좌표): 머리 위치와 좌우 방향. 창 자리는 이 기준에서 본 offset 으로 기억합니다.
         private Vector3 framePosition;
         private float frameYaw;
@@ -70,10 +87,19 @@ namespace Simulation
         /// <summary>창에 붙입니다. distance·drop: 기본 자리(머리 앞 거리, 눈보다 아래), scale: 기본 거리에서의 창 배율.</summary>
         public static HudWindowPlacement Attach(HudWindow window, float distance, float drop, float scale)
         {
+            return Attach(window, new Vector3(0f, -drop, distance), scale);
+        }
+
+        /// <summary>
+        /// 창에 붙입니다(2026-11-28, 시뮬레이션 상태 창처럼 정면이 아닌 자리용).
+        /// defaultOffset: 기준 머리에서 본 기본 자리(x 오른쪽, y 위, z 앞, m). scale: 그 거리에서의 창 배율.
+        /// </summary>
+        public static HudWindowPlacement Attach(HudWindow window, Vector3 defaultOffset, float scale)
+        {
             HudWindowPlacement placement = window.gameObject.AddComponent<HudWindowPlacement>();
             placement.window = window;
-            placement.defaultDistance = distance;
-            placement.defaultDrop = drop;
+            placement.defaultOffset = defaultOffset;
+            placement.defaultDistance = Mathf.Max(0.1f, defaultOffset.magnitude);
             placement.baseScale = scale;
 
             HudWindowHandle.Add(window.AddMoveBarHitArea(), placement, window, window.MoveBar, false);
@@ -81,12 +107,14 @@ namespace Simulation
                 HudWindowHandle.Add(corner.gameObject, placement, window, corner, true);
 
             if (OVRManager.display != null) OVRManager.display.RecenteredPose += placement.RequestRecenter;
+            HudPlacement.ResetRequested += placement.RequestRecenter;
             return placement;
         }
 
         private void OnDestroy()
         {
             if (OVRManager.display != null) OVRManager.display.RecenteredPose -= RequestRecenter;
+            HudPlacement.ResetRequested -= RequestRecenter;
         }
 
         /// <summary>기본 자리·기본 크기로 되돌립니다(화면 다시 맞추기).</summary>
@@ -95,32 +123,81 @@ namespace Simulation
             recenterRequested = true;
         }
 
+        /// <summary>
+        /// 기본 자리를 바꿉니다. 사용자가 아직 옮기지 않은 창은 바로 그 자리로 갑니다(예: 키오스크 주문 창을
+        /// 높이가 바뀌는 운영 현황 창 바로 아래에 붙여 두기). 거리별 크기 기준은 처음 정한 거리 그대로입니다.
+        /// </summary>
+        public void SetDefaultOffset(Vector3 newDefault)
+        {
+            defaultOffset = newDefault;
+            if (!userMoved && hasFrame && !dragging && !resizing) offset = newDefault;
+        }
+
+        /// <summary>
+        /// 기본 자리를 월드 위치로 줍니다(다른 창 바로 아래 등). 창마다 기준(머리 위치·방향)이 다를 수 있어
+        /// 이 창의 기준으로 바꿔 SetDefaultOffset 합니다.
+        /// </summary>
+        public void SetDefaultWorldPosition(Vector3 world)
+        {
+            if (!hasFrame) return;
+            Vector3 local = ToSpace(transform.parent, world) - framePosition;
+            SetDefaultOffset(Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local);
+        }
+
+        /// <summary>
+        /// 창을 이 월드 위치로 옮깁니다(다른 창과 겹치지 않게 밀어낼 때, 2026-11-28). 사용자가 옮긴 창도 옮기며,
+        /// 옮긴 자리를 그대로 기억합니다(따라오기면 몸 기준 자리, 직접 놓기면 월드 자리).
+        /// </summary>
+        public void ForceWorldPosition(Vector3 world)
+        {
+            if (!hasFrame) return;
+            Vector3 local = ToSpace(transform.parent, world) - framePosition;
+            offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local;
+            transform.position = world;
+        }
+
+        /// <summary>지금 이동 막대나 모서리로 잡고 있는지.</summary>
+        public bool IsManipulated => dragging || resizing;
+
+        /// <summary>지금 자리(기준 머리에서 본 offset)입니다.</summary>
+        public Vector3 Offset => offset;
+
+        /// <summary>사용자가 이동 막대나 모서리로 옮기거나 키웠는지.</summary>
+        public bool UserMoved => userMoved;
+
         private void LateUpdate()
         {
             Camera head = Camera.main;
             if (head == null) return;
             Transform rigRoot = head.transform.root;
-            if (transform.parent != rigRoot) transform.SetParent(rigRoot, false);
+            bool followMode = HudPlacement.Follow;
+            // 기준 공간: 따라오기는 리그 안(이동·회전 때 같이 움직임), 직접 놓기는 월드(그 자리에 고정).
+            Transform space = followMode ? rigRoot : null;
+            bool modeChanged = hasFrame && followMode != wasFollow;
+            Vector3 worldBefore = transform.position;
+            if (transform.parent != space) transform.SetParent(space, true);
 
             // 처음 자리 잡기: 헤드셋 추적이 시작되고(머리가 리그 기본 자리를 벗어남) 헤드셋을 쓴 채 앞을 볼 때 확정합니다.
             // 그 전에는 매 프레임 기본 자리로 다시 놓아 둡니다(2026-11-23 헤드셋: 추적 전 기본 높이 1.0m 로 고정돼 창이 아래에 뜨던 문제).
             if (!hasFrame || recenterRequested)
             {
-                SnapFrameToHead(rigRoot, head.transform);
-                offset = Vector3.forward * defaultDistance + Vector3.down * defaultDrop;
+                SnapFrameToHead(space, head.transform);
+                offset = defaultOffset;
                 userScale = 1f;
+                userMoved = false;
                 follow.Update(rigRoot, head.transform, true);
                 recenterRequested = false;
                 hasFrame = HeadReadyToPlace(head.transform);
             }
-
-            bool followMode = HudPlacement.Follow;
-            if (followMode && !wasFollow) follow.Update(rigRoot, head.transform, true);
+            else if (modeChanged)
+            {
+                SwitchMode(followMode, rigRoot, head.transform, worldBefore);
+            }
             wasFollow = followMode;
 
             if (dragging || resizing)
             {
-                UpdateDrag(head.transform, rigRoot);
+                UpdateDrag(head.transform, space);
             }
             else if (followMode)
             {
@@ -153,12 +230,49 @@ namespace Simulation
             return Mathf.Clamp(distance, ScaleNear, ScaleFar) / defaultDistance;
         }
 
-        private void SnapFrameToHead(Transform rigRoot, Transform head)
+        /// <summary>기준(머리 위치·좌우 방향)을 지금 머리로 맞춥니다. space 가 null 이면 월드 좌표.</summary>
+        private void SnapFrameToHead(Transform space, Transform head)
         {
-            framePosition = rigRoot.InverseTransformPoint(head.position);
-            Vector3 forward = rigRoot.InverseTransformDirection(head.forward);
+            framePosition = ToSpace(space, head.position);
+            Vector3 forward = space != null ? space.InverseTransformDirection(head.forward) : head.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude > 0.0001f) frameYaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+        }
+
+        private static Vector3 ToSpace(Transform space, Vector3 world)
+        {
+            return space != null ? space.InverseTransformPoint(world) : world;
+        }
+
+        /// <summary>
+        /// 배치 방식을 바꿀 때 창이 보이는 자리를 그대로 이어받습니다.
+        /// - 따라오기로: 몸 기준 자리로 바꾸고, 제한(거리·좌우·위아래) 밖이면 가장 가까운 제한 안 자리로 당겨 옵니다.
+        /// - 직접 놓기로: 지금 머리를 기준으로 월드 자리를 그대로 기억합니다.
+        /// </summary>
+        private void SwitchMode(bool toFollow, Transform rigRoot, Transform head, Vector3 windowWorld)
+        {
+            if (toFollow)
+            {
+                follow.Update(rigRoot, head, true);
+                framePosition = follow.AnchorPosition;
+                frameYaw = follow.AnchorRotation.eulerAngles.y;
+                Vector3 local = rigRoot.InverseTransformPoint(windowWorld) - framePosition;
+                offset = ClampFollow(Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local);
+            }
+            else
+            {
+                SnapFrameToHead(null, head);
+                offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowWorld - framePosition);
+            }
+        }
+
+        /// <summary>따라오기 자리 제한: 거리 0.5~2m, 좌우 60도, 위 30도·아래 45도(몸 기준 offset).</summary>
+        private static Vector3 ClampFollow(Vector3 v)
+        {
+            float distance = Mathf.Clamp(v.magnitude, FollowMinDistance, FollowMaxDistance);
+            float yaw = v.sqrMagnitude > 0.0001f ? Mathf.Clamp(Yaw(v), -FollowMaxYaw, FollowMaxYaw) : 0f;
+            float pitch = Mathf.Clamp(Pitch(v), -FollowMaxDown, FollowMaxUp);
+            return Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward * distance;
         }
 
         // ───────────── 잡기 ─────────────
@@ -185,7 +299,16 @@ namespace Simulation
         private void StartFromRay(Ray ray, bool resize)
         {
             Camera head = Camera.main;
-            Transform rigRoot = head != null ? head.transform.root : transform.parent;
+            Transform space = transform.parent;
+
+            // 직접 놓기(월드): 잡는 순간의 머리를 기준으로 다시 잡아, 옮기는 동안 창이 지금의 나를 바라보고
+            // 거리 한계도 지금 자리에서 잽니다. 창이 보이는 자리는 그대로입니다.
+            if (space == null && head != null)
+            {
+                Vector3 windowWorld = transform.position;
+                SnapFrameToHead(null, head.transform);
+                offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowWorld - framePosition);
+            }
 
             // 잡는 순간에는 기준·방향·크기를 바꾸지 않습니다(2026-11-23 헤드셋: 잡자마자 창이 탁 움직이던 문제).
             Plane plane = new Plane(transform.forward, transform.position);
@@ -204,7 +327,7 @@ namespace Simulation
             else
             {
                 startExtension = head != null ? Vector3.Distance(ray.origin, head.transform.position) : 0f;
-                grabStartHit = rigRoot.InverseTransformPoint(hit);
+                grabStartHit = ToSpace(space, hit);
                 // 셀카봉: 손(레이 시작점)에서 잡은 점까지의 거리가 봉 길이, 잡은 점은 창 안 좌표로 기억합니다.
                 grabDistance = Mathf.Max(0.05f, enter);
                 grabLocalPoint = transform.InverseTransformPoint(hit);
@@ -222,7 +345,8 @@ namespace Simulation
             activeHandle = null;
         }
 
-        private void UpdateDrag(Transform head, Transform rigRoot)
+        /// <summary>space: 기준 공간(따라오기는 리그 루트, 직접 놓기는 null = 월드).</summary>
+        private void UpdateDrag(Transform head, Transform space)
         {
             if (dragInteractor == null && !dragMouse) dragInteractor = FindSelectingInteractor();
             bool released = dragMouse ? !MouseHeld() : dragInteractor == null || dragInteractor.State != InteractorState.Select;
@@ -244,6 +368,7 @@ namespace Simulation
                 if (!plane.Raycast(ray, out float enter)) return;
                 float cornerRadius = Vector3.Distance(ray.GetPoint(enter), transform.position);
                 userScale = Mathf.Clamp(resizeStartScale * cornerRadius / resizeStartRadius, MinUserScale, MaxUserScale);
+                userMoved = true;
                 return;
             }
 
@@ -254,7 +379,7 @@ namespace Simulation
             float extension = Vector3.Distance(ray.origin, head.position);
             float stick = Mathf.Clamp(grabDistance + (extension - startExtension) * PushGain, 0.05f, MaxDistance);
             Vector3 hitWorld = ray.GetPoint(stick);
-            Vector3 hitLocal = rigRoot.InverseTransformPoint(hitWorld);
+            Vector3 hitLocal = ToSpace(space, hitWorld);
 
             // 집는 순간 손 레이가 살짝 튀므로, 잡은 점이 1.5cm 넘게 움직인 뒤부터 움직입니다.
             // 그 순간 창은 그대로 두고 잡은 점만 지금 레이 끝으로 다시 잡아 튀지 않게 합니다.
@@ -281,6 +406,9 @@ namespace Simulation
             float length = Mathf.Clamp(away.magnitude, MinDistance, MaxDistance);
             if (away.sqrMagnitude > 0.0001f) away = away.normalized * length;
             offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * away;
+            // 따라오기에서는 제한(거리 0.5~2m, 좌우 60도, 위 30도·아래 45도) 밖으로 끌면 경계에서 멈춥니다.
+            if (space != null) offset = ClampFollow(offset);
+            userMoved = true;
         }
 
         /// <summary>눈높이 기준 높이각(도) → 창 기울기(도). 30도까지 0, 그 뒤 90도에서 90.</summary>

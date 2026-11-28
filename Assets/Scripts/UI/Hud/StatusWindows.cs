@@ -8,13 +8,16 @@ namespace Simulation
     /// <summary>
     /// 시뮬레이션 상태 창 3개(운영 현황, 매출, 키오스크 주문)를 새 디자인으로 그립니다(2026-11-19).
     /// - 설정 창과 같은 HudWindow 모양이고, 밝게/어둡게 화면 모드를 따라갑니다. 글자는 TMP.
-    /// - 몸을 따라갑니다(HudBodyFollow): 몸 앞 왼쪽에 운영 현황과 그 아래 키오스크 주문, 오른쪽에 매출.
-    ///   몸을 크게 돌리거나 자리를 옮기면 천천히 다시 앞으로 옵니다. 시야를 계속 가리지 않습니다.
+    /// - 기본 자리: 몸 앞 왼쪽에 운영 현황과 그 아래 키오스크 주문, 오른쪽에 매출.
+    /// - 결과 보고서 창처럼 이동 막대로 옮기고 모서리로 키울 수 있고, 설정의 '창 배치'(직접 놓기 / 따라오기)를 따릅니다
+    ///   (HudWindowPlacement, 2026-11-28). 화면 다시 맞추기를 하면 기본 자리·크기로 돌아옵니다.
     /// - 창 높이는 내용(테이블 줄 수)에 맞춰 바뀝니다. 줄은 미리 만들어 두고 켜고 끄기만 합니다.
     /// - 캔버스 이름은 예전과 같아(SimulationDashboard 등) HeadLockedUiToggle(X 버튼·H 키·왼손 메뉴 제스처)로 켜고 끕니다.
     /// - 주방(전체 패스스루) 안에서는 왼쪽 자리를 주방 주문 내역판(AttachKitchenBoard)이 쓰고, 운영 현황·키오스크 주문을 숨깁니다.
     /// 값은 SimulationRunner 가 SetOperation / SetRevenue / SetKiosk 로 넣습니다.
     /// </summary>
+    // 창 자리(HudWindowPlacement.LateUpdate)가 정해진 뒤에 겹침을 보도록 늦게 돕니다.
+    [DefaultExecutionOrder(100)]
     public sealed class StatusWindows : MonoBehaviour
     {
         public enum TableState { Ordered, Cooking, WaitingServe, Eating, Done }
@@ -73,8 +76,11 @@ namespace Simulation
             public TextMeshProUGUI price;
         }
 
-        private readonly HudBodyFollow follow = new HudBodyFollow();
-        private bool placed;
+        // 창마다 자리·크기 담당(이동 막대로 옮기기, 모서리로 크기, 설정의 직접 놓기/따라오기, 2026-11-28)
+        private HudWindowPlacement operationPlace;
+        private HudWindowPlacement revenuePlace;
+        private HudWindowPlacement kioskPlace;
+        private HudWindowPlacement kitchenBoardPlace;
         private bool kitchenView;
         private bool kioskUsed;
 
@@ -104,6 +110,26 @@ namespace Simulation
             BuildRevenue();
             BuildKiosk();
             kiosk.Show(false);
+
+            // 결과 보고서 창과 같은 방식으로 옮기고 키울 수 있게 합니다. 기본 자리는 예전과 같습니다:
+            // 머리 둘레 1.2m, 왼쪽 26도에 운영 현황(그 아래 키오스크 주문), 오른쪽 26도에 매출, 창 위쪽이 눈보다 12cm 위.
+            operationPlace = Attach(operation, SideOffset(-SideAngle, TopHeight));
+            revenuePlace = Attach(revenue, SideOffset(SideAngle, TopHeight));
+            kioskPlace = Attach(kiosk, SideOffset(-SideAngle, TopHeight));
+        }
+
+        private static HudWindowPlacement Attach(HudWindow window, Vector3 defaultOffset)
+        {
+            HudWindowPlacement placement = HudWindowPlacement.Attach(window, defaultOffset, Scale);
+            // 모서리 손잡이는 창 밖에 있어 레이가 닿는 면을 넓힙니다(결과 보고서 창과 같음).
+            window.AttachInput(48f);
+            return placement;
+        }
+
+        /// <summary>머리 둘레(Distance)에서 좌우 angle 만큼 돌린 자리, 창 위쪽이 top 높이(기준 머리에서 본 offset).</summary>
+        private static Vector3 SideOffset(float angle, float top)
+        {
+            return Quaternion.Euler(0f, angle, 0f) * Vector3.forward * Distance + Vector3.up * top;
         }
 
         private void OnDestroy()
@@ -202,6 +228,10 @@ namespace Simulation
         public void AttachKitchenBoard(HudWindow board)
         {
             kitchenBoard = board;
+            if (board == null || board.GetComponent<HudWindowPlacement>() != null) return;
+            // 주방 주문 내역판도 옮기고 키울 수 있습니다. 옮기기 전에는 운영 현황 창 자리에 뜹니다.
+            // (내역판은 KitchenWindows 가 이미 입력을 붙였으므로 자리 담당만 붙입니다.)
+            kitchenBoardPlace = HudWindowPlacement.Attach(board, SideOffset(-SideAngle, TopHeight), Scale);
         }
 
         /// <summary>주방(전체 패스스루) 안에서는 왼쪽 창(운영 현황·키오스크 주문)을 숨깁니다.</summary>
@@ -264,38 +294,134 @@ namespace Simulation
 
         // ───────────── 위치 ─────────────
 
+        /// <summary>
+        /// 자리·크기는 창마다 HudWindowPlacement 가 맡습니다. 여기서는 아직 옮기지 않은 창의 기본 자리만 맞춥니다:
+        /// 키오스크 주문 창은 운영 현황 창 바로 아래(운영 현황 높이가 내용에 따라 바뀜), 주방 주문 내역판은 운영 현황 자리.
+        /// </summary>
         private void LateUpdate()
+        {
+            if (operationPlace == null) return;
+            // 창마다 기준(머리 위치·방향)이 다를 수 있어(직접 놓기에서 옮기면 그 순간 머리로 기준을 다시 잡음) 월드 위치로 넘깁니다.
+            Vector3 operationAt = operation.transform.position;
+
+            if (kioskPlace != null && !kioskPlace.UserMoved)
+            {
+                Vector3 below = operationAt;
+                if (operation.gameObject.activeSelf)
+                    below += operation.transform.up * -(operation.Content.sizeDelta.y * operation.transform.lossyScale.y + StackGap);
+                kioskPlace.SetDefaultWorldPosition(below);
+            }
+
+            if (kitchenBoardPlace != null && !kitchenBoardPlace.UserMoved)
+                kitchenBoardPlace.SetDefaultWorldPosition(operationAt);
+
+            KeepApart();
+        }
+
+        // ───────────── 창끼리 겹치지 않게 ─────────────
+
+        // 창 사이에 둘 최소 틈(도). 머리에서 본 각도로 잽니다.
+        private const float ApartGapDegrees = 1.5f;
+
+        // 겹침 검사에 쓰는 배열은 한 번만 만들어 재사용합니다.
+        private readonly HudWindow[] apartWindows = new HudWindow[4];
+        private readonly HudWindowPlacement[] apartPlaces = new HudWindowPlacement[4];
+        private static readonly Vector3[] boxCorners = new Vector3[4];
+
+        private struct AngleBox
+        {
+            public float yawMin, yawMax, pitchMin, pitchMax;
+        }
+
+        /// <summary>
+        /// 보이는 상태 창끼리 겹치면 떨어뜨립니다(2026-11-28). 머리에서 본 좌우·위아래 각도 범위로 겹침을 보고,
+        /// 지금 잡고 있지 않은 창을 가장 적게 움직이는 쪽(좌·우·위·아래)으로 밀어냅니다.
+        /// 둘 다 잡고 있지 않으면(예: 운영 현황이 줄이 늘어 커짐) 뒤 순서 창을 밉니다: 운영 현황 → 매출 → 키오스크 주문 → 주방 내역판.
+        /// </summary>
+        private void KeepApart()
         {
             Camera head = Camera.main;
             if (head == null) return;
-            Transform rigRoot = head.transform.root;
+            Vector3 eye = head.transform.position;
+            float headYaw = head.transform.eulerAngles.y;
 
-            follow.Update(rigRoot, head.transform, !placed);
-            placed = true;
+            // 매 프레임 새 배열을 만들지 않도록(안드로이드 GC 끊김 방지) 미리 만든 배열에 채워 씁니다.
+            HudWindow[] windows = apartWindows;
+            HudWindowPlacement[] places = apartPlaces;
+            windows[0] = operation; windows[1] = revenue; windows[2] = kiosk; windows[3] = kitchenBoard;
+            places[0] = operationPlace; places[1] = revenuePlace; places[2] = kioskPlace; places[3] = kitchenBoardPlace;
 
-            Place(operation, rigRoot, -SideAngle, TopHeight);
-            Place(revenue, rigRoot, SideAngle, TopHeight);
-            float kioskTop = operation.gameObject.activeSelf
-                ? TopHeight - operation.Content.sizeDelta.y * Scale - StackGap
-                : TopHeight;
-            Place(kiosk, rigRoot, -SideAngle, kioskTop);
-            if (kitchenBoard != null && kitchenBoard.gameObject.activeSelf)
-                Place(kitchenBoard, rigRoot, -SideAngle, TopHeight);
+            for (int i = 0; i < windows.Length; i++)
+            {
+                if (!Visible(windows[i], places[i])) continue;
+                for (int j = i + 1; j < windows.Length; j++)
+                {
+                    if (!Visible(windows[j], places[j])) continue;
+                    AngleBox a = Box(windows[i], eye, headYaw);
+                    AngleBox b = Box(windows[j], eye, headYaw);
+                    if (!Overlap(a, b)) continue;
+
+                    bool moveFirst = places[j].IsManipulated && !places[i].IsManipulated;
+                    if (moveFirst) PushOut(windows[i], places[i], a, b, eye);
+                    else if (!places[j].IsManipulated) PushOut(windows[j], places[j], b, a, eye);
+                }
+            }
         }
 
-        /// <summary>기준 머리 둘레(Distance)에서 좌우 angle 만큼 돌린 자리에, 위쪽이 top 높이가 되게 놓습니다.</summary>
-        private void Place(HudWindow window, Transform rigRoot, float angle, float top)
+        private static bool Visible(HudWindow window, HudWindowPlacement place)
         {
-            Transform t = window.transform;
-            if (t.parent != rigRoot)
+            return window != null && place != null && window.gameObject.activeInHierarchy;
+        }
+
+        private static AngleBox Box(HudWindow window, Vector3 eye, float headYaw)
+        {
+            Vector3[] corners = boxCorners;
+            window.Content.GetWorldCorners(corners);
+            var box = new AngleBox { yawMin = 999f, yawMax = -999f, pitchMin = 999f, pitchMax = -999f };
+            foreach (Vector3 corner in corners)
             {
-                t.SetParent(rigRoot, false);
-                t.localScale = Vector3.one * Scale;
+                Vector3 d = corner - eye;
+                float yaw = Mathf.DeltaAngle(headYaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+                float pitch = Mathf.Asin(Mathf.Clamp(d.y / Mathf.Max(d.magnitude, 0.0001f), -1f, 1f)) * Mathf.Rad2Deg;
+                box.yawMin = Mathf.Min(box.yawMin, yaw);
+                box.yawMax = Mathf.Max(box.yawMax, yaw);
+                box.pitchMin = Mathf.Min(box.pitchMin, pitch);
+                box.pitchMax = Mathf.Max(box.pitchMax, pitch);
+            }
+            return box;
+        }
+
+        private static bool Overlap(AngleBox a, AngleBox b)
+        {
+            return a.yawMin < b.yawMax + ApartGapDegrees && b.yawMin < a.yawMax + ApartGapDegrees &&
+                   a.pitchMin < b.pitchMax + ApartGapDegrees && b.pitchMin < a.pitchMax + ApartGapDegrees;
+        }
+
+        /// <summary>moving 창을 fixedBox 밖으로, 가장 적게 움직이는 방향으로 머리를 중심으로 돌려 밀어냅니다.</summary>
+        private static void PushOut(HudWindow moving, HudWindowPlacement place, AngleBox movingBox, AngleBox fixedBox, Vector3 eye)
+        {
+            float right = fixedBox.yawMax + ApartGapDegrees - movingBox.yawMin;
+            float left = movingBox.yawMax - (fixedBox.yawMin - ApartGapDegrees);
+            float up = fixedBox.pitchMax + ApartGapDegrees - movingBox.pitchMin;
+            float down = movingBox.pitchMax - (fixedBox.pitchMin - ApartGapDegrees);
+
+            Vector3 position = moving.transform.position;
+            Vector3 fromEye = position - eye;
+            float best = Mathf.Min(Mathf.Min(right, left), Mathf.Min(up, down));
+            if (best == right || best == left)
+            {
+                float yaw = best == right ? right : -left;
+                fromEye = Quaternion.AngleAxis(yaw, Vector3.up) * fromEye;
+            }
+            else
+            {
+                float pitch = best == up ? up : -down;
+                Vector3 flat = new Vector3(fromEye.x, 0f, fromEye.z);
+                Vector3 axis = Vector3.Cross(Vector3.up, flat.sqrMagnitude > 0.0001f ? flat.normalized : Vector3.forward);
+                fromEye = Quaternion.AngleAxis(-pitch, axis) * fromEye;
             }
 
-            Vector3 direction = follow.AnchorRotation * Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-            t.localPosition = follow.AnchorPosition + direction * Distance + Vector3.up * top;
-            t.localRotation = Quaternion.LookRotation(direction, Vector3.up);
+            place.ForceWorldPosition(eye + fromEye);
         }
 
         // ───────────── 창 만들기 ─────────────
