@@ -128,7 +128,11 @@ namespace Simulation
                     menu.cookTimeInMinutes = false;
                 }
 
-                unit.acceptedPrice = GetSavedMenuPrice(menuName);
+                // 위저드 원래 메뉴 이름으로 먼저 찾고, 없으면 주문 메뉴 이름으로 찾습니다.
+                unit.acceptedPrice = !string.IsNullOrWhiteSpace(unit.sourceMenuName)
+                    ? GetSavedMenuPrice(unit.sourceMenuName.Trim())
+                    : 0;
+                if (unit.acceptedPrice <= 0) unit.acceptedPrice = GetSavedMenuPrice(menuName);
                 resultExpectedRevenue += unit.acceptedPrice;
                 menu.expectedRevenue += unit.acceptedPrice;
                 resultTotalOrders++;
@@ -177,6 +181,17 @@ namespace Simulation
             ResultMenuEntry entry = catalog.items.Find(item =>
                 item != null && string.Equals(item.name?.Trim(), menuName,
                     StringComparison.OrdinalIgnoreCase));
+
+            // 주문 메뉴 이름은 음식 모델 카탈로그 이름으로 바뀌어 들어옵니다(예: 위저드 "선화한우소국밥" → 주문 "국밥").
+            // 이름이 그대로 맞지 않으면 위저드 메뉴 이름도 같은 방식으로 바꿔서 비교합니다(2026-11-23, 매출 0원 문제).
+            if (entry == null)
+            {
+                entry = catalog.items.Find(item =>
+                    item != null && !string.IsNullOrWhiteSpace(item.name) &&
+                    string.Equals(SimulationFoodMenus.Normalize(item.name), menuName,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
             return Mathf.Max(0, entry?.price ?? 0);
         }
 

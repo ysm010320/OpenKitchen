@@ -9,6 +9,7 @@ using UnityEngine.XR;
 
 /// <summary>
 /// Meta Interaction SDK 의 이동 입력을 우리 이동 코드(PlayerLocomotion)로 넘깁니다.
+/// - 회전(끊어서/부드럽게)과 컨트롤러 이동 방식(스틱/텔레포트)은 설정 창 값(VrLocomotionPrefs)대로 리그에 적용합니다.
 /// - 입력과 표시는 Meta 것을 그대로 씁니다: 컨트롤러 스틱 이동·회전, 텔레포트 포물선과 착지 표시, 맨손 제스처
 ///   (엄지로 검지 옆면: 가운데 탭 = 텔레포트 포물선 켜기, 앞·뒤로 쓸기 = 한 걸음, 좌우로 쓸기 = 회전).
 /// - 몸을 실제로 움직이는 건 PlayerLocomotion 하나입니다. 바닥 높이 맞춤, 손님 밀어내기, 끼임 탈출, PC 키보드 이동을
@@ -29,6 +30,7 @@ public sealed class IsdkLocomotionBridge : MonoBehaviour
     private readonly List<LocomotionEventsConnection> outputs = new List<LocomotionEventsConnection>();
     private readonly List<GameObject> teleportTargets = new List<GameObject>();
     private PlayerLocomotion locomotion;
+    private Transform rigRoot;
     private bool headsetActive;
 
     /// <summary>
@@ -63,14 +65,63 @@ public sealed class IsdkLocomotionBridge : MonoBehaviour
             outputs.Add(connection);
         }
 
-        // Meta 이동 설정 묶음(LocomotionSettings)은 꺼 둔 Locomotor 아래에 있어서 적용되지 않습니다.
-        // 컨트롤러 회전은 그 묶음의 기본값처럼 스냅 회전으로 맞춥니다(부드러운 회전은 멀미가 큼).
-        foreach (TurnerEventBroadcaster turner in rig.GetComponentsInChildren<TurnerEventBroadcaster>(true))
-        {
-            turner.TurnMethod = TurnerEventBroadcaster.TurnMode.Snap;
-        }
+        rigRoot = rig.transform;
+        ApplyLocomotionPrefs();
+        VrLocomotionPrefs.Changed += ApplyLocomotionPrefs;
 
         SetupTeleportTargets();
+    }
+
+    /// <summary>
+    /// 설정 창의 회전·이동 방식(VrLocomotionPrefs)을 Meta 리그에 적용합니다(2026-11-28).
+    /// Meta 이동 설정 묶음(LocomotionSettings)은 꺼 둔 Locomotor 아래에 있어 적용되지 않으므로, 그 묶음이 하던 일을
+    /// 여기서 똑같이 합니다: 회전은 TurnerEventBroadcaster.TurnMethod 를 바꾸고(TurningSetting 과 같음),
+    /// 이동 방식은 컨트롤러 이동 오브젝트를 켜고 끕니다(MovingSetting 에 씬에 저장된 목록과 같음).
+    /// </summary>
+    private void ApplyLocomotionPrefs()
+    {
+        if (rigRoot == null) return;
+
+        TurnerEventBroadcaster.TurnMode turnMode = VrLocomotionPrefs.SmoothTurn
+            ? TurnerEventBroadcaster.TurnMode.Smooth
+            : TurnerEventBroadcaster.TurnMode.Snap;
+        foreach (TurnerEventBroadcaster turner in rigRoot.GetComponentsInChildren<TurnerEventBroadcaster>(true))
+        {
+            turner.TurnMethod = turnMode;
+        }
+        if (locomotion != null)
+        {
+            locomotion.turnMode = VrLocomotionPrefs.SmoothTurn ? PlayerLocomotion.TurnMode.Smooth : PlayerLocomotion.TurnMode.Snap;
+        }
+
+        // 텔레포트: 양손 모두 텔레포트·회전·한 걸음. 스틱: 왼손 미끄러지기, 오른손 회전, 양손 스틱 동작.
+        bool teleport = VrLocomotionPrefs.TeleportMove;
+        foreach (Transform group in rigRoot.GetComponentsInChildren<Transform>(true))
+        {
+            if (group.name != "LocomotionControllerInteractorGroup") continue;
+
+            bool left = IsUnder(group, "ComprehensiveInteractorsLeft");
+            SetChildActive(group, "TeleportControllerInteractor", teleport);
+            SetChildActive(group, "ControllerStepInteractor", teleport);
+            SetChildActive(group, "ControllerTurnerInteractor", teleport || !left);
+            SetChildActive(group, "ControllerSlideInteractor", !teleport && left);
+            SetChildActive(group, "ControllerLocomotionSlideActions", !teleport);
+        }
+    }
+
+    private static bool IsUnder(Transform child, string ancestorName)
+    {
+        for (Transform t = child.parent; t != null; t = t.parent)
+        {
+            if (t.name == ancestorName) return true;
+        }
+        return false;
+    }
+
+    private static void SetChildActive(Transform parent, string childName, bool active)
+    {
+        Transform child = parent.Find(childName);
+        if (child != null && child.gameObject.activeSelf != active) child.gameObject.SetActive(active);
     }
 
     private void Update()
@@ -84,6 +135,8 @@ public sealed class IsdkLocomotionBridge : MonoBehaviour
 
     private void OnDestroy()
     {
+        VrLocomotionPrefs.Changed -= ApplyLocomotionPrefs;
+
         foreach (LocomotionEventsConnection connection in outputs)
         {
             if (connection != null) connection.WhenLocomotionPerformed -= HandleLocomotionEvent;

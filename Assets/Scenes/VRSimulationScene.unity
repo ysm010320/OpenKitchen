@@ -144147,15 +144147,16 @@ MonoBehaviour:
   maleGuestPrefab: {fileID: 1616406060653692748, guid: f71041fd118fbb34aa9d2dd6a1d96fce, type: 3}
   femaleGuestPrefab: {fileID: 6584613354768528393, guid: bae26acf817c6dc4e82f95d9ef4ab46a, type: 3}
   guestPlacement:
-    useManualFloorHeight: 1
+    useManualFloorHeight: 0
     manualFloorHeight: 0.116
     spawnAreaFloorHeight: -0.004
     diningAreaFloorHeight: -0.004
     spawnZoneRadius: 6
-    footSnapYOffset: 0.028
+    footSnapYOffset: 0.01
     floorSamplePadding: 0.35
     scaleMultiplier: 1.107
-    walkSpeed: 3
+    walkSpeed: 1.4
+    outdoorWalkSpeed: 1.4
     standDistanceFromSeat: 0.7
     seatHeightOffset: 0.351
     seatTowardTableOffset: 0.1
@@ -144163,7 +144164,6 @@ MonoBehaviour:
     sitHipHeightOffset: 0.283
     guestSeparationRadius: 0.65
     guestSeparationStrength: 1.35
-    sitAnimationDuration: 0.9
     chairPullDistance: 0.6
     chairPullDuration: 0.3
     chairPushDuration: 0.55
@@ -144203,7 +144203,6 @@ MonoBehaviour:
   guestSubtitleLocalHeight: 1.8
   guestSubtitleFontSize: 15
   staffSubtitleLocalHeight: -0.5
-  footstepStrideLength: 0.7
   kitchenSignLocalPosition: {x: 2, y: -2, z: 2}
   cookingUILocalPosition: {x: 2, y: 0.7, z: 2}
   foodSpawnHeightOffset: 0
@@ -263717,7 +263716,7 @@ MonoBehaviour:
   m_OverrideTileSize: 0
   m_TileSize: 256
   m_OverrideVoxelSize: 0
-  m_VoxelSize: 0.16666667
+  m_VoxelSize: 0.083333336
   m_MinRegionArea: 2
   m_NavMeshData: {fileID: 23800000, guid: 5f0840a300c942243b3a54c38952d8c7, type: 2}
   m_BuildHeightMesh: 0
@@ -283888,11 +283887,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5970914473066073628, guid: 0c12b2662bb9d72409139f96459a5e66, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1.418
+      value: -1.5661302
       objectReference: {fileID: 0}
     - target: {fileID: 5970914473066073628, guid: 0c12b2662bb9d72409139f96459a5e66, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -6.14
+      value: -6.1400003
       objectReference: {fileID: 0}
     - target: {fileID: 5970914473066073628, guid: 0c12b2662bb9d72409139f96459a5e66, type: 3}
       propertyPath: m_LocalRotation.w

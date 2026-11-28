@@ -12,6 +12,8 @@ namespace Simulation
     public class FoodOrderUnit
     {
         public string menuName;
+        // 위저드에서 사용자가 정한 원래 메뉴 이름(가격 찾기용). menuName 은 음식 모델 카탈로그 이름으로 바뀌어 들어옵니다.
+        [NonSerialized] public string sourceMenuName;
         public float cookDuration;
         [NonSerialized] public float reportCookSeconds;
         [NonSerialized] public bool reportCookInMinutes;

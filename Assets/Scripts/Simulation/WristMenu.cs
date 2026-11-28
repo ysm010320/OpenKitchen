@@ -45,6 +45,26 @@ namespace Simulation
         private Image darkSegment;
         private TextMeshProUGUI lightLabel;
         private TextMeshProUGUI darkLabel;
+        // 창 배치: 직접 놓기 / 따라오기 (2026-11-23, HudPlacement)
+        private Image placeSegment;
+        private Image followSegment;
+        private TextMeshProUGUI placeLabel;
+        private TextMeshProUGUI followLabel;
+
+        // 두 버튼 중 하나를 고르는 줄의 버튼 배경과 글자
+        private sealed class Segment
+        {
+            public Image Left;
+            public Image Right;
+            public TextMeshProUGUI LeftLabel;
+            public TextMeshProUGUI RightLabel;
+        }
+
+        // 회전: 끊어서 / 부드럽게, 이동 방식: 스틱 / 텔레포트 (2026-11-28, 시뮬레이션에만 있음)
+        private Segment turnSegments;
+        private Segment moveSegments;
+        // 결과 씬에서 쓸 때: 종료 버튼이 메인메뉴로 가기, 확인 창 문구도 메인메뉴로 가는 내용
+        private bool resultMode;
         // 설정 창 아래 버튼 안내: 컨트롤러면 X·Y·B 아이콘, 맨손이면 제스처 안내 글
         private readonly System.Collections.Generic.List<GameObject> controllerHints =
             new System.Collections.Generic.List<GameObject>();
@@ -65,14 +85,27 @@ namespace Simulation
             runner = owner;
         }
 
+        /// <summary>
+        /// 결과 씬용으로 씁니다(2026-11-23). 설정 창은 같고(Y·왼손 엄지·중지로 열기, 화면 모드, 창 배치),
+        /// 종료 버튼과 확인 창이 메인메뉴로 가기가 됩니다. 결과 씬에는 상태 창이 없어 상태 창 안내는 뺍니다.
+        /// </summary>
+        public void InitForResultScene()
+        {
+            resultMode = true;
+        }
+
         private void OnEnable()
         {
             HudTheme.Changed += RefreshThemeSegments;
+            HudPlacement.Changed += RefreshPlacementSegments;
+            VrLocomotionPrefs.Changed += RefreshLocomotionSegments;
         }
 
         private void OnDisable()
         {
             HudTheme.Changed -= RefreshThemeSegments;
+            HudPlacement.Changed -= RefreshPlacementSegments;
+            VrLocomotionPrefs.Changed -= RefreshLocomotionSegments;
         }
 
         private void Update()
@@ -193,7 +226,11 @@ namespace Simulation
             if (settingsWindow != null) return;
 
             const float width = 360f;
-            const float height = 280f;
+            // 시뮬레이션에만 있는 줄(회전, 이동 방식, 눈높이) 하나의 높이
+            const float simRowHeight = 72f;
+            // '컨트롤러' 섹션 제목 줄 높이
+            const float sectionTitleHeight = 36f;
+            float height = resultMode ? 352f : 352f + simRowHeight * 3f + sectionTitleHeight;
             settingsWindow = HudWindow.Create("WristSettingsWindow", new Vector2(width, height));
             RectTransform panel = settingsWindow.Content;
 
@@ -216,17 +253,71 @@ namespace Simulation
             darkLabel = darkButton.GetComponentInChildren<TextMeshProUGUI>();
             RefreshThemeSegments();
 
+            // 창 배치: 직접 놓기 / 따라오기 (2026-11-23). 지금은 결과 보고서 창이 따릅니다.
             settingsWindow.AddImage(panel, new Rect(24f, 146f, width - 48f, 1f), HudTheme.Role.Line, 0);
-            settingsWindow.AddButton(panel, new Rect(24f, 162f, width - 48f, 48f), "시뮬레이션 종료", 20f,
+            settingsWindow.AddText(panel, new Rect(24f, 160f, 110f, 44f), "창 배치", 20f, HudTheme.Role.Text,
+                TextAlignmentOptions.MidlineLeft);
+            Button placeButton = settingsWindow.AddButton(panel, new Rect(width - 224f, 160f, 100f, 44f), "직접 놓기", 17f,
+                HudTheme.Role.Row, HudTheme.Role.Text, 12, () => HudPlacement.Follow = false);
+            Button followButton = settingsWindow.AddButton(panel, new Rect(width - 116f, 160f, 92f, 44f), "따라오기", 17f,
+                HudTheme.Role.Row, HudTheme.Role.Text, 12, () => HudPlacement.Follow = true);
+            placeSegment = (Image)placeButton.targetGraphic;
+            followSegment = (Image)followButton.targetGraphic;
+            placeLabel = placeButton.GetComponentInChildren<TextMeshProUGUI>();
+            followLabel = followButton.GetComponentInChildren<TextMeshProUGUI>();
+            RefreshPlacementSegments();
+
+            // 회전·이동 방식·눈높이는 결과 씬에 이동 리그가 없어 시뮬레이션에만 둡니다(2026-11-28).
+            float y = 218f;
+            if (!resultMode)
+            {
+                // '컨트롤러' 섹션: 회전(끊어서 / 부드럽게), 이동 방식(스틱 / 텔레포트) (VrLocomotionPrefs → IsdkLocomotionBridge).
+                // 맨손 제스처에는 적용되지 않습니다. 회전은 PC Q/E 회전에도 적용됩니다.
+                settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+                settingsWindow.AddText(panel, new Rect(24f, y + 12f, width - 48f, 24f), "컨트롤러", 14f,
+                    HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft, true);
+                y += sectionTitleHeight;
+                turnSegments = AddSegmentRow(panel, width, y, "회전", "끊어서", "부드럽게",
+                    () => VrLocomotionPrefs.SmoothTurn = false, () => VrLocomotionPrefs.SmoothTurn = true, false);
+                y += simRowHeight;
+                moveSegments = AddSegmentRow(panel, width, y, "이동 방식", "스틱", "텔레포트",
+                    () => VrLocomotionPrefs.TeleportMove = false, () => VrLocomotionPrefs.TeleportMove = true, false);
+                y += simRowHeight;
+                RefreshLocomotionSegments();
+
+                // 눈높이: 다시 맞추기. 지금 자세 그대로 손님 눈높이에 맞춥니다(PlayerLocomotion.AlignEyeHeight).
+                settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+                settingsWindow.AddText(panel, new Rect(24f, y + 12f, 160f, 30f), "눈높이", 20f, HudTheme.Role.Text,
+                    TextAlignmentOptions.MidlineLeft);
+                settingsWindow.AddText(panel, new Rect(24f, y + 40f, 180f, 22f), "앉아도 서도 손님 눈높이로", 13f,
+                    HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft);
+                settingsWindow.AddButton(panel, new Rect(width - 148f, y + 14f, 124f, 44f), "다시 맞추기", 17f,
+                    HudTheme.Role.Row, HudTheme.Role.Text, 12, AlignEyeHeight);
+                y += simRowHeight;
+            }
+
+            settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+            settingsWindow.AddButton(panel, new Rect(24f, y + 16f, width - 48f, 48f), resultMode ? "메인메뉴로" : "시뮬레이션 종료", 20f,
                 HudTheme.Role.DangerFill, HudTheme.Role.OnDanger, 24, ShowStopConfirm);
 
             // 버튼 안내
-            settingsWindow.AddImage(panel, new Rect(24f, 224f, width - 48f, 1f), HudTheme.Role.Line, 0);
-            AddControllerHint(panel, 24f, ControllerIcons.Button.X, "상태 창");
-            AddControllerHint(panel, 136f, ControllerIcons.Button.Y, "설정");
-            AddControllerHint(panel, 248f, ControllerIcons.Button.B, "종료");
-            handHint = settingsWindow.AddText(panel, new Rect(24f, 234f, width - 48f, 36f),
-                "왼손 손바닥을 보이고  엄지·검지 <b>상태 창</b>  ·  엄지·중지 <b>설정</b>", 14f,
+            settingsWindow.AddImage(panel, new Rect(24f, y + 78f, width - 48f, 1f), HudTheme.Role.Line, 0);
+            float hintY = y + 90f;
+            if (resultMode)
+            {
+                AddControllerHint(panel, 24f, hintY, ControllerIcons.Button.Y, "설정");
+                AddControllerHint(panel, 136f, hintY, ControllerIcons.Button.A, "다음");
+            }
+            else
+            {
+                AddControllerHint(panel, 24f, hintY, ControllerIcons.Button.X, "상태 창");
+                AddControllerHint(panel, 136f, hintY, ControllerIcons.Button.Y, "설정");
+                AddControllerHint(panel, 248f, hintY, ControllerIcons.Button.B, "종료");
+            }
+            handHint = settingsWindow.AddText(panel, new Rect(24f, y + 88f, width - 48f, 36f),
+                resultMode
+                    ? "왼손 손바닥을 보이고  엄지·중지 <b>설정</b>"
+                    : "왼손 손바닥을 보이고  엄지·검지 <b>상태 창</b>  ·  엄지·중지 <b>설정</b>", 14f,
                 HudTheme.Role.TextSub, TextAlignmentOptions.Center).gameObject;
             RefreshHintRow(true);
 
@@ -234,12 +325,57 @@ namespace Simulation
             settingsWindow.Show(false);
         }
 
-        private void AddControllerHint(RectTransform panel, float x, ControllerIcons.Button button, string text)
+        private void AddControllerHint(RectTransform panel, float x, float y, ControllerIcons.Button button, string text)
         {
-            controllerHints.Add(settingsWindow.AddIcon(panel, new Rect(x, 236f, 30f, 34f), button,
+            controllerHints.Add(settingsWindow.AddIcon(panel, new Rect(x, y, 30f, 34f), button,
                 HudTheme.Role.TextSub).gameObject);
-            controllerHints.Add(settingsWindow.AddText(panel, new Rect(x + 36f, 236f, 70f, 34f), text, 16f,
+            controllerHints.Add(settingsWindow.AddText(panel, new Rect(x + 36f, y, 70f, 34f), text, 16f,
                 HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft).gameObject);
+        }
+
+        /// <summary>
+        /// 왼쪽·오른쪽 두 버튼 중 하나를 고르는 줄(왼쪽에 이름)을 만듭니다. 섹션 안의 줄은 구분선 없이(topLine false) 묶어 보입니다.
+        /// </summary>
+        private Segment AddSegmentRow(RectTransform panel, float width, float y, string label, string leftText,
+            string rightText, UnityEngine.Events.UnityAction onLeft, UnityEngine.Events.UnityAction onRight, bool topLine)
+        {
+            if (topLine) settingsWindow.AddImage(panel, new Rect(24f, y, width - 48f, 1f), HudTheme.Role.Line, 0);
+            settingsWindow.AddText(panel, new Rect(24f, y + 14f, 140f, 44f), label, 20f, HudTheme.Role.Text,
+                TextAlignmentOptions.MidlineLeft);
+            Button left = settingsWindow.AddButton(panel, new Rect(width - 200f, y + 14f, 84f, 44f), leftText, 17f,
+                HudTheme.Role.Row, HudTheme.Role.Text, 12, onLeft);
+            Button right = settingsWindow.AddButton(panel, new Rect(width - 108f, y + 14f, 84f, 44f), rightText, 17f,
+                HudTheme.Role.Row, HudTheme.Role.Text, 12, onRight);
+            return new Segment
+            {
+                Left = (Image)left.targetGraphic,
+                Right = (Image)right.targetGraphic,
+                LeftLabel = left.GetComponentInChildren<TextMeshProUGUI>(),
+                RightLabel = right.GetComponentInChildren<TextMeshProUGUI>()
+            };
+        }
+
+        private void RefreshLocomotionSegments()
+        {
+            if (settingsWindow == null) return;
+            SetSegment(turnSegments, VrLocomotionPrefs.SmoothTurn);
+            SetSegment(moveSegments, VrLocomotionPrefs.TeleportMove);
+        }
+
+        /// <summary>고른 쪽 버튼을 강조색으로 칠합니다(rightOn 이면 오른쪽).</summary>
+        private void SetSegment(Segment segment, bool rightOn)
+        {
+            if (segment == null) return;
+            settingsWindow.SetRole(segment.Left, rightOn ? HudTheme.Role.Row : HudTheme.Role.AccentFill);
+            settingsWindow.SetRole(segment.LeftLabel, rightOn ? HudTheme.Role.Text : HudTheme.Role.OnAccent);
+            settingsWindow.SetRole(segment.Right, rightOn ? HudTheme.Role.AccentFill : HudTheme.Role.Row);
+            settingsWindow.SetRole(segment.RightLabel, rightOn ? HudTheme.Role.OnAccent : HudTheme.Role.Text);
+        }
+
+        private static void AlignEyeHeight()
+        {
+            PlayerLocomotion locomotion = FindFirstObjectByType<PlayerLocomotion>();
+            if (locomotion != null) locomotion.AlignEyeHeight();
         }
 
         /// <summary>지금 맨손이면 제스처 안내, 컨트롤러(또는 PC)면 버튼 아이콘 안내를 보여 줍니다.</summary>
@@ -267,13 +403,15 @@ namespace Simulation
             confirmWindow.GetComponent<Canvas>().sortingOrder = 710;
             RectTransform panel = confirmWindow.Content;
 
-            confirmWindow.AddText(panel, new Rect(28f, 22f, width - 56f, 40f), "시뮬레이션을 끝낼까요?", 24f,
+            confirmWindow.AddText(panel, new Rect(28f, 22f, width - 56f, 40f),
+                resultMode ? "메인메뉴로 갈까요?" : "시뮬레이션을 끝낼까요?", 24f,
                 HudTheme.Role.Title, TextAlignmentOptions.MidlineLeft, true);
-            confirmWindow.AddText(panel, new Rect(28f, 62f, width - 56f, 50f), "지금까지 기록으로 결과 보고서를 만듭니다.", 18f,
+            confirmWindow.AddText(panel, new Rect(28f, 62f, width - 56f, 50f),
+                resultMode ? "결과 보고서를 닫고 메인메뉴로 돌아갑니다." : "지금까지 기록으로 결과 보고서를 만듭니다.", 18f,
                 HudTheme.Role.TextSub, TextAlignmentOptions.TopLeft);
             confirmWindow.AddButton(panel, new Rect(width - 268f, 124f, 112f, 46f), "취소", 20f,
                 HudTheme.Role.Row, HudTheme.Role.Text, 23, () => confirmWindow.Show(false));
-            confirmWindow.AddButton(panel, new Rect(width - 144f, 124f, 116f, 46f), "끝내기", 20f,
+            confirmWindow.AddButton(panel, new Rect(width - 144f, 124f, 116f, 46f), resultMode ? "메인메뉴로" : "끝내기", 20f,
                 HudTheme.Role.DangerFill, HudTheme.Role.OnDanger, 23, FinishSimulation);
 
             confirmWindow.AttachInput();
@@ -284,7 +422,22 @@ namespace Simulation
         {
             if (confirmWindow != null) confirmWindow.Show(false);
             if (settingsWindow != null) settingsWindow.Show(false);
+            if (resultMode)
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+                return;
+            }
             if (runner != null) runner.RequestEarlyStop();
+        }
+
+        private void RefreshPlacementSegments()
+        {
+            if (settingsWindow == null || placeSegment == null) return;
+            bool follow = HudPlacement.Follow;
+            settingsWindow.SetRole(placeSegment, follow ? HudTheme.Role.Row : HudTheme.Role.AccentFill);
+            settingsWindow.SetRole(placeLabel, follow ? HudTheme.Role.Text : HudTheme.Role.OnAccent);
+            settingsWindow.SetRole(followSegment, follow ? HudTheme.Role.AccentFill : HudTheme.Role.Row);
+            settingsWindow.SetRole(followLabel, follow ? HudTheme.Role.OnAccent : HudTheme.Role.Text);
         }
 
         private void RefreshThemeSegments()
