@@ -28,16 +28,8 @@ namespace NodeSystem
                 if (koreanFont != null) return koreanFont;
 
                 // 씬 참조가 없을 때만 프로젝트에 포함한 Noto Sans KR을 안전 폰트로 사용했음.
+                // (2026-11-30) PC 글꼴(맑은 고딕 등) 예비 경로는 뺌: 퀘스트에는 없는 글꼴이고, Noto Sans KR 이 프로젝트에 들어 있음.
                 Font source = Resources.Load<Font>("Fonts/NotoSansKR");
-                if (source == null)
-                {
-                    string[] fallbackNames = { "Malgun Gothic", "맑은 고딕", "Arial Unicode MS", "Arial" };
-                    foreach (string fontName in fallbackNames)
-                    {
-                        source = Font.CreateDynamicFontFromOSFont(fontName, 48);
-                        if (source != null) break;
-                    }
-                }
 
                 if (source == null)
                 {

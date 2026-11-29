@@ -302,7 +302,7 @@ Meta 기본: 손바닥을 내 쪽으로 뒤집고 엄지·검지 핀치 → 왼�
   - [ ] 메인메뉴·위저드 VR화: 지금 `HybridVRUIBootstrap`이 두 씬에서 XR을 끄고 모니터 화면 UI로 보여 줌 → 퀘스트 단독에서는 아무것도 안 보임. 공간 패널(월드 캔버스) + Meta 레이 입력(`IsdkCanvasInput`)으로 바꾸기 (위 줄과 같은 작업)
     - 배경 (2026-11-23 결정, 2026-11-29 위저드만 바꿈): 설정 화면(위저드) 뒤 공간은 패스스루(현실). VR 일 때 패스스루 층(Underlay) + 카메라 투명 배경, PC 로 돌아가면 원래 하늘(`WizardVrLayout.SetPassthrough`). 헤드셋 확인 전. 메인메뉴는 인트로부터 로딩 화면처럼 검은 배경 → 인트로가 끝나자마자 검은 배경이 페이드아웃되며 결과 화면과 같은 배경이 드러남. 메뉴 창을 중심으로 바깥쪽으로 안개가 걷히듯 서서히
     - 안드로이드 빌드용이라 최적화 고려해서 제작 (무거운 후처리·전체 화면 반투명 겹치기 대신 가벼운 방식)
-  - [ ] 한글 글꼴: PC 글꼴 "맑은 고딕"을 실행 중에 불러오는 곳(`CreateDynamicFontFromOSFont`)이 퀘스트에 없어 글자가 깨질 수 있음 → 프로젝트의 Noto Sans KR로 교체. 8곳: `HeadLockedUiToggle`, `ComplaintBubble`, `SimulationRunner.UI`, `BlockNode.InputUI`(2곳), `GuestArrivalBlock`, `TMPUIRuntimeConverter`
+  - [x] 한글 글꼴 (2026-11-30): PC 글꼴 "맑은 고딕"을 실행 중에 불러오던 곳은 3곳은 이미 바뀌어 있었고, 남은 곳은 쓰지 않는 예전 노드식 블록 에디터뿐이라 그 코드를 통째로 지움(`BlockNode`·`GuestArrivalBlock`·`NodeWorkspaceManager`·`GraphCompiler` 등 22개, 위저드 씬의 노드 작업 공간 컴포넌트). `TMPUIRuntimeConverter`는 Noto Sans KR 만 씀. 옛 씬(`InitialUIPrototype`, `Legacy/BlockEditor`)은 남겨 둠(빈 스크립트 칸 있음)
   - [ ] 위저드 글자 입력용 퀘스트 시스템 키보드 켜기 (`OculusProjectConfig.requiresSystemKeyboard` 지금 0)
   - [ ] 안드로이드 매니페스트(`Assets/Plugins/Android/AndroidManifest.xml`)에 손 추적·패스스루 선언이 없음 → Meta 도구로 다시 만들기
   - [ ] 성능: PC Link에서도 60~66 FPS(목표 72) → 퀘스트 단독은 더 낮을 가능성이 큼. 시험 빌드로 실제 FPS를 잰 뒤 폴리곤·실시간 그림자·동시 손님 수 줄이기

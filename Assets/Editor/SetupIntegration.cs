@@ -2,9 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
-using NodeSystem;
 using Simulation;
-using UnityEngine.UI;
 
 public class SetupIntegration : EditorWindow
 {
@@ -21,11 +19,6 @@ public class SetupIntegration : EditorWindow
         if (GUILayout.Button("1. Setup VRSimulationScene"))
         {
             SetupVRScene();
-        }
-
-        if (GUILayout.Button("2. Add Run Button to UI Scene"))
-        {
-            SetupUIRunButton();
         }
 
         if (GUILayout.Button("3. Add Scenes to Build Settings"))
@@ -164,54 +157,6 @@ public class SetupIntegration : EditorWindow
         EditorSceneManager.SaveScene(scene);
         Debug.Log("VRSimulationScene populated with tables and kitchen (guests excluded). Save complete.");
     }
-    private void SetupUIRunButton()
-    {
-        // 현재 활성화된 씬(에디터)에서 Canvas 찾기
-        Canvas canvas = FindObjectOfType<Canvas>();
-        if (canvas == null)
-        {
-            Debug.LogError("현재 씬에 Canvas가 없습니다.");
-            return;
-        }
-
-        // Run 버튼용 게임오브젝트 생성
-        GameObject btnObj = new GameObject("RunSimulationButton");
-        btnObj.transform.SetParent(canvas.transform, false);
-        
-        RectTransform rect = btnObj.AddComponent<RectTransform>();
-        rect.anchorMin = new Vector2(1, 1);
-        rect.anchorMax = new Vector2(1, 1);
-        rect.pivot = new Vector2(1, 1);
-        rect.anchoredPosition = new Vector2(-20, -20);
-        rect.sizeDelta = new Vector2(160, 60);
-
-        Image img = btnObj.AddComponent<Image>();
-        img.color = Color.yellow;
-
-        Button btn = btnObj.AddComponent<Button>();
-        RunButton runBtn = btnObj.AddComponent<RunButton>();
-        runBtn.targetSceneName = "VRSimulationScene";
-
-        btn.onClick.AddListener(runBtn.ExecuteSimulation);
-
-        // 텍스트 추가
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-        Text txt = textObj.AddComponent<Text>();
-        txt.text = "RUN VR SIMULATION";
-        txt.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        txt.color = Color.black;
-        txt.alignment = TextAnchor.MiddleCenter;
-        txt.resizeTextForBestFit = true;
-        
-        RectTransform textRect = textObj.GetComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.sizeDelta = Vector2.zero;
-
-        Debug.Log("Run 버튼 생성 완료");
-    }
-
     private void AddScenesToBuild()
     {
         EditorBuildSettingsScene[] original = EditorBuildSettings.scenes;
