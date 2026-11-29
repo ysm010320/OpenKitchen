@@ -89,6 +89,21 @@ public static class IsdkCanvasInput
     }
 
     /// <summary>
+    /// 캔버스 크기가 바뀐 뒤(예: 내용에 따라 길어지는 상태 창) 레이·찌르기가 닿는 면을 지금 캔버스 크기 + 여백으로 다시 맞춥니다(2026-11-29).
+    /// 붙일 때 크기로만 잡혀 있으면, 창이 길어진 만큼 아래쪽(이동 막대 등)에서 레이가 빠져 포인터가 사라졌습니다.
+    /// </summary>
+    public static void UpdateBounds(Canvas canvas, float marginPixels)
+    {
+        if (canvas == null || !IsAttached(canvas)) return;
+        Transform surface = canvas.transform.Find("ISDK Input/Surface");
+        BoundsClipper clipper = surface != null ? surface.GetComponent<BoundsClipper>() : null;
+        if (clipper == null) return;
+        Rect rect = ((RectTransform)canvas.transform).rect;
+        clipper.Position = rect.center;
+        clipper.Size = new Vector3(rect.width + marginPixels * 2f, rect.height + marginPixels * 2f, 10f);
+    }
+
+    /// <summary>
     /// 헤드셋이 켜졌을 때만 PointableCanvasModule 을 켜고 마우스 모듈(InputSystemUIInputModule)을 끕니다.
     /// PC 화면이면 반대로 둡니다. EventSystem 은 켜진 모듈 중 하나만 처리하므로 둘 중 하나만 켭니다.
     /// PointableCanvasModule 이 없는 씬(SDK 를 안 쓰는 씬)에서는 아무것도 하지 않습니다.

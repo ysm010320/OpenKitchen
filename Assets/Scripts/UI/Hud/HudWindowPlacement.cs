@@ -17,8 +17,12 @@ namespace Simulation
     ///   거리 한계는 0.4~4m 입니다.
     /// - 따라오기: 옮긴 자리를 '몸 기준 자리'로 기억하고, 몸을 크게 돌리거나(65도) 자리를 옮기면(25cm) 좌우만 천천히
     ///   따라옵니다(HudBodyFollow). 자리는 거리 0.5~2m, 좌우 60도, 위 30도·아래 45도 안으로 제한합니다.
-    ///   직접 놓기에서 따라오기로 바꾸면 지금 자리를 몸 기준 자리로 바꾸고, 제한 밖이면 가장 가까운 제한 안 자리로 당겨 옵니다.
+    ///   직접 놓기에서 따라오기로 바꾸면 지금 자리를 몸 기준 자리로 바꾸고, 제한 밖이면 처음 기본 자리로 보냅니다(2026-11-29).
     /// - 창 배치 초기화(HudPlacement.RequestReset)·화면 다시 맞추기: 지금 보는 방향의 처음 기본 자리·기본 크기로 돌아옵니다.
+    /// - 주방(전체 패스스루) 안에서는 설정과 상관없이 늘 직접 놓기입니다(2026-11-29). 월드가 아니라 리그(추적 공간 = 현실 방) 기준으로
+    ///   고정해, 식당에서 스틱 이동·회전을 하고 돌아와도 현실 주방 벽에 붙인 자리에 그대로 있습니다.
+    /// - 식당·주방(전체 패스스루) 자리 따로(2026-11-29): 주방에 들어가고 나올 때 각 곳에 놓아 둔 자리·크기로 바꿔 놓습니다.
+    ///   처음 들어가는 곳은 지금 보는 방향의 처음 기본 자리입니다. 초기화는 지금 있는 곳의 자리만 되돌립니다.
     ///
     /// 이동 막대(창 아래): 레이로 잡고(손 집기·컨트롤러 트리거) 움직이면 셀카봉처럼 레이 끝(잡은 거리)에 창이 붙어 움직입니다.
     /// 잡은 점은 늘 레이 위에 있어 포인터가 막대에서 떨어지지 않습니다.
@@ -55,9 +59,23 @@ namespace Simulation
         private HudWindow window;
         // 기본 자리(기준 머리에서 본 offset: x 오른쪽, y 위, z 앞)와, 그 거리(이 거리에서 창 배율이 baseScale)
         private Vector3 defaultOffset;
+        // 주방(패스스루) 안의 기본 자리(2026-11-29). 없으면 식당과 같은 기본 자리를 씁니다.
+        private Vector3 kitchenDefaultOffset;
+        private bool hasKitchenDefault;
+
+        /// <summary>지금 있는 곳(식당/주방)의 기본 자리.</summary>
+        private Vector3 CurrentDefault =>
+            HudPlacement.InKitchen && hasKitchenDefault ? kitchenDefaultOffset : defaultOffset;
+
+        /// <summary>주방 안에서 쓸 기본 자리를 따로 정합니다(기준 머리에서 본 offset).</summary>
+        public void SetKitchenDefaultOffset(Vector3 kitchenDefault)
+        {
+            kitchenDefaultOffset = kitchenDefault;
+            hasKitchenDefault = true;
+        }
         private float defaultDistance;
         private float baseScale;
-        // 사용자가 이동 막대나 모서리로 옮기거나 키웠는지. 안 옮긴 창은 SetDefaultOffset 으로 기본 자리를 따라갑니다.
+        // 사용자가 이동 막대나 모서리로 옮기거나 키웠는지.
         private bool userMoved;
         // 배치 방식 설정과 상관없이 늘 직접 놓기(월드 고정)로 둡니다(위저드 창).
         private bool worldOnly;
@@ -73,6 +91,8 @@ namespace Simulation
         private bool hasFrame;
         private bool recenterRequested;
         private bool wasFollow;
+        // 이번 프레임이 따라오기인지(주방은 늘 직접 놓기). 잡기 계산에서 씁니다.
+        private bool currentFollow;
 
         private HudWindowHandle activeHandle;
         private bool dragging;
@@ -109,9 +129,15 @@ namespace Simulation
             foreach (UnityEngine.UI.Image corner in window.AddCornerHandles())
                 HudWindowHandle.Add(corner.gameObject, placement, window, corner, true);
 
-            if (OVRManager.display != null) OVRManager.display.RecenteredPose += placement.RequestRecenter;
-            HudPlacement.ResetRequested += placement.RequestRecenter;
+            placement.Subscribe();
             return placement;
+        }
+
+        private void Subscribe()
+        {
+            if (OVRManager.display != null) OVRManager.display.RecenteredPose += RequestRecenter;
+            HudPlacement.ResetRequested += RequestRecenter;
+            HudPlacement.KitchenChanged += OnKitchenChanged;
         }
 
         /// <summary>
@@ -130,8 +156,7 @@ namespace Simulation
 
             HudWindowHandle.Add(moveBarHit, placement, null, moveBarVisual, false);
 
-            if (OVRManager.display != null) OVRManager.display.RecenteredPose += placement.RequestRecenter;
-            HudPlacement.ResetRequested += placement.RequestRecenter;
+            placement.Subscribe();
             return placement;
         }
 
@@ -142,6 +167,77 @@ namespace Simulation
         {
             if (OVRManager.display != null) OVRManager.display.RecenteredPose -= RequestRecenter;
             HudPlacement.ResetRequested -= RequestRecenter;
+            HudPlacement.KitchenChanged -= OnKitchenChanged;
+        }
+
+        // ───────────── 식당·주방 자리 따로 기억(2026-11-29) ─────────────
+
+        /// <summary>한 곳(식당 또는 주방)에 놓아 둔 자리·크기입니다. valid 가 false 면 아직 놓은 적 없음(처음 기본 자리).</summary>
+        private struct Slot
+        {
+            public bool valid;
+            public Vector3 framePosition;
+            public float frameYaw;
+            public Vector3 offset;
+            public float userScale;
+            public bool userMoved;
+            public bool follow;
+            public Transform space;
+        }
+
+        private Slot restaurantSlot;
+        private Slot kitchenSlot;
+
+        /// <summary>
+        /// 식당 ↔ 주방이 바뀌면 지금 자리를 떠나는 곳 몫으로 넣어 두고, 들어가는 곳에 놓아 둔 자리를 꺼냅니다.
+        /// 들어가는 곳에 처음 가는 것이면 지금 보는 방향의 처음 기본 자리에 놓습니다.
+        /// </summary>
+        private void OnKitchenChanged(bool toKitchen)
+        {
+            if (dragging || resizing) EndDrag(activeHandle);
+
+            Slot leaving = new Slot
+            {
+                valid = hasFrame,
+                framePosition = framePosition,
+                frameYaw = frameYaw,
+                offset = offset,
+                userScale = userScale,
+                userMoved = userMoved,
+                follow = wasFollow,
+                space = transform.parent
+            };
+            if (toKitchen) restaurantSlot = leaving;
+            else kitchenSlot = leaving;
+
+            Slot entering = toKitchen ? kitchenSlot : restaurantSlot;
+            recenterRequested = false;
+            if (!entering.valid)
+            {
+                // 다음 LateUpdate 에서 지금 머리 기준의 처음 기본 자리·크기로 놓습니다.
+                hasFrame = false;
+                return;
+            }
+
+            framePosition = entering.framePosition;
+            frameYaw = entering.frameYaw;
+            offset = entering.offset;
+            userScale = entering.userScale;
+            userMoved = entering.userMoved;
+            wasFollow = entering.follow;
+            hasFrame = true;
+            // 놓아 둔 기준 공간(따라오기 = 리그, 직접 놓기 = 월드)으로 되돌려 그 자리에 놓습니다.
+            // 그 사이 배치 방식을 바꿨다면 다음 LateUpdate 가 이 자리를 이어받아 바꿉니다.
+            transform.SetParent(entering.space, false);
+            // 따라오기 자리는 몸 기준이라, 기준을 지금 몸으로 맞춰 바로 내 앞(놓아 둔 몸 기준 자리)에 둡니다.
+            Camera head = Camera.main;
+            if (entering.follow && entering.space != null && head != null)
+            {
+                follow.Update(entering.space, head.transform, true);
+                framePosition = follow.AnchorPosition;
+                frameYaw = follow.AnchorRotation.eulerAngles.y;
+            }
+            Apply();
         }
 
         /// <summary>기본 자리·기본 크기로 되돌립니다(화면 다시 맞추기).</summary>
@@ -150,38 +246,13 @@ namespace Simulation
             recenterRequested = true;
         }
 
-        /// <summary>
-        /// 기본 자리를 바꿉니다. 사용자가 아직 옮기지 않은 창은 바로 그 자리로 갑니다(예: 키오스크 주문 창을
-        /// 높이가 바뀌는 운영 현황 창 바로 아래에 붙여 두기). 거리별 크기 기준은 처음 정한 거리 그대로입니다.
-        /// </summary>
-        public void SetDefaultOffset(Vector3 newDefault)
-        {
-            defaultOffset = newDefault;
-            if (!userMoved && hasFrame && !dragging && !resizing) offset = newDefault;
-        }
 
         /// <summary>
-        /// 기본 자리를 월드 위치로 줍니다(다른 창 바로 아래 등). 창마다 기준(머리 위치·방향)이 다를 수 있어
-        /// 이 창의 기준으로 바꿔 SetDefaultOffset 합니다.
+        /// 다른 창과 겹치는지 알려 주는 검사(2026-11-29, 상태 창). 겹치는 창들의 비트를 돌려줍니다.
+        /// 있으면 옮기거나 키울 때 새로 다른 창에 닿는 움직임은 그 프레임만큼 되돌려, 닿은 자리에서 멈춥니다.
+        /// 이미 놓인 다른 창은 밀어내지 않습니다.
         /// </summary>
-        public void SetDefaultWorldPosition(Vector3 world)
-        {
-            if (!hasFrame) return;
-            Vector3 local = ToSpace(transform.parent, world) - framePosition;
-            SetDefaultOffset(Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local);
-        }
-
-        /// <summary>
-        /// 창을 이 월드 위치로 옮깁니다(다른 창과 겹치지 않게 밀어낼 때, 2026-11-28). 사용자가 옮긴 창도 옮기며,
-        /// 옮긴 자리를 그대로 기억합니다(따라오기면 몸 기준 자리, 직접 놓기면 월드 자리).
-        /// </summary>
-        public void ForceWorldPosition(Vector3 world)
-        {
-            if (!hasFrame) return;
-            Vector3 local = ToSpace(transform.parent, world) - framePosition;
-            offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local;
-            transform.position = world;
-        }
+        public System.Func<HudWindowPlacement, int> OverlapCheck;
 
         /// <summary>지금 이동 막대나 모서리로 잡고 있는지.</summary>
         public bool IsManipulated => dragging || resizing;
@@ -197,9 +268,15 @@ namespace Simulation
             Camera head = Camera.main;
             if (head == null) return;
             Transform rigRoot = head.transform.root;
-            bool followMode = !worldOnly && HudPlacement.Follow;
+            // 주방(패스스루)에서는 설정과 상관없이 직접 놓기입니다(2026-11-29): 현실 주방 벽 등에 붙여 두는 용도.
+            bool followMode = !worldOnly && HudPlacement.Follow && !HudPlacement.InKitchen;
+            currentFollow = followMode;
             // 기준 공간: 따라오기는 리그 안(이동·회전 때 같이 움직임), 직접 놓기는 월드(그 자리에 고정).
-            Transform space = followMode ? rigRoot : null;
+            // 주방(패스스루) 직접 놓기는 리그 안에 고정합니다(2026-11-29): 패스스루로 보이는 현실 주방은 리그(추적 공간)에 붙어 있어,
+            // 식당에서 스틱 이동·회전으로 리그가 움직여도 현실 주방 벽에 붙인 창이 그 벽에 그대로 있게. 주방 안에서는 이동하지 않으므로
+            // 창은 현실 방 기준 그 자리에 고정된 것처럼 보입니다. (월드에 두면 식당에서 돌고 다시 들어왔을 때 창이 등 뒤나 멀리 있었음)
+            bool rigAnchored = followMode || (HudPlacement.InKitchen && !worldOnly);
+            Transform space = rigAnchored ? rigRoot : null;
             bool modeChanged = hasFrame && followMode != wasFollow;
             Vector3 worldBefore = transform.position;
             if (transform.parent != space) transform.SetParent(space, true);
@@ -209,7 +286,7 @@ namespace Simulation
             if (!hasFrame || recenterRequested)
             {
                 SnapFrameToHead(space, head.transform);
-                offset = defaultOffset;
+                offset = CurrentDefault;
                 userScale = 1f;
                 userMoved = false;
                 follow.Update(rigRoot, head.transform, true);
@@ -224,7 +301,23 @@ namespace Simulation
 
             if (dragging || resizing)
             {
+                // 다른 창에 막히기: 움직이기 전 겹침을 재 두고, 움직인 뒤 새로 겹치는 창이 생기면 이번 프레임 움직임을 되돌립니다.
+                // (이미 겹쳐 있던 창과는 떨어지는 쪽으로 움직일 수 있게, 새로 생긴 겹침만 막습니다.)
+                Vector3 offsetBefore = offset;
+                float scaleBefore = userScale;
+                bool movedBefore = userMoved;
+                int overlapBefore = OverlapCheck != null ? OverlapCheck(this) : 0;
                 UpdateDrag(head.transform, space);
+                if (OverlapCheck != null && (dragging || resizing))
+                {
+                    Apply();
+                    if ((OverlapCheck(this) & ~overlapBefore) != 0)
+                    {
+                        offset = offsetBefore;
+                        userScale = scaleBefore;
+                        userMoved = movedBefore;
+                    }
+                }
             }
             else if (followMode)
             {
@@ -273,7 +366,7 @@ namespace Simulation
 
         /// <summary>
         /// 배치 방식을 바꿀 때 창이 보이는 자리를 그대로 이어받습니다.
-        /// - 따라오기로: 몸 기준 자리로 바꾸고, 제한(거리·좌우·위아래) 밖이면 가장 가까운 제한 안 자리로 당겨 옵니다.
+        /// - 따라오기로: 몸 기준 자리로 바꾸고, 제한(거리·좌우·위아래) 밖이면 처음 기본 자리로 보냅니다.
         /// - 직접 놓기로: 지금 머리를 기준으로 월드 자리를 그대로 기억합니다.
         /// </summary>
         private void SwitchMode(bool toFollow, Transform rigRoot, Transform head, Vector3 windowWorld)
@@ -284,13 +377,33 @@ namespace Simulation
                 framePosition = follow.AnchorPosition;
                 frameYaw = follow.AnchorRotation.eulerAngles.y;
                 Vector3 local = rigRoot.InverseTransformPoint(windowWorld) - framePosition;
-                offset = ClampFollow(Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local);
+                Vector3 bodyOffset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * local;
+                // 제한(거리·좌우·위아래) 밖에 있던 창은 경계로 당기지 않고 처음 기본 자리로 보냅니다(2026-11-29).
+                // 경계로 당기면 밖에 있던 창들이 같은 경계에 쌓여 겹쳤습니다.
+                if (InFollowLimits(bodyOffset))
+                {
+                    offset = bodyOffset;
+                }
+                else
+                {
+                    offset = CurrentDefault;
+                    userMoved = false;
+                }
             }
             else
             {
                 SnapFrameToHead(null, head);
                 offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowWorld - framePosition);
             }
+        }
+
+        private static bool InFollowLimits(Vector3 v)
+        {
+            float distance = v.magnitude;
+            if (distance < FollowMinDistance - 0.001f || distance > FollowMaxDistance + 0.001f) return false;
+            if (Mathf.Abs(Yaw(v)) > FollowMaxYaw + 0.1f) return false;
+            float pitch = Pitch(v);
+            return pitch <= FollowMaxUp + 0.1f && pitch >= -FollowMaxDown - 0.1f;
         }
 
         /// <summary>따라오기 자리 제한: 거리 0.5~2m, 좌우 60도, 위 30도·아래 45도(몸 기준 offset).</summary>
@@ -330,11 +443,11 @@ namespace Simulation
 
             // 직접 놓기(월드): 잡는 순간의 머리를 기준으로 다시 잡아, 옮기는 동안 창이 지금의 나를 바라보고
             // 거리 한계도 지금 자리에서 잽니다. 창이 보이는 자리는 그대로입니다.
-            if (space == null && head != null)
+            if (!currentFollow && head != null)
             {
-                Vector3 windowWorld = transform.position;
-                SnapFrameToHead(null, head.transform);
-                offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowWorld - framePosition);
+                Vector3 windowLocal = ToSpace(space, transform.position);
+                SnapFrameToHead(space, head.transform);
+                offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowLocal - framePosition);
             }
 
             // 잡는 순간에는 기준·방향·크기를 바꾸지 않습니다(2026-11-23 헤드셋: 잡자마자 창이 탁 움직이던 문제).
@@ -434,7 +547,7 @@ namespace Simulation
             if (away.sqrMagnitude > 0.0001f) away = away.normalized * length;
             offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * away;
             // 따라오기에서는 제한(거리 0.5~2m, 좌우 60도, 위 30도·아래 45도) 밖으로 끌면 경계에서 멈춥니다.
-            if (space != null) offset = ClampFollow(offset);
+            if (currentFollow) offset = ClampFollow(offset);
             userMoved = true;
         }
 

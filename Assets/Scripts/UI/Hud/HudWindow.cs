@@ -95,8 +95,12 @@ namespace Simulation
         public void AttachInput(float marginPixels = 16f)
         {
             if (Camera.main != null) canvas.worldCamera = Camera.main;
+            inputMargin = marginPixels;
             IsdkCanvasInput.Attach(canvas, marginPixels, enablePoke: true);
         }
+
+        // AttachInput 의 여백. 높이가 바뀌면 레이가 닿는 면도 이 여백으로 다시 맞춥니다.
+        private float inputMargin = 16f;
 
         /// <summary>창 아래 이동 막대(그림)입니다.</summary>
         public Image MoveBar => moveBar != null ? moveBar.GetComponent<Image>() : null;
@@ -312,6 +316,8 @@ namespace Simulation
             ((RectTransform)transform).sizeDelta = new Vector2(width, heightPixels + 28f);
             content.sizeDelta = new Vector2(width, heightPixels);
             moveBar.anchoredPosition = new Vector2(moveBar.anchoredPosition.x, -(heightPixels + 14f));
+            // 레이가 닿는 면도 새 높이로(2026-11-29: 길어진 창 아래 이동 막대에서 포인터가 사라지던 문제).
+            IsdkCanvasInput.UpdateBounds(canvas, inputMargin);
 
             // 창을 옮기고 키울 수 있는 창(HudWindowPlacement)은 이동 막대 판정과 아래쪽 모서리 손잡이도 같이 내립니다(2026-11-28).
             Transform hit = moveBar.parent.Find("MoveBarHit");

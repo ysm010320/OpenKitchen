@@ -34,6 +34,14 @@ namespace Simulation
             return handle;
         }
 
+        /// <summary>이 손잡이가 움직일 자리 담당을 바꿉니다(2026-11-29, 주방에서 매출 창 손잡이로 운영 현황 묶음을 옮기기).</summary>
+        public void SetPlacement(HudWindowPlacement target)
+        {
+            if (placement == target) return;
+            if (placement != null) placement.EndDrag(this);
+            placement = target;
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
             hover = true;
