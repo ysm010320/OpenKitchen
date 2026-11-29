@@ -99,9 +99,18 @@ public sealed class MainMenuIntro : MonoBehaviour
         background.rectTransform.offsetMin = -canvasSize;
         background.rectTransform.offsetMax = canvasSize;
         background.color = settings.backgroundColor;
+        // VR(2026-11-29): 인트로 동안 현실(패스스루)도 인트로 배경색으로 가렸다가 배경이 걷히는 만큼 드러냅니다(MainMenuVrLayout).
+        MainMenuVrLayout.IntroColor = settings.backgroundColor;
+        MainMenuVrLayout.IntroDarkness = 1f;
         Button click = background.gameObject.AddComponent<Button>();
         click.transition = Selectable.Transition.None;
         click.onClick.AddListener(() => clicked = true);
+    }
+
+    private void OnDestroy()
+    {
+        // 인트로가 중간에 끝나도(씬 이동 등) VR 에서 현실이 검게 가려진 채 남지 않게 합니다.
+        MainMenuVrLayout.IntroDarkness = 0f;
     }
 
     private IEnumerator Start()
@@ -156,8 +165,10 @@ public sealed class MainMenuIntro : MonoBehaviour
             title.rectTransform.localScale = Vector3.LerpUnclamped(introScale, homeScale, p);
             title.color = Color.Lerp(white, titleColor, t);
             Color bg = settings.backgroundColor;
-            bg.a *= 1f - Mathf.Clamp01(settings.backgroundFadeCurve.Evaluate(t));
+            float remain = 1f - Mathf.Clamp01(settings.backgroundFadeCurve.Evaluate(t));
+            bg.a *= remain;
             background.color = bg;
+            MainMenuVrLayout.IntroDarkness = remain;
             if (!buttonsStarted && t >= settings.buttonsStartAt)
             {
                 buttonsStarted = true;
@@ -166,6 +177,7 @@ public sealed class MainMenuIntro : MonoBehaviour
         });
         RestoreTitle();
         background.enabled = false;
+        MainMenuVrLayout.IntroDarkness = 0f;
         if (!buttonsStarted) dropping = StartCoroutine(DropButtons());
         yield return dropping;
 

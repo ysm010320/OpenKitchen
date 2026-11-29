@@ -265,57 +265,13 @@ public sealed class WizardVrLayout : MonoBehaviour
     }
 
     // ───────────── 뒤 배경: 패스스루(2026-11-29) ─────────────
-    // VR 위저드 창 뒤에는 현실(패스스루)이 보입니다. 시뮬레이션 주방과 같은 방식: 패스스루 층을 뒤(Underlay)에 깔고
-    // 카메라 배경을 투명하게 지워 하늘(스카이박스) 대신 현실이 드러나게 합니다. PC 화면으로 돌아가면 원래대로 되돌립니다.
-    private OVRPassthroughLayer passthroughLayer;
-    private bool passthroughSaved;
-    private bool savedInsightPassthrough;
-    private Camera backgroundCamera;
-    private CameraClearFlags savedClearFlags;
-    private Color savedBackground;
+    // VR 위저드 창 뒤에는 현실(패스스루)이 보입니다(PassthroughBackdrop, 메인메뉴와 같이 씀). PC 화면으로 돌아가면 원래 하늘.
+    private readonly PassthroughBackdrop backdrop = new PassthroughBackdrop();
 
     private void SetPassthrough(bool on)
     {
-        if (on)
-        {
-            if (OVRManager.instance != null)
-            {
-                if (!passthroughSaved) savedInsightPassthrough = OVRManager.instance.isInsightPassthroughEnabled;
-                passthroughSaved = true;
-                OVRManager.instance.isInsightPassthroughEnabled = true;
-            }
-
-            if (passthroughLayer == null)
-            {
-                // 층 종류를 정한 뒤 켜야 처음부터 뒤(Underlay)에 깔립니다.
-                GameObject layerObject = new GameObject("WizardPassthrough");
-                layerObject.SetActive(false);
-                passthroughLayer = layerObject.AddComponent<OVRPassthroughLayer>();
-                passthroughLayer.overlayType = OVROverlay.OverlayType.Underlay;
-                layerObject.SetActive(true);
-            }
-            passthroughLayer.enabled = true;
-
-            backgroundCamera = Camera.main;
-            if (backgroundCamera != null)
-            {
-                savedClearFlags = backgroundCamera.clearFlags;
-                savedBackground = backgroundCamera.backgroundColor;
-                backgroundCamera.clearFlags = CameraClearFlags.SolidColor;
-                backgroundCamera.backgroundColor = new Color(0f, 0f, 0f, 0f);
-            }
-            return;
-        }
-
-        if (passthroughLayer != null) passthroughLayer.enabled = false;
-        if (backgroundCamera != null)
-        {
-            backgroundCamera.clearFlags = savedClearFlags;
-            backgroundCamera.backgroundColor = savedBackground;
-            backgroundCamera = null;
-        }
-        if (passthroughSaved && OVRManager.instance != null)
-            OVRManager.instance.isInsightPassthroughEnabled = savedInsightPassthrough;
+        if (on) backdrop.Enable(Camera.main);
+        else backdrop.Disable();
     }
     /// <summary>오른쪽 캔버스에 붙인 VR 전용(이동 막대·잡기 판정·레이 입력면)을 켜고 끕니다.</summary>
     private void SetVrOnlyActive(bool active)
@@ -329,7 +285,7 @@ public sealed class WizardVrLayout : MonoBehaviour
     private void OnDestroy()
     {
         if (group != null) Destroy(group.gameObject);
-        if (passthroughLayer != null) Destroy(passthroughLayer.gameObject);
+        backdrop.Destroy();
     }
 
     private void LateUpdate()

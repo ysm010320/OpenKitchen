@@ -287,6 +287,7 @@ namespace Simulation
             {
                 SnapFrameToHead(space, head.transform);
                 offset = CurrentDefault;
+                moving = false;
                 userScale = 1f;
                 userMoved = false;
                 follow.Update(rigRoot, head.transform, true);
@@ -326,7 +327,85 @@ namespace Simulation
                 frameYaw = follow.AnchorRotation.eulerAngles.y;
             }
 
+            if (moving)
+            {
+                // 기본 자리로 부드럽게 옮기는 중(MoveDefaultTo). 잡거나 다시 맞추면 그만둡니다.
+                if (dragging || resizing || !hasFrame)
+                {
+                    moving = false;
+                }
+                else
+                {
+                    moveTime += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(moveTime / Mathf.Max(0.01f, moveDuration));
+                    offset = Vector3.Slerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, t));
+                    if (t >= 1f) moving = false;
+                }
+            }
+
             Apply();
+        }
+
+        // ───────────── 창 모양 옵션(2026-11-29, 메인메뉴 독서대 창) ─────────────
+
+        /// <summary>
+        /// true 면 위아래 어디에 있든 창이 눈을 정면으로 바라봅니다(독서대처럼 아래에 두면 그만큼 뒤로 눕습니다).
+        /// false(기본)면 Meta Horizon OS 처럼 눈높이 위아래 30도까지는 똑바로 섭니다.
+        /// </summary>
+        public bool FaceHead;
+
+        /// <summary>false 면 거리에 따라 창 크기를 바꾸지 않습니다(가까이 두고 손으로 누르는 창).</summary>
+        public bool ScaleWithDistance = true;
+
+        private bool moving;
+        private float moveTime;
+        private float moveDuration;
+        private Vector3 moveFrom;
+        private Vector3 moveTo;
+
+        /// <summary>
+        /// 기본 자리를 바꾸고, 사용자가 옮기지 않은 창이면 지금 자리에서 새 기본 자리로 seconds 동안 부드럽게 옮깁니다
+        /// (메인메뉴 인트로가 끝나면 정면 → 독서대 자리). 화면 다시 맞추기·창 배치 초기화도 새 기본 자리로 갑니다.
+        /// </summary>
+        public void MoveDefaultTo(Vector3 newDefault, float seconds)
+        {
+            defaultOffset = newDefault;
+            if (!hasFrame || userMoved) return;
+            moveFrom = offset;
+            moveTo = newDefault;
+            moveTime = 0f;
+            moveDuration = seconds;
+            moving = true;
+        }
+
+        /// <summary>
+        /// 창이 지금 보이는 자리에서 출발해, 지금 머리 기준의 기본 자리로 seconds 동안 부드럽게 옮깁니다
+        /// (메인메뉴: 창에서 너무 멀어지면 창이 따라옴). 옮긴 창도 기본 자리로 돌아갑니다.
+        /// </summary>
+        public void GlideToDefault(float seconds)
+        {
+            Camera head = Camera.main;
+            if (!hasFrame || head == null || dragging || resizing) return;
+            Transform space = transform.parent;
+            Vector3 windowLocal = ToSpace(space, transform.position);
+            SnapFrameToHead(space, head.transform);
+            offset = Quaternion.Inverse(Quaternion.Euler(0f, frameYaw, 0f)) * (windowLocal - framePosition);
+            userMoved = false;
+            moveFrom = offset;
+            moveTo = CurrentDefault;
+            moveTime = 0f;
+            moveDuration = seconds;
+            moving = true;
+        }
+
+        /// <summary>기본 자리로 옮기는 중인지(MoveDefaultTo / GlideToDefault).</summary>
+        public bool IsGliding => moving;
+
+        /// <summary>창 기울기(도). FaceHead 면 눈을 정면으로, 아니면 30도까지 똑바로.</summary>
+        private float WindowTilt(Vector3 away)
+        {
+            float elevation = Pitch(away);
+            return FaceHead ? elevation : TiltForElevation(elevation);
         }
 
         private void Apply()
@@ -338,7 +417,7 @@ namespace Simulation
             {
                 // 좌우는 늘 나를 바라봅니다. 위아래는 Meta Horizon OS 처럼 눈높이 기준 30도까지는 똑바로 선 채 평행하게 움직이고,
                 // 그보다 위·아래로 가면 기울기 시작해 머리 바로 위·아래(90도)에서 완전히 눕습니다(2026-11-23).
-                float tilt = TiltForElevation(Pitch(away));
+                float tilt = WindowTilt(away);
                 transform.localRotation = Quaternion.Euler(-tilt, Yaw(away), 0f);
             }
             transform.localScale = Vector3.one * (baseScale * userScale * DistanceFactor(away.magnitude));
@@ -347,6 +426,7 @@ namespace Simulation
         /// <summary>0.7~2.5m 사이에서는 거리에 비례해 키워 눈에 보이는 크기를 유지하고, 그 밖에서는 크기를 고정합니다.</summary>
         private float DistanceFactor(float distance)
         {
+            if (!ScaleWithDistance) return 1f;
             return Mathf.Clamp(distance, ScaleNear, ScaleFar) / defaultDistance;
         }
 
@@ -537,7 +617,7 @@ namespace Simulation
             for (int i = 0; i < 2; i++)
             {
                 Vector3 toCenter = center - framePosition;
-                Quaternion rotation = Quaternion.Euler(-TiltForElevation(Pitch(toCenter)), Yaw(toCenter), 0f);
+                Quaternion rotation = Quaternion.Euler(-WindowTilt(toCenter), Yaw(toCenter), 0f);
                 float scale = baseScale * userScale * DistanceFactor(toCenter.magnitude);
                 center = hitLocal - rotation * (grabLocalPoint * scale);
             }
