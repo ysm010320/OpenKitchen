@@ -232,6 +232,9 @@ namespace Simulation
             // 이동할 수 없는 단계에서도 멀어진 손님과의 충돌은 다시 켜야 합니다.
             RestoreEscapedGuestCollisions();
 
+            // PC(마우스) 테스트: 오른쪽 버튼을 누른 채 끌면 시점을 돌립니다. 헤드셋을 쓰면 동작하지 않습니다.
+            UpdateDesktopMouseLook();
+
             if (!isInteractivePhase)
             {
                 stuckTimer = 0f;
@@ -623,6 +626,47 @@ namespace Simulation
             Vector3 flatPosition = transform.position;
             flatPosition.y = locomotionRootY;
             transform.position = flatPosition;
+        }
+
+        [Header("PC 마우스 시점 회전")]
+        [Tooltip("오른쪽 버튼을 누른 채 마우스를 1픽셀 움직일 때 도는 각도(도)")]
+        public float mouseLookSensitivity = 0.15f;
+
+        [Tooltip("위아래로 볼 수 있는 최대 각도(도)")]
+        [Range(10f, 89f)] public float mouseLookMaxPitch = 80f;
+
+        private float desktopPitch;
+
+        /// <summary>
+        /// 헤드셋 없이 PC 로 테스트할 때, 마우스 오른쪽 버튼을 누른 채 끌면 좌우(몸 전체)·위아래(카메라)로 시점을 돌립니다.
+        /// </summary>
+        private void UpdateDesktopMouseLook()
+        {
+            if (XRSettings.isDeviceActive) return;
+
+            bool rightHeld = false;
+            Vector2 delta = Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                rightHeld = mouse.rightButton.isPressed;
+                delta = mouse.delta.ReadValue();
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            rightHeld = Input.GetMouseButton(1);
+            delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f;
+#endif
+            if (!rightHeld || delta.sqrMagnitude < 0.0001f) return;
+
+            RotatePlayer(delta.x * mouseLookSensitivity);
+
+            Transform pitchTarget = xrTrackingSpace != null ? xrTrackingSpace : xrCamera;
+            if (pitchTarget == null || pitchTarget == transform) return;
+
+            desktopPitch = Mathf.Clamp(desktopPitch - delta.y * mouseLookSensitivity,
+                -mouseLookMaxPitch, mouseLookMaxPitch);
+            pitchTarget.localRotation = Quaternion.Euler(desktopPitch, 0f, 0f);
         }
 
         private void RotatePlayer(float degrees)

@@ -226,6 +226,7 @@ namespace Simulation
         {
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
+            UpdateHospitality();
             UpdateServingTray();
             UpdateFoodServingInput();
             UpdateTableOrderPanels();

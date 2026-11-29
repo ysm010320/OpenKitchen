@@ -228,8 +228,11 @@ namespace Simulation
                 }
 
                 yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+                // 직원이 빈자리 창에서 다른 테이블을 골랐을 수 있습니다.
+                if (doorEntry != null && doorEntry.AssignedTable != null) table = doorEntry.AssignedTable;
                 EndFrontDoorTransit(team);
-                RequestTableOrder(table);
+                // 응대 체험: 물·기본찬을 낸 뒤 주문을 시작합니다(기다리는 동안 다음 팀 입장은 계속됩니다).
+                StartCoroutine(ServeWaterThenOrder(table, team));
                 expectedTableOrderCount++;
                 spawnedGuestCount += team.Count;
                 createdTeamCount++;
@@ -308,8 +311,11 @@ namespace Simulation
             QueuedGuestTeam doorEntry)
         {
             yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+            // 직원이 빈자리 창에서 다른 테이블을 골랐을 수 있습니다.
+            if (doorEntry != null && doorEntry.AssignedTable != null) table = doorEntry.AssignedTable;
             EndFrontDoorTransit(team);
-            RequestTableOrder(table);
+            // 응대 체험: 물·기본찬을 낸 뒤 주문을 시작합니다.
+            StartCoroutine(ServeWaterThenOrder(table, team));
             Debug.Log($"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다.");
         }
 

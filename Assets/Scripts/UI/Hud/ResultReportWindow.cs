@@ -29,7 +29,9 @@ namespace Simulation
         private const int MaxFailureRows = 4;
         private const string MainMenuSceneName = "MainMenu";
 
-        private static readonly string[] PageNames = { "주문", "매출", "메뉴", "돌발상황" };
+        private static readonly string[] PageNames = { "주문", "매출", "메뉴", "돌발상황", "자리 안내" };
+        // 페이지 높이(310px) 안에 들어가는 줄 수(지표 116 + 칸 84 + 줄 38×2 + "외 N건" 22)
+        private const int MaxSeatingRows = 2;
 
         private HudWindow window;
 
@@ -109,6 +111,7 @@ namespace Simulation
             BuildRevenuePage(panel, report);
             BuildMenusPage(panel, report);
             BuildIncidentsPage(panel, report);
+            BuildSeatingPage(panel, report);
             BuildFooter(panel, pages.Count);
 
             AttachPlacement();
@@ -236,6 +239,40 @@ namespace Simulation
             for (int i = 0; i < shown; i++) y = AddNote(page, y, failures[i], true);
             if (failures.Count > shown)
                 window.AddText(page, new Rect(0f, y, Width - Pad * 2f, 22f), $"외 {failures.Count - shown}건", 13f,
+                    HudTheme.Role.TextSub, TextAlignmentOptions.MidlineRight);
+        }
+
+        /// <summary>
+        /// 응대 체험 '자리 안내' 페이지: 손님 인원에 맞는 테이블로 안내했는지와 잘못 고른 기록입니다.
+        /// </summary>
+        private void BuildSeatingPage(RectTransform panel, SimulationResultReport report)
+        {
+            RectTransform page = NewPage(panel, "SeatingPage");
+            float rate = Rate(report.seatingCorrectCount, report.seatingTeamCount);
+            float y = AddKpi(page, "자리 안내 정확도", rate,
+                report.seatingTeamCount > 0
+                    ? $"{report.seatingTeamCount:N0}팀 중 {report.seatingCorrectCount:N0}팀을 알맞은 자리로 안내"
+                    : "자리 안내를 한 팀이 없어요");
+            y = AddStats(page, y, new[]
+            {
+                ("안내한 팀", $"{report.seatingTeamCount:N0}팀"),
+                ("자리 부족 선택", $"{report.seatingTooSmallCount:N0}번"),
+                ("큰 자리 안내", $"{report.seatingOversizedCount:N0}번"),
+                ("안내 안 함", $"{report.seatingMissedCount:N0}팀")
+            });
+
+            List<string> mistakes = report.seatingMistakes ?? new List<string>();
+            if (mistakes.Count == 0)
+            {
+                if (report.seatingTeamCount > 0)
+                    AddNote(page, y, "모든 팀을 인원에 맞는 자리로 안내했어요", false);
+                return;
+            }
+
+            int shown = Mathf.Min(mistakes.Count, MaxSeatingRows);
+            for (int i = 0; i < shown; i++) y = AddNote(page, y, mistakes[i], true);
+            if (mistakes.Count > shown)
+                window.AddText(page, new Rect(0f, y, Width - Pad * 2f, 22f), $"외 {mistakes.Count - shown}건", 13f,
                     HudTheme.Role.TextSub, TextAlignmentOptions.MidlineRight);
         }
 

@@ -126,7 +126,23 @@ namespace Simulation
 
         public void PlayEatingAnimation()
         {
-            if (eatingController == null || characterAnimators == null)
+            PlayEatingAnimation(EatingStyleSet.Style.KnifeFork, null);
+        }
+
+        /// <summary>
+        /// 메뉴에 맞는 방식으로 먹습니다(2026-11-29). style 의 애니메이터가 styleSet 에 있으면 그것을,
+        /// 없으면 기본(포크·나이프) 애니메이터를 씁니다. 손에 쥐는 도구도 방식에 맞게 바꿉니다.
+        /// </summary>
+        public void PlayEatingAnimation(EatingStyleSet.Style style, EatingStyleSet styleSet)
+        {
+            RuntimeAnimatorController controller = styleSet != null ? styleSet.GetController(style) : null;
+            if (controller == null)
+            {
+                controller = eatingController;
+                style = EatingStyleSet.Style.KnifeFork;
+            }
+
+            if (controller == null || characterAnimators == null)
             {
                 return;
             }
@@ -136,13 +152,91 @@ namespace Simulation
                 if (animator == null) continue;
                 animator.enabled = true;
                 animator.applyRootMotion = false;
-                animator.runtimeAnimatorController = eatingController;
+                animator.runtimeAnimatorController = controller;
                 animator.Rebind();
                 animator.Update(0f);
                 animator.speed = 1f;
             }
 
-            AttachEatingUtensils();
+            AttachEatingUtensils(style, styleSet);
+        }
+
+        private void AttachEatingUtensils(EatingStyleSet.Style style, EatingStyleSet styleSet)
+        {
+            RemoveEatingUtensils();
+            if (style == EatingStyleSet.Style.Hands) return; // 손으로 들고 먹음
+
+            Animator humanoid = null;
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator != null && animator.isHuman)
+                {
+                    humanoid = animator;
+                    break;
+                }
+            }
+            if (humanoid == null) return;
+
+            if (style == EatingStyleSet.Style.KnifeFork)
+            {
+                AttachEatingUtensils();
+                return;
+            }
+
+            Transform rightHand = humanoid.GetBoneTransform(HumanBodyBones.RightHand);
+            GameObject spoonSource = GameObject.Find("SM_Spoon_URP (2)");
+
+            if (style == EatingStyleSet.Style.Spoon)
+            {
+                // 오른손에 숟가락 하나만 쥡니다(기존 숟가락 위치·각도 그대로).
+                heldSpoon = CreateHeldUtensil(
+                    spoonSource, rightHand, "EatingSpoon",
+                    spoonHandPosition, spoonHandRotation, utensilScaleMultiplier);
+                return;
+            }
+
+            // 젓가락: 숟가락을 쥐는 자리·방향에 젓가락 두 짝을 나란히 쥡니다.
+            if (styleSet == null || styleSet.chopstickPrefab == null || rightHand == null) return;
+
+            GameObject pose = new GameObject("EatingChopsticks");
+            pose.transform.SetParent(rightHand, false);
+            pose.transform.localPosition = spoonHandPosition;
+            pose.transform.localRotation = Quaternion.Euler(spoonHandRotation) * GetSpoonLongAxisRotation(spoonSource);
+            heldSpoon = pose;
+
+            float meshLength = 0.25f;
+            MeshFilter chopstickMesh = styleSet.chopstickPrefab.GetComponentInChildren<MeshFilter>();
+            if (chopstickMesh != null && chopstickMesh.sharedMesh != null)
+            {
+                meshLength = Mathf.Max(0.01f, chopstickMesh.sharedMesh.bounds.size.z);
+            }
+            float handScale = Mathf.Max(0.0001f, Mathf.Abs(rightHand.lossyScale.x));
+            float scale = styleSet.chopstickWorldLength / meshLength / handScale;
+
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject stick = Instantiate(styleSet.chopstickPrefab, pose.transform);
+                stick.name = "Chopstick" + i;
+                // 두 짝을 1.2cm 벌리고 끝이 살짝 모이게 합니다.
+                stick.transform.localPosition = new Vector3(i == 0 ? -0.006f : 0.006f, 0f, 0f) / handScale;
+                stick.transform.localRotation = Quaternion.Euler(0f, i == 0 ? 2f : -2f, 0f);
+                stick.transform.localScale = Vector3.one * scale;
+                foreach (Collider stickCollider in stick.GetComponentsInChildren<Collider>(true)) stickCollider.enabled = false;
+            }
+        }
+
+        /// <summary>
+        /// 숟가락 모델이 어느 축으로 길게 놓였는지 보고, 젓가락(+Z 로 긴 모델)을 그 축에 맞추는 회전입니다.
+        /// </summary>
+        private static Quaternion GetSpoonLongAxisRotation(GameObject spoonSource)
+        {
+            MeshFilter spoonMesh = spoonSource != null ? spoonSource.GetComponentInChildren<MeshFilter>() : null;
+            if (spoonMesh == null || spoonMesh.sharedMesh == null) return Quaternion.identity;
+
+            Vector3 size = spoonMesh.sharedMesh.bounds.size;
+            if (size.x >= size.y && size.x >= size.z) return Quaternion.Euler(0f, 90f, 0f);
+            if (size.y >= size.x && size.y >= size.z) return Quaternion.Euler(-90f, 0f, 0f);
+            return Quaternion.identity;
         }
 
         private void AttachEatingUtensils()
@@ -741,6 +835,42 @@ namespace Simulation
         }
 
         /// <summary>
+        /// 식사를 마치고 일어나 계산대(단상) 앞까지 걸어갑니다(2026-11-28, 응대 체험).
+        /// 상태는 Leaving 이지만 아직 가게 안에서 나가는 중은 아니라서 다음 팀 입장을 막지 않습니다.
+        /// 도착하면 faceDirection 쪽을 보고 onArrived 를 부릅니다. 그 뒤 LeaveRestaurant 로 나갑니다.
+        /// </summary>
+        public void WalkToCheckout(Vector3 checkoutPosition, Vector3 faceDirection, System.Action onArrived)
+        {
+            StopAllCoroutines();
+            RemoveEatingUtensils();
+            DetachFromChair();
+            IsSeated = false;
+            stillInsideWhileLeaving = false;
+            SetState(GuestState.Leaving);
+            RestoreMovementControllers();
+
+            checkoutPosition.y = transform.position.y;
+            Vector3 standPoint = GetStandUpExitPoint();
+            Vector3[] path = { standPoint, checkoutPosition };
+
+            StartCoroutine(StandUpThenWalkRoutine(MovePathRoutine(path, () =>
+            {
+                // 계산대에서 다시 나갈 때 자기 의자 쪽으로 되돌아가지 않도록 좌석 기억을 지웁니다.
+                currentSeatTransform = null;
+                currentChairAnchor = null;
+
+                faceDirection.y = 0f;
+                if (faceDirection.sqrMagnitude > 0.001f)
+                {
+                    transform.rotation = Quaternion.LookRotation(faceDirection);
+                }
+                // 걷기 동작을 멈춘 채 굳히면 걷다 만 자세가 되므로, 서 있는(idle) 동작으로 바꿉니다.
+                PlayIdleAnimation();
+                onArrived?.Invoke();
+            }, null, 1)));
+        }
+
+        /// <summary>
         /// 일어날 때 앉을 때를 거꾸로 합니다(2026-11-27): 의자를 손님과 함께 뒤로 빼고, 손님이 걸어 나간 뒤
         /// 의자를 제자리로 밀어 넣습니다. 예전에는 의자를 넣어 둔 채로 일어나 자기 의자를 뚫고 물러났습니다.
         /// </summary>
@@ -953,12 +1083,20 @@ namespace Simulation
         }
 
         /// <summary>대기 줄에서 호출되어 정문을 지난 뒤 자기 테이블 자리로 곧장 가서 앉습니다.</summary>
+        /// <summary>
+        /// 응대 체험: 문을 지나 가게 안 대기 자리에 서서 직원 안내(맞이하기)를 기다리는 중이면 true 입니다.
+        /// </summary>
+        public bool IsWaitingForGuide { get; private set; }
+
         public void EnterFromQueueToSeat(
             Vector3 lanePoint,
             int tableId,
             int seatIdx,
             Transform seatTransform,
-            System.Action onSeated)
+            System.Action onSeated,
+            Vector3? insideWaitPosition = null,
+            System.Func<bool> canGoToSeat = null,
+            System.Func<(int tableId, Transform seat)> resolveSeat = null)
         {
             StopAllCoroutines();
             isMoving = false;
@@ -968,8 +1106,10 @@ namespace Simulation
             ResetCrowdPassThrough(false);
             isWaitingForDoorTurn = false;
             IsArriving = true;
+            IsWaitingForGuide = false;
 
-            StartCoroutine(EnterDoorThenSeatRoutine(lanePoint, tableId, seatIdx, seatTransform, onSeated));
+            StartCoroutine(EnterDoorThenSeatRoutine(lanePoint, tableId, seatIdx, seatTransform, onSeated,
+                insideWaitPosition, canGoToSeat, resolveSeat));
         }
 
         private IEnumerator EnterDoorThenSeatRoutine(
@@ -977,7 +1117,10 @@ namespace Simulation
             int tableId,
             int seatIdx,
             Transform seatTransform,
-            System.Action onSeated)
+            System.Action onSeated,
+            Vector3? insideWaitPosition,
+            System.Func<bool> canGoToSeat,
+            System.Func<(int tableId, Transform seat)> resolveSeat)
         {
             Vector3[] toDoor =
             {
@@ -990,7 +1133,50 @@ namespace Simulation
             yield return MovePathRoutine(toDoor, null, AllOutdoorLegs);
 
             IsArriving = false;
+
+            // 응대 체험: 가게 안 대기 자리에서 직원이 맞이하고 안내할 때까지 서서 기다립니다.
+            if (insideWaitPosition.HasValue && canGoToSeat != null)
+            {
+                Vector3 waitPosition = insideWaitPosition.Value;
+                waitPosition.y = transform.position.y;
+                yield return MovePathRoutine(new[] { waitPosition }, null);
+
+                Vector3 inward = doorInsidePosition - doorOutsidePosition;
+                inward.y = 0f;
+                if (inward.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(inward);
+                PlayIdleAnimation();
+                IsWaitingForGuide = true;
+
+                while (!canGoToSeat())
+                {
+                    yield return null;
+                }
+
+                IsWaitingForGuide = false;
+
+                // 직원이 고른 테이블로 자리가 바뀌었을 수 있습니다.
+                if (resolveSeat != null)
+                {
+                    (int chosenTableId, Transform chosenSeat) = resolveSeat();
+                    if (chosenSeat != null)
+                    {
+                        tableId = chosenTableId;
+                        seatTransform = chosenSeat;
+                    }
+                }
+            }
+
             MoveToSeat(tableId, seatIdx, seatTransform, () => Sit(onSeated));
+        }
+
+        /// <summary>가게 안쪽 방향(문 바깥 → 문 안쪽)입니다. 바깥에서 들어온 손님만 알 수 있습니다.</summary>
+        public bool TryGetInwardDirection(out Vector3 inward)
+        {
+            inward = doorInsidePosition - doorOutsidePosition;
+            inward.y = 0f;
+            if (!hasOutdoorRoute || inward.sqrMagnitude < 0.001f) return false;
+            inward.Normalize();
+            return true;
         }
 
         /// <summary>팀 입장이 시작되면 마지막 손님이 들어갈 때까지 문을 열어 둡니다.</summary>
@@ -1547,6 +1733,35 @@ namespace Simulation
                     animator.Play("walk", 0, 0f);
                 }
                 animator.Update(0f);
+            }
+        }
+
+        /// <summary>
+        /// 제자리에 서 있는 동작(idle1)을 재생합니다. Pop System 남/녀 컨트롤러에 있는 상태입니다.
+        /// 없으면 예전처럼 동작을 멈춥니다.
+        /// </summary>
+        public void PlayIdleAnimation()
+        {
+            if (characterAnimators == null || characterAnimators.Length == 0)
+            {
+                characterAnimators = GetComponentsInChildren<Animator>(true);
+            }
+
+            int idleState = Animator.StringToHash("Base Layer.idle1");
+            foreach (Animator animator in characterAnimators)
+            {
+                if (animator == null || animator.runtimeAnimatorController == null) continue;
+                animator.enabled = true;
+                animator.applyRootMotion = false;
+                animator.speed = 1f;
+                if (animator.HasState(0, idleState))
+                {
+                    animator.CrossFade(idleState, 0.2f, 0, UnityEngine.Random.value);
+                }
+                else
+                {
+                    animator.speed = 0f;
+                }
             }
         }
 

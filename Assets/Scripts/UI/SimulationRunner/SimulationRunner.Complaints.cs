@@ -479,6 +479,7 @@ namespace Simulation
             tableOccupancies[tableId] = 0;
             // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
             DestroyOrderFoodObjects(order);
+            CleanupHospitalityForTable(tableId);
         }
 
         /// <summary>

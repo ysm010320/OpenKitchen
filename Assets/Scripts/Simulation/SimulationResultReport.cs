@@ -40,6 +40,14 @@ namespace Simulation
         public int failedComplaints;
         public List<string> failureMessages = new List<string>();
         public List<SimulationMenuResult> menus = new List<SimulationMenuResult>();
+
+        // 응대 체험: 자리 안내(빈자리 창에서 테이블 고르기) 결과
+        public int seatingTeamCount;        // 자리 안내를 해야 했던 팀 수
+        public int seatingCorrectCount;     // 인원에 알맞은 테이블로 한 번에 안내한 팀 수
+        public int seatingTooSmallCount;    // 인원보다 작은 테이블을 고른 횟수(거절됨)
+        public int seatingOversizedCount;   // 더 알맞은 빈 테이블이 있는데 큰 테이블로 안내한 횟수
+        public int seatingMissedCount;      // 맞이하지 않았거나 자리를 고르지 않아 손님이 알아서 앉은 팀 수
+        public List<string> seatingMistakes = new List<string>();
     }
 
     public static class SimulationResultStore

@@ -237,6 +237,8 @@ namespace Simulation
                 menus = new List<SimulationMenuResult>(resultMenus.Values)
             };
             report.menus.Sort((a, b) => b.orderCount.CompareTo(a.orderCount));
+            // 응대 체험: 자리 안내 결과(잘못 고른 기록 포함)
+            FillSeatingReport(report);
             SimulationResultStore.Save(report);
         }
     }
