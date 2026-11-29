@@ -69,7 +69,39 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
         ConfigureEventSystem();
         ConfigureCanvases();
+        wizardVrApplied = IsWizardScene() && XRSettings.isDeviceActive;
         IsSceneConfigured = true;
+    }
+
+    // 위저드가 지금 VR 배치(WizardVrLayout)인지. 씬을 구성할 때 정하고, 그 뒤 헤드셋 상태가 바뀌면 Update 에서 바꿉니다.
+    private bool wizardVrApplied;
+
+    /// <summary>
+    /// 위저드에서 헤드셋을 쓰고 벗을 때마다 VR ↔ PC 화면을 바꿉니다(2026-11-28). 시뮬레이션 씬처럼 헤드셋 켜짐(XRSettings.isDeviceActive)을 봅니다.
+    /// 위저드는 PC 에서도 헤드셋 리그의 CenterEyeAnchor 카메라로 그리므로 카메라는 그대로 두고,
+    /// UI 입력(마우스 ↔ 레이·손가락)과 창 배치(화면 전체 ↔ 공간 창)만 바꿉니다.
+    /// </summary>
+    private void Update()
+    {
+        if (!IsSceneConfigured || !IsWizardScene()) return;
+        bool headset = XRSettings.isDeviceActive;
+        if (headset == wizardVrApplied) return;
+
+        wizardVrApplied = headset;
+        EventSystem eventSystem = EventSystem.current != null
+            ? EventSystem.current
+            : FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
+        if (headset)
+        {
+            // 레이 입력 모듈을 먼저 켜야 공간 창의 레이 입력면(PointableCanvas)이 등록됩니다.
+            IsdkCanvasInput.ApplyModuleState(eventSystem);
+            WizardVrLayout.Apply();
+        }
+        else
+        {
+            WizardVrLayout.ToPc();
+            IsdkCanvasInput.ApplyModuleState(eventSystem);
+        }
     }
 
     private static bool IsMainMenuScene()

@@ -10,6 +10,7 @@ namespace Simulation
     /// <summary>
     /// HUD 창 하나의 자리·크기를 맡습니다(2026-11-23, Meta Horizon OS 창 방식).
     /// 결과 보고서 창과 시뮬레이션 상태 창(운영 현황·매출·키오스크 주문·주방 주문 내역판, 2026-11-28)에 씁니다.
+    /// 위저드 창 묶음(AttachGroup, 2026-11-28)에도 씁니다: 이동 막대 하나로 세 창을 함께 옮기고, 늘 직접 놓기입니다.
     ///
     /// 배치 방식(설정 창 '창 배치', HudPlacement)
     /// - 직접 놓기: 월드 공간에 고정(2026-11-28). 걷기·스틱 이동·텔레포트·스냅 회전을 해도 놓인 자리에 그대로 있습니다.
@@ -58,6 +59,8 @@ namespace Simulation
         private float baseScale;
         // 사용자가 이동 막대나 모서리로 옮기거나 키웠는지. 안 옮긴 창은 SetDefaultOffset 으로 기본 자리를 따라갑니다.
         private bool userMoved;
+        // 배치 방식 설정과 상관없이 늘 직접 놓기(월드 고정)로 둡니다(위저드 창).
+        private bool worldOnly;
 
         // 따라오기 시작 각도는 놓을 수 있는 좌우 한계(60도)보다 크게 둡니다(2026-11-28): 옆에 둔 창을 보려고
         // 고개를 돌렸을 때 창이 따라 움직이지 않게. 설정 창(WristMenu)은 기본 30도 그대로입니다.
@@ -110,6 +113,30 @@ namespace Simulation
             HudPlacement.ResetRequested += placement.RequestRecenter;
             return placement;
         }
+
+        /// <summary>
+        /// HUD 창이 아닌 여러 캔버스 묶음에 붙입니다(2026-11-28, 위저드 창: 오른쪽·왼쪽·재료 창이 함께 움직임).
+        /// root 의 가운데가 창 가운데이고, 이동 막대 하나로만 옮깁니다(모서리 크기 조절 없음).
+        /// 위저드에는 배치 방식 설정이 없어 늘 직접 놓기(월드 고정)입니다.
+        /// </summary>
+        public static HudWindowPlacement AttachGroup(GameObject root, Vector3 defaultOffset,
+            GameObject moveBarHit, UnityEngine.UI.Graphic moveBarVisual)
+        {
+            HudWindowPlacement placement = root.AddComponent<HudWindowPlacement>();
+            placement.defaultOffset = defaultOffset;
+            placement.defaultDistance = Mathf.Max(0.1f, defaultOffset.magnitude);
+            placement.baseScale = 1f;
+            placement.worldOnly = true;
+
+            HudWindowHandle.Add(moveBarHit, placement, null, moveBarVisual, false);
+
+            if (OVRManager.display != null) OVRManager.display.RecenteredPose += placement.RequestRecenter;
+            HudPlacement.ResetRequested += placement.RequestRecenter;
+            return placement;
+        }
+
+        /// <summary>처음 자리를 확정했는지(헤드셋 추적·착용 확인 뒤).</summary>
+        public bool Placed => hasFrame;
 
         private void OnDestroy()
         {
@@ -170,7 +197,7 @@ namespace Simulation
             Camera head = Camera.main;
             if (head == null) return;
             Transform rigRoot = head.transform.root;
-            bool followMode = HudPlacement.Follow;
+            bool followMode = !worldOnly && HudPlacement.Follow;
             // 기준 공간: 따라오기는 리그 안(이동·회전 때 같이 움직임), 직접 놓기는 월드(그 자리에 고정).
             Transform space = followMode ? rigRoot : null;
             bool modeChanged = hasFrame && followMode != wasFollow;

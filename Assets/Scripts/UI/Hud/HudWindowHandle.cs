@@ -67,9 +67,11 @@ namespace Simulation
 
         private void Refresh()
         {
-            if (visual == null || window == null) return;
+            if (visual == null) return;
             HudTheme.Role role = grabbing ? HudTheme.Role.Text : hover ? HudTheme.Role.TextSub : HudTheme.Role.Bar;
-            window.SetRole(visual, role);
+            // HUD 창이 아닌 곳(위저드 창 이동 막대)은 색만 바로 바꿉니다.
+            if (window != null) window.SetRole(visual, role);
+            else visual.color = HudTheme.Get(role);
         }
     }
 }
