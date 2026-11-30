@@ -46,6 +46,9 @@ namespace Simulation
         private TextMeshProUGUI lightLabel;
         private TextMeshProUGUI darkLabel;
         // 창 배치: 직접 놓기 / 따라오기 (2026-11-23, HudPlacement)
+        private TextMeshProUGUI placementTitle;
+        private Button placeButton;
+        private Button followButton;
         private Image placeSegment;
         private Image followSegment;
         private TextMeshProUGUI placeLabel;
@@ -98,13 +101,16 @@ namespace Simulation
         {
             HudTheme.Changed += RefreshThemeSegments;
             HudPlacement.Changed += RefreshPlacementSegments;
+            HudPlacement.KitchenChanged += OnKitchenChanged;
             VrLocomotionPrefs.Changed += RefreshLocomotionSegments;
+            RefreshPlacementSegments();
         }
 
         private void OnDisable()
         {
             HudTheme.Changed -= RefreshThemeSegments;
             HudPlacement.Changed -= RefreshPlacementSegments;
+            HudPlacement.KitchenChanged -= OnKitchenChanged;
             VrLocomotionPrefs.Changed -= RefreshLocomotionSegments;
         }
 
@@ -230,7 +236,9 @@ namespace Simulation
             const float simRowHeight = 72f;
             // '컨트롤러' 섹션 제목 줄 높이
             const float sectionTitleHeight = 36f;
-            float height = resultMode ? 352f : 352f + simRowHeight * 3f + sectionTitleHeight;
+            // 창 배치 아래 '창 배치 초기화' 버튼 줄 높이(결과 씬·시뮬레이션 모두)
+            const float resetRowHeight = 54f;
+            float height = (resultMode ? 352f : 352f + simRowHeight * 3f + sectionTitleHeight) + resetRowHeight;
             settingsWindow = HudWindow.Create("WristSettingsWindow", new Vector2(width, height));
             RectTransform panel = settingsWindow.Content;
 
@@ -253,13 +261,13 @@ namespace Simulation
             darkLabel = darkButton.GetComponentInChildren<TextMeshProUGUI>();
             RefreshThemeSegments();
 
-            // 창 배치: 직접 놓기 / 따라오기 (2026-11-23). 지금은 결과 보고서 창이 따릅니다.
+            // 창 배치: 직접 놓기 / 따라오기 (2026-11-23). 결과 보고서 창과 시뮬레이션 상태 창이 따릅니다(2026-11-28).
             settingsWindow.AddImage(panel, new Rect(24f, 146f, width - 48f, 1f), HudTheme.Role.Line, 0);
-            settingsWindow.AddText(panel, new Rect(24f, 160f, 110f, 44f), "창 배치", 20f, HudTheme.Role.Text,
+            placementTitle = settingsWindow.AddText(panel, new Rect(24f, 160f, 110f, 44f), "창 배치", 20f, HudTheme.Role.Text,
                 TextAlignmentOptions.MidlineLeft);
-            Button placeButton = settingsWindow.AddButton(panel, new Rect(width - 224f, 160f, 100f, 44f), "직접 놓기", 17f,
+            placeButton = settingsWindow.AddButton(panel, new Rect(width - 224f, 160f, 100f, 44f), "직접 놓기", 17f,
                 HudTheme.Role.Row, HudTheme.Role.Text, 12, () => HudPlacement.Follow = false);
-            Button followButton = settingsWindow.AddButton(panel, new Rect(width - 116f, 160f, 92f, 44f), "따라오기", 17f,
+            followButton = settingsWindow.AddButton(panel, new Rect(width - 116f, 160f, 92f, 44f), "따라오기", 17f,
                 HudTheme.Role.Row, HudTheme.Role.Text, 12, () => HudPlacement.Follow = true);
             placeSegment = (Image)placeButton.targetGraphic;
             followSegment = (Image)followButton.targetGraphic;
@@ -267,8 +275,12 @@ namespace Simulation
             followLabel = followButton.GetComponentInChildren<TextMeshProUGUI>();
             RefreshPlacementSegments();
 
+            // 창 배치 초기화(2026-11-28): 옮기거나 키운 창을 모두 지금 보는 방향의 처음 기본 자리·기본 크기로 되돌립니다.
+            settingsWindow.AddButton(panel, new Rect(24f, 216f, width - 48f, 40f), "창 배치 초기화", 17f,
+                HudTheme.Role.Row, HudTheme.Role.Text, 12, HudPlacement.RequestReset);
+
             // 회전·이동 방식·눈높이는 결과 씬에 이동 리그가 없어 시뮬레이션에만 둡니다(2026-11-28).
-            float y = 218f;
+            float y = 218f + resetRowHeight;
             if (!resultMode)
             {
                 // '컨트롤러' 섹션: 회전(끊어서 / 부드럽게), 이동 방식(스틱 / 텔레포트) (VrLocomotionPrefs → IsdkLocomotionBridge).
@@ -430,9 +442,31 @@ namespace Simulation
             if (runner != null) runner.RequestEarlyStop();
         }
 
+        private void OnKitchenChanged(bool inKitchen)
+        {
+            RefreshPlacementSegments();
+        }
+
+        /// <summary>
+        /// 창 배치 [직접 놓기 | 따라오기] 표시. 주방(패스스루) 안에서는 늘 직접 놓기라(2026-11-29) 두 버튼을 끄고 흐리게 둡니다.
+        /// 고른 값은 그대로 저장돼 있어 주방에서 나오면 다시 켜집니다.
+        /// </summary>
         private void RefreshPlacementSegments()
         {
             if (settingsWindow == null || placeSegment == null) return;
+            bool locked = HudPlacement.InKitchen;
+            placeButton.interactable = !locked;
+            followButton.interactable = !locked;
+            settingsWindow.SetRole(placementTitle, locked ? HudTheme.Role.TextSub : HudTheme.Role.Text);
+            if (locked)
+            {
+                settingsWindow.SetRole(placeSegment, HudTheme.Role.Row);
+                settingsWindow.SetRole(placeLabel, HudTheme.Role.TextSub);
+                settingsWindow.SetRole(followSegment, HudTheme.Role.Row);
+                settingsWindow.SetRole(followLabel, HudTheme.Role.TextSub);
+                return;
+            }
+
             bool follow = HudPlacement.Follow;
             settingsWindow.SetRole(placeSegment, follow ? HudTheme.Role.Row : HudTheme.Role.AccentFill);
             settingsWindow.SetRole(placeLabel, follow ? HudTheme.Role.Text : HudTheme.Role.OnAccent);

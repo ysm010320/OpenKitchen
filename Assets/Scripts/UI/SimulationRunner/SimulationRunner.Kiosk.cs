@@ -25,7 +25,6 @@ namespace Simulation
         [SerializeField, Tooltip("손님이 앉은 뒤 키오스크로 주문하기까지 걸리는 최대 시간(초)입니다.")]
         private float kioskOrderDelayMax = 8f;
 
-        private readonly List<StatusWindows.KioskRow> kioskStatusRows = new List<StatusWindows.KioskRow>();
         private bool kioskSetupDone;
 
         // "직접 조리만"은 시작부터 끝까지 전체 패스스루라 주문 말풍선을 볼 수도 누를 수도 없습니다.
@@ -82,35 +81,22 @@ namespace Simulation
             }
         }
 
+        // 예전 키오스크 주문 창(테이블·메뉴·가격)은 운영 현황과 겹쳐 없앴습니다(2026-11-29). 가격은 운영 현황 줄에 나옵니다.
+        // 여기서는 테이블 위 키오스크 화면만 맞춥니다.
         private void UpdateKioskBoard()
         {
-            EnsureStatusWindows();
-
-            List<int> tableIds = new List<int>(tableOrders.Keys);
-            tableIds.Sort();
-
-            kioskStatusRows.Clear();
-            foreach (int tableId in tableIds)
-            {
-                TableOrderData order = tableOrders[tableId];
-                if (order == null || order.isFinished) continue;
-
-                int total = 0;
-                foreach (FoodOrderUnit unit in order.units)
-                {
-                    if (unit != null) total += unit.acceptedPrice;
-                }
-
-                kioskStatusRows.Add(new StatusWindows.KioskRow
-                {
-                    tableId = order.tableId,
-                    summary = order.BuildSummary(true),
-                    price = total
-                });
-            }
-
-            statusWindows.SetKiosk(kioskStatusRows);
             UpdateKioskScreens();
+        }
+
+        /// <summary>주문 금액(원): 받은 요리 가격의 합.</summary>
+        private static int OrderTotal(TableOrderData order)
+        {
+            int total = 0;
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit != null) total += unit.acceptedPrice;
+            }
+            return total;
         }
 
         /// <summary>
@@ -127,13 +113,7 @@ namespace Simulation
 
                 if (tableOrders.TryGetValue(pair.Key, out TableOrderData order) && order != null && !order.isFinished)
                 {
-                    int total = 0;
-                    foreach (FoodOrderUnit unit in order.units)
-                    {
-                        if (unit != null) total += unit.acceptedPrice;
-                    }
-
-                    table.SetKioskScreen(RestaurantTable.KioskScreenState.Ordered, order.BuildSummary(true), total,
+                    table.SetKioskScreen(RestaurantTable.KioskScreenState.Ordered, order.BuildSummary(true), OrderTotal(order),
                         GetOrderStateIndex(order));
                     continue;
                 }

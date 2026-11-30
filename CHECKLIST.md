@@ -300,11 +300,13 @@ Meta 기본: 손바닥을 내 쪽으로 뒤집고 엄지·검지 핀치 → 왼�
 - [ ] 안드로이드(퀘스트 단독 실행) 빌드 (2026-11-17 확인)
   - 이미 된 것: Android 빌드 모듈, OpenXR(Android), IL2CPP·ARM64, Vulkan, 손 추적·패스스루 사용 설정(`OculusProjectConfig`), `ApiConfig.txt` apiKey 비어 있음
   - [ ] 메인메뉴·위저드 VR화: 지금 `HybridVRUIBootstrap`이 두 씬에서 XR을 끄고 모니터 화면 UI로 보여 줌 → 퀘스트 단독에서는 아무것도 안 보임. 공간 패널(월드 캔버스) + Meta 레이 입력(`IsdkCanvasInput`)으로 바꾸기 (위 줄과 같은 작업)
-    - 배경 (2026-11-23 결정): 설정 화면(위저드) 뒤 공간은 결과 화면과 같은 배경. 메인메뉴는 인트로부터 로딩 화면처럼 검은 배경 → 인트로가 끝나자마자 검은 배경이 페이드아웃되며 결과 화면과 같은 배경이 드러남. 메뉴 창을 중심으로 바깥쪽으로 안개가 걷히듯 서서히
+    - 배경 (2026-11-23 결정, 2026-11-29 위저드만 바꿈): 설정 화면(위저드) 뒤 공간은 패스스루(현실). VR 일 때 패스스루 층(Underlay) + 카메라 투명 배경, PC 로 돌아가면 원래 하늘(`WizardVrLayout.SetPassthrough`). 헤드셋 확인 전. 메인메뉴는 인트로부터 로딩 화면처럼 검은 배경 → 인트로가 끝나자마자 검은 배경이 페이드아웃되며 결과 화면과 같은 배경이 드러남. 메뉴 창을 중심으로 바깥쪽으로 안개가 걷히듯 서서히
     - 안드로이드 빌드용이라 최적화 고려해서 제작 (무거운 후처리·전체 화면 반투명 겹치기 대신 가벼운 방식)
-  - [ ] 한글 글꼴: PC 글꼴 "맑은 고딕"을 실행 중에 불러오는 곳(`CreateDynamicFontFromOSFont`)이 퀘스트에 없어 글자가 깨질 수 있음 → 프로젝트의 Noto Sans KR로 교체. 8곳: `HeadLockedUiToggle`, `ComplaintBubble`, `SimulationRunner.UI`, `BlockNode.InputUI`(2곳), `GuestArrivalBlock`, `TMPUIRuntimeConverter`
-  - [ ] 위저드 글자 입력용 퀘스트 시스템 키보드 켜기 (`OculusProjectConfig.requiresSystemKeyboard` 지금 0)
-  - [ ] 안드로이드 매니페스트(`Assets/Plugins/Android/AndroidManifest.xml`)에 손 추적·패스스루 선언이 없음 → Meta 도구로 다시 만들기
+  - [x] 한글 글꼴 (2026-11-30): PC 글꼴 "맑은 고딕"을 실행 중에 불러오던 곳은 3곳은 이미 바뀌어 있었고, 남은 곳은 쓰지 않는 예전 노드식 블록 에디터뿐이라 그 코드를 통째로 지움(`BlockNode`·`GuestArrivalBlock`·`NodeWorkspaceManager`·`GraphCompiler` 등 22개, 위저드 씬의 노드 작업 공간 컴포넌트). `TMPUIRuntimeConverter`는 Noto Sans KR 만 씀. 옛 씬(`InitialUIPrototype`, `Legacy/BlockEditor`)은 남겨 둠(빈 스크립트 칸 있음)
+  - [x] 위저드 글자 입력용 퀘스트 시스템 키보드 켜기 (2026-11-30): `OculusProjectConfig.requiresSystemKeyboard` 1. 빌드 때 Meta 도구가 매니페스트에 `oculus.software.overlay_keyboard`를 넣고, TMP 입력칸을 누르면 안드로이드 키보드(TouchScreenKeyboard)가 뜨는 방식이라 코드 변경 없음. 키보드를 막는 입력칸 설정도 없음. Unity OpenXR 의 Meta Quest 기능은 꺼져 있어 그쪽 키보드 설정은 상관없음
+    - [ ] 시험 빌드에서 확인: 새 식당 이름·메뉴 이름 칸을 레이로 눌렀을 때 키보드가 뜨는지, 한글 입력이 되는지
+  - [x] 안드로이드 매니페스트 (2026-11-30): 다시 만들 필요 없음. `Assets/Plugins/Android/AndroidManifest.xml`에는 선언이 없지만, 빌드 때 Meta 도구(`OVRGradleGeneration.PatchAndroidManifest`)가 이 파일을 바탕으로 자동으로 넣음. 같은 함수로 미리 돌려 본 결과: 손 추적(`oculus.software.handtracking`, `HAND_TRACKING` 권한, 빈도 LOW)·키보드(`overlay_keyboard`)·패스스루(`com.oculus.feature.PASSTHROUGH`) 모두 들어감. 시작 화면 배경(ossplash.background)은 black → passthrough-contextual 로 바뀜
+    - [ ] 시험 빌드에서 최종 매니페스트 한 번 더 확인 (APK 안)
   - [ ] 성능: PC Link에서도 60~66 FPS(목표 72) → 퀘스트 단독은 더 낮을 가능성이 큼. 시험 빌드로 실제 FPS를 잰 뒤 폴리곤·실시간 그림자·동시 손님 수 줄이기
   - [ ] 서버 주소: 지금 임시 터널 주소(trycloudflare)라 바뀔 수 있음 → 시연용이면 고정 주소 필요
   - 순서: 메인메뉴·위저드 VR화 → 글꼴·키보드·매니페스트 → 시험 빌드로 FPS 재기 → 최적화. 빌드 전마다 apiKey 비어 있는지 확인

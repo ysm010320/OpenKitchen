@@ -34,6 +34,14 @@ namespace Simulation
             return handle;
         }
 
+        /// <summary>이 손잡이가 움직일 자리 담당을 바꿉니다(2026-11-29, 주방에서 매출 창 손잡이로 운영 현황 묶음을 옮기기).</summary>
+        public void SetPlacement(HudWindowPlacement target)
+        {
+            if (placement == target) return;
+            if (placement != null) placement.EndDrag(this);
+            placement = target;
+        }
+
         public void OnPointerEnter(PointerEventData eventData)
         {
             hover = true;
@@ -67,9 +75,11 @@ namespace Simulation
 
         private void Refresh()
         {
-            if (visual == null || window == null) return;
+            if (visual == null) return;
             HudTheme.Role role = grabbing ? HudTheme.Role.Text : hover ? HudTheme.Role.TextSub : HudTheme.Role.Bar;
-            window.SetRole(visual, role);
+            // HUD 창이 아닌 곳(위저드 창 이동 막대)은 색만 바로 바꿉니다.
+            if (window != null) window.SetRole(visual, role);
+            else visual.color = HudTheme.Get(role);
         }
     }
 }

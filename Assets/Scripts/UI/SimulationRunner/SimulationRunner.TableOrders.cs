@@ -853,7 +853,9 @@ namespace Simulation
                     tableId = tableId,
                     summary = order.BuildSummary(true),
                     state = state,
-                    progress = order.Progress
+                    progress = order.Progress,
+                    // 주문 금액(2026-11-29, 예전 키오스크 주문 창에서 옮겨 옴): 주문 방식과 상관없이 보입니다.
+                    price = OrderTotal(order)
                 });
             }
 
