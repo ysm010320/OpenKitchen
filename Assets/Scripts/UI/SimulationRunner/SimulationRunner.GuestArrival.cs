@@ -72,6 +72,9 @@ namespace Simulation
             // 입장이 정해져 팀원이 한 명씩 들어가는 중입니다. 들어가는 동안 줄 자리를 유지합니다.
             public bool IsEntering;
 
+            // 응대 체험: 직원이 빈자리 창에서 고른 테이블(안 고르면 처음 배정된 테이블)
+            public RestaurantTable AssignedTable;
+
             public QueuedGuestTeam(List<TestGuest> team, float joinedTime)
             {
                 Team = team;
@@ -362,6 +365,10 @@ namespace Simulation
             int pendingSeats = 0;
             int assignedGuests = 0;
 
+            // 들어온 팀은 배정된 빈 테이블로 자동 착석합니다.
+            // (꽉 차서 줄을 선 팀만 응대 체험에서 직원이 불러 들여보내며 테이블을 고릅니다 - AdmitQueuedTeam 참고)
+            entry.AssignedTable = table;
+
             for (int seatIndex = 0; seatIndex < entry.Team.Count; seatIndex++)
             {
                 TestGuest guest = entry.Team[seatIndex];
@@ -514,6 +521,14 @@ namespace Simulation
         /// </summary>
         private void TryAdmitNextQueuedTeam()
         {
+            // 응대 체험: 줄 선 팀은 자동으로 들어오지 않습니다. 자리가 나면 손님 머리 위에 "입장 안내" 카드가 뜨고,
+            // 직원(플레이어)이 나가서 누르고 빈자리 창에서 테이블을 골라 들여보냅니다(SimulationRunner.Hospitality.cs).
+            if (HospitalityActive)
+            {
+                RefreshQueueCallCards();
+                return;
+            }
+
             if (frontDoorTeamInTransit || IsAnyGuestLeavingInside()) return;
 
             for (int i = 0; i < guestQueue.Count; i++)
@@ -609,6 +624,8 @@ namespace Simulation
 
         private void AbandonQueuedTeam(QueuedGuestTeam entry)
         {
+            // 응대 체험: 자리가 났는데 안내하지 않아 돌아가는 팀은 결과 보고서에 남기고, 머리 위 카드·창을 지웁니다.
+            OnQueuedTeamAbandoned(entry);
             RemoveFromGuestQueue(entry);
             ForgetPendingArrivals(entry.Team);
             resultLostTeamCount++;

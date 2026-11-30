@@ -28,6 +28,9 @@ namespace Simulation
         /// </summary>
         public void OnTableTouched(int tableId)
         {
+            // 응대 체험: 손에 든 물·기본찬/카드를 내려놓거나 닦기 진행을 셉니다(SimulationRunner.Hospitality.cs).
+            HandleHospitalityTableTouch(tableId);
+
             // 주문에 연결된 요리를 들고 있는 손부터 확인합니다.
             // 양손에 서로 다른 테이블 주문이 있을 수 있으므로 맞는 손만 서빙합니다.
             bool matched = false;
@@ -275,6 +278,7 @@ namespace Simulation
             }
 
             bool clickedServe = false;
+            bool mouseClicked = false;
             Ray controllerRay = default;
             bool hasControllerRay =
                 XRControllerInputBootstrap.TryGetTriggerRayThisFrame(
@@ -282,10 +286,13 @@ namespace Simulation
             clickedServe |= hasControllerRay;
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (
-                Input.GetMouseButtonDown(0) ||
-                Input.GetKeyDown(KeyCode.E)
-            )
+            if (Input.GetMouseButtonDown(0))
+            {
+                clickedServe = true;
+                mouseClicked = true;
+            }
+
+            if (Input.GetKeyDown(KeyCode.E))
             {
                 clickedServe = true;
             }
@@ -299,6 +306,7 @@ namespace Simulation
             )
             {
                 clickedServe = true;
+                mouseClicked = true;
             }
 
             if (
@@ -316,14 +324,17 @@ namespace Simulation
                 return;
             }
 
+            // 컨트롤러 레이 → 마우스 클릭이면 커서 위치 → E 키면 화면 가운데
             Ray ray = hasControllerRay
                 ? controllerRay
-                : Camera.main.ScreenPointToRay(
-                    new Vector3(
-                        Screen.width / 2f,
-                        Screen.height / 2f,
-                        0
-                    ));
+                : mouseClicked
+                    ? GetMouseScreenRay()
+                    : Camera.main.ScreenPointToRay(
+                        new Vector3(
+                            Screen.width / 2f,
+                            Screen.height / 2f,
+                            0
+                        ));
 
             RaycastHit[] hits = Physics.RaycastAll(
                 ray,

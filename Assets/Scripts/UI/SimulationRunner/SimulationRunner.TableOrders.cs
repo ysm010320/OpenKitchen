@@ -390,9 +390,8 @@ namespace Simulation
                     return;
                 }
 
-                ray = Camera.main.ScreenPointToRay(
-                    new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f)
-                );
+                // 마우스 커서가 가리키는 곳으로 쏩니다(커서가 잠겨 있으면 화면 가운데).
+                ray = GetMouseScreenRay();
             }
 
             RaycastHit[] hits = Physics.RaycastAll(
@@ -828,6 +827,7 @@ namespace Simulation
             tableOccupancies[tableId] = 0;
             // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
             DestroyOrderFoodObjects(order);
+            CleanupHospitalityForTable(tableId);
         }
 
         private void UpdateSimulationDashboard()
@@ -1194,10 +1194,16 @@ namespace Simulation
                 guest => guest != null && guest.currentTableId == order.tableId
             );
 
+            EatingStyleSet eatingStyles = LoadEatingStyles();
             foreach (TestGuest guest in tableGuests)
             {
                 guest.SetState(GuestState.Eating);
-                guest.PlayEatingAnimation();
+                // 손님마다 자기가 주문한 메뉴에 맞게 먹습니다(국물은 숟가락, 면은 젓가락 등).
+                string menu = GetGuestMenuName(order, guest);
+                EatingStyleSet.Style style = eatingStyles != null
+                    ? eatingStyles.Resolve(menu)
+                    : EatingStyleSet.Style.KnifeFork;
+                guest.PlayEatingAnimation(style, eatingStyles);
             }
 
             if (tableGuests.Count > 0)
@@ -1207,9 +1213,32 @@ namespace Simulation
             }
 
             yield return new WaitForSeconds(ResolveEatingDuration(order));
-            RecordOrderResult(order, !order.incidentFailed &&
+            HideGuestSubtitle();
+
+            // 손님이 일어나기 전에(아직 식사 중 상태일 때) 성공 여부를 정해 둡니다.
+            bool orderSucceeded = !order.incidentFailed &&
                 tableGuests.Count > 0 && tableGuests.TrueForAll(guest =>
-                    guest != null && guest.State == GuestState.Eating));
+                    guest != null && guest.State == GuestState.Eating);
+
+            // 응대 체험: 다 먹은 뒤 계산합니다. 매출은 계산이 끝난 다음에 반영합니다.
+            // - 결제 방식 '카운터 결제': 팀이 계산대(단상)로 걸어가 계산하고, 비워진 테이블은 그동안 치울 수 있습니다.
+            //   (계산대를 못 찾으면 테이블에서 카드로 계산)
+            // - 결제 방식 '키오스크': 키오스크에서 이미 결제했으므로 예전처럼 계산 없이 나갑니다.
+            bool podiumCheckout = UsePodiumCheckout;
+            bool clearingDone = false;
+            Debug.Log($"[Hospitality] {order.tableId}번 테이블 식사 끝 · 계산 방식: " +
+                      (podiumCheckout ? "계산대" : IsCounterPaymentMode ? "테이블(계산대 없음)" : "키오스크(계산 없음)"));
+            if (podiumCheckout)
+            {
+                StartCoroutine(RunTableClearingThen(order, () => clearingDone = true));
+                yield return StartCoroutine(RunPodiumCheckout(order, tableGuests));
+            }
+            else if (IsCounterPaymentMode)
+            {
+                yield return StartCoroutine(RunCheckout(order, tableGuests));
+            }
+
+            RecordOrderResult(order, orderSucceeded);
             HideGuestSubtitle();
 
             if (order.incidentSucceeded && tableGuests.Count > 0)
@@ -1268,14 +1297,26 @@ namespace Simulation
                 yield return null;
             }
 
+            order.isEating = false;
+            order.isFinished = true;
+
+            // 응대 체험: 그릇을 퇴식구로 치우고 테이블을 닦아야 테이블이 비워집니다.
+            // useHospitalitySteps 가 꺼져 있으면 바로 끝납니다. 계산대 계산이면 이미 치우는 중이라 끝나기만 기다립니다.
+            if (podiumCheckout)
+            {
+                while (!clearingDone) yield return null;
+            }
+            else
+            {
+                yield return StartCoroutine(RunTableClearing(order));
+            }
+
             if (restaurantTables.ContainsKey(order.tableId))
             {
                 restaurantTables[order.tableId].Release();
             }
 
             tableOccupancies[order.tableId] = 0;
-            order.isEating = false;
-            order.isFinished = true;
             // 손님이 완전히 자리를 뜬 뒤에 남은 접시를 치웁니다.
             DestroyOrderFoodObjects(order);
         }
@@ -1323,6 +1364,31 @@ namespace Simulation
             // 대화창도 함께 지워서 손님이 일어난 뒤에 말풍선이 남아있지 않게 합니다.
             HideGuestSubtitle();
             UpdateSimulationDashboard();
+        }
+
+        private EatingStyleSet eatingStyleSet;
+        private bool eatingStyleSetLoaded;
+
+        /// <summary>Resources/EatingStyleSet(메뉴별 식사 동작). 없으면 null 이고 모두 기본 동작으로 먹습니다.</summary>
+        private EatingStyleSet LoadEatingStyles()
+        {
+            if (!eatingStyleSetLoaded)
+            {
+                eatingStyleSetLoaded = true;
+                eatingStyleSet = Resources.Load<EatingStyleSet>(EatingStyleSet.ResourcePath);
+            }
+            return eatingStyleSet;
+        }
+
+        /// <summary>이 손님이 주문한 메뉴 이름(좌석 번호로 찾음). 못 찾으면 테이블 첫 메뉴입니다.</summary>
+        private static string GetGuestMenuName(TableOrderData order, TestGuest guest)
+        {
+            if (order?.units == null || order.units.Count == 0) return null;
+            foreach (FoodOrderUnit unit in order.units)
+            {
+                if (unit != null && guest != null && unit.guestSeatIndex == guest.seatIndex) return unit.menuName;
+            }
+            return order.units[0]?.menuName;
         }
 
         private float ResolveEatingDuration(TableOrderData order)
