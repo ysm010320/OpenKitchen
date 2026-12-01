@@ -521,13 +521,10 @@ namespace Simulation
         /// </summary>
         private void TryAdmitNextQueuedTeam()
         {
-            // 응대 체험: 줄 선 팀은 자동으로 들어오지 않습니다. 자리가 나면 손님 머리 위에 "입장 안내" 카드가 뜨고,
-            // 직원(플레이어)이 나가서 누르고 빈자리 창에서 테이블을 골라 들여보냅니다(SimulationRunner.Hospitality.cs).
-            if (HospitalityActive)
-            {
-                RefreshQueueCallCards();
-                return;
-            }
+            // 2026-12-01: 응대 체험에서도 빈자리가 있으면 줄 선 팀이 자동으로 들어와 앉습니다.
+            // 예전에는 직원이 "입장 안내" 카드를 눌러야만 들어와서, 문이 잠깐 붐벼 줄에 선 팀이 자리가 비어 있는데도
+            // 계속 기다렸고, 그 뒤에 온 팀도 모두 줄을 섰습니다. 남아 있는 안내 카드·창은 정리만 합니다.
+            if (HospitalityActive) CleanupQueueCallUi();
 
             if (frontDoorTeamInTransit || IsAnyGuestLeavingInside()) return;
 
@@ -675,7 +672,7 @@ namespace Simulation
             // 주문 말풍선과 같은 HUD 디자인으로 만들고, 뜨는 순간 한 번만 카메라 쪽으로 돌립니다(2026-11-23).
             GuestBubbleUi bubble = BuildGuestBubble(guestTransform);
             bubble.window.name = "GuestQueueLeaveBubble";
-            LayoutGuestBubble(bubble, "줄 서던 손님", "너무 오래 기다렸어요. 다음에 올게요.");
+            LayoutGuestBubble(bubble, "줄 서던 손님", "아, 오래 걸리네..\n딴 데 가자.");
             FaceCameraOnce(bubble.window.transform);
             GameObject canvasObject = bubble.window.gameObject;
 

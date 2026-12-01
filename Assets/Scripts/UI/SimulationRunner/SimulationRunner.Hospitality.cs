@@ -40,7 +40,7 @@ namespace Simulation
         private float tableClearTimeout = 120f;
 
         [SerializeField, Tooltip("테이블 위에서 손을 움직여야 하는 거리(m). 이만큼 문지르면 닦기가 끝납니다.")]
-        private float tableWipeDistance = 1.2f;
+        private float tableWipeDistance = 0.8f;
 
         [SerializeField, Tooltip("물·기본찬 세트가 놓이는 위치. 비우면 'WaterStationPoint' 이름의 오브젝트, 그것도 없으면 주방 완성 접시 줄 앞쪽 끝에 놓습니다.")]
         private Transform waterStationPoint;
@@ -75,6 +75,11 @@ namespace Simulation
         private int hospitalityWaterLate;
         private int hospitalityCheckoutsDone;
         private int hospitalityTablesCleared;
+        // 기본 서비스 점수용 집계
+        private int hospitalitySpillCount;
+        private int hospitalityCheckoutTotal;
+        private int hospitalityCheckoutPrompt;
+        private int hospitalityClearingTotal;
 
         // "직접 조리만" 모드는 홀이 안 보이는 전체 패스스루라 응대 단계를 할 수 없습니다.
         private bool HospitalityActive =>
@@ -96,9 +101,9 @@ namespace Simulation
         /// 줄 선 팀이 앉을 수 있는 빈 테이블이 있으면 그 팀 대표 손님 머리 위에 "입장 안내" 카드를 띄웁니다.
         /// 자리가 없어지거나 팀이 줄을 떠나면 카드를 지웁니다. 자동 입장(TryAdmitNextQueuedTeam) 대신 부릅니다.
         /// </summary>
-        private void RefreshQueueCallCards()
+        /// <summary>줄을 떠난(입장·포기) 팀의 "입장 안내" 카드·빈자리 창을 지웁니다.</summary>
+        private void CleanupQueueCallUi()
         {
-            // 줄을 떠난(입장·포기) 팀의 카드·창 정리
             foreach (QueuedGuestTeam stale in new List<QueuedGuestTeam>(queueCallCards.Keys))
             {
                 if (!guestQueue.Contains(stale) || stale.IsEntering) RemoveQueueCallUi(stale);
@@ -107,6 +112,12 @@ namespace Simulation
             {
                 if (!guestQueue.Contains(stale) || stale.IsEntering) RemoveQueueCallUi(stale);
             }
+        }
+
+        private void RefreshQueueCallCards()
+        {
+            // 줄을 떠난(입장·포기) 팀의 카드·창 정리
+            CleanupQueueCallUi();
 
             foreach (QueuedGuestTeam entry in guestQueue)
             {
@@ -144,7 +155,7 @@ namespace Simulation
 
                 if (queueCallOffered.Add(entry))
                 {
-                    ShowHospitalityHint($"자리가 났어요. 밖에서 기다리는 {teamSize}명 손님을 안내해 주세요.", 2.5f);
+                    ShowHospitalityHint($"자리가 났어요.\n밖에서 기다리는 {teamSize}명 손님을 안내해 주세요.", 2.5f);
                 }
             }
         }
@@ -165,7 +176,7 @@ namespace Simulation
 
             int teamSize = entry.Team.FindAll(guest => guest != null).Count;
             bool hadWrongPick = false;
-            ShowHospitalityHint($"직원: 기다려 주셔서 감사합니다! {teamSize}분이시죠? 자리 안내해 드릴게요.", 2f);
+            ShowHospitalityHint($"직원: 기다려 주셔서 감사합니다!\n{teamSize}분이시죠? 자리 안내해 드릴게요.", 2f);
 
             GameObject window = CreateTableChoiceWindow(leader.transform,
                 new Vector3(0f, guestSubtitleLocalHeight + 0.2f, 0f),
@@ -173,7 +184,7 @@ namespace Simulation
                 {
                     if (table == null || table.IsOccupied)
                     {
-                        ShowHospitalityHint("그 테이블은 이미 다른 손님이 앉았어요. 다른 자리를 골라 주세요.", 2f);
+                        ShowHospitalityHint("그 테이블은 이미 다른 손님이 앉았어요.\n다른 자리를 골라 주세요.", 2f);
                         return false;
                     }
 
@@ -188,7 +199,7 @@ namespace Simulation
 
                     if (frontDoorTeamInTransit || IsAnyGuestLeavingInside())
                     {
-                        ShowHospitalityHint("문으로 다른 손님이 지나가는 중이에요. 잠시 후 다시 골라 주세요.", 2f);
+                        ShowHospitalityHint("문으로 다른 손님이 지나가는 중이에요.\n잠시 후 다시 골라 주세요.", 2f);
                         return false;
                     }
 
@@ -279,6 +290,24 @@ namespace Simulation
             report.seatingOversizedCount = seatingOversizedCount;
             report.seatingMissedCount = seatingMissedCount;
             report.seatingMistakes = new List<string>(seatingMistakes);
+
+            report.waterOnTimeCount = hospitalityWaterOnTime;
+            report.waterLateCount = hospitalityWaterLate;
+            report.spillCount = hospitalitySpillCount;
+            report.checkoutCount = hospitalityCheckoutTotal;
+            report.checkoutPromptCount = hospitalityCheckoutPrompt;
+            report.clearingCount = hospitalityClearingTotal;
+            report.clearingOnTimeCount = hospitalityTablesCleared;
+        }
+
+        /// <summary>
+        /// 계산 한 건을 기본 서비스 점수에 넣습니다. 손님이 첫 재촉(CheckoutReminderSeconds) 전에
+        /// 카드를 받아 계산을 시작했으면 '바로 계산', 아니면 '기다리게 함'입니다.
+        /// </summary>
+        private void RecordCheckoutService(float waitedSeconds, bool paid)
+        {
+            hospitalityCheckoutTotal++;
+            if (paid && waitedSeconds < CheckoutReminderSeconds) hospitalityCheckoutPrompt++;
         }
 
         /// <summary>
@@ -428,6 +457,8 @@ namespace Simulation
             TestGuest guest = activeGuests.Find(member => member != null && member.currentTableId == tableId);
             if (guest != null)
             {
+                // 테이블마다 손님 한 명만, 한 손을 들고 직원을 부릅니다.
+                GuestHandRaise.Raise(guest, 2.5f);
                 StartCoroutine(ShowHospitalityGuestLine(guest.transform, "손님", "저기요, 물 좀 주세요..", 2.5f));
             }
         }
@@ -496,12 +527,13 @@ namespace Simulation
                 cupBaseY = 0.02f;
             }
 
-            // 쟁반 긴 쪽(z)을 따라 2열 × 3행으로 놓습니다.
+            // 쟁반 한쪽 끝에 큰 물병, 나머지 자리에 빈 컵(인원수만큼)을 2열로 놓습니다.
+            CreateWaterPitcherVisual(root, new Vector3(0f, cupBaseY, -0.12f));
             for (int i = 0; i < guestCount; i++)
             {
                 float x = (i % 2 == 0) ? -0.06f : 0.06f;
-                float z = -0.13f + (i / 2) * 0.13f;
-                CreateWaterCupVisual(root, new Vector3(x, cupBaseY, z));
+                float z = -0.01f + (i / 2) * 0.1f;
+                CreateWaterCupVisual(root, new Vector3(x, cupBaseY, z), true);
             }
 
             if (includeSideDishes)
@@ -511,8 +543,8 @@ namespace Simulation
             }
         }
 
-        /// <summary>물컵 하나. 유리잔 모델이 있으면 그것을, 없으면 기본 원기둥을 씁니다.</summary>
-        private GameObject CreateWaterCupVisual(Transform parent, Vector3 localPosition)
+        /// <summary>물컵 하나. 유리잔 모델이 있으면 그것을, 없으면 기본 원기둥을 씁니다. empty 면 물 없이 빈 컵입니다.</summary>
+        private GameObject CreateWaterCupVisual(Transform parent, Vector3 localPosition, bool empty = false)
         {
             GameObject cup = new GameObject("WaterCup");
             cup.transform.SetParent(parent, false);
@@ -525,14 +557,47 @@ namespace Simulation
                 glass.transform.localPosition = Vector3.zero;
                 glass.transform.localRotation = Quaternion.identity;
                 glass.transform.localScale = Vector3.one * Mathf.Max(0.01f, Props.waterGlassScale);
+                if (empty)
+                {
+                    Transform water = glass.transform.Find("Water");
+                    if (water != null) water.gameObject.SetActive(false);
+                }
                 return cup;
             }
 
             CreateVisualPrimitive(PrimitiveType.Cylinder, cup.transform, "Glass",
                 new Vector3(0f, 0.05f, 0f), new Vector3(0.06f, 0.05f, 0.06f), new Color(0.82f, 0.92f, 1f));
-            CreateVisualPrimitive(PrimitiveType.Cylinder, cup.transform, "Water",
-                new Vector3(0f, 0.08f, 0f), new Vector3(0.05f, 0.003f, 0.05f), new Color(0.35f, 0.65f, 0.95f));
+            if (!empty)
+            {
+                CreateVisualPrimitive(PrimitiveType.Cylinder, cup.transform, "Water",
+                    new Vector3(0f, 0.08f, 0f), new Vector3(0.05f, 0.003f, 0.05f), new Color(0.35f, 0.65f, 0.95f));
+            }
             return cup;
+        }
+
+        /// <summary>물이 든 큰 물병 하나. 물병 모델이 있으면 그것을, 없으면 기본 원기둥을 씁니다.</summary>
+        private GameObject CreateWaterPitcherVisual(Transform parent, Vector3 localPosition)
+        {
+            GameObject pitcher = new GameObject("WaterPitcher");
+            pitcher.transform.SetParent(parent, false);
+            pitcher.transform.localPosition = localPosition;
+
+            if (Props != null && Props.waterPitcherPrefab != null)
+            {
+                GameObject model = Instantiate(Props.waterPitcherPrefab, pitcher.transform);
+                model.name = "Pitcher";
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                return pitcher;
+            }
+
+            CreateVisualPrimitive(PrimitiveType.Cylinder, pitcher.transform, "Body",
+                new Vector3(0f, 0.11f, 0f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.82f, 0.92f, 1f));
+            CreateVisualPrimitive(PrimitiveType.Cylinder, pitcher.transform, "Water",
+                new Vector3(0f, 0.08f, 0f), new Vector3(0.1f, 0.07f, 0.1f), new Color(0.35f, 0.65f, 0.95f));
+            CreateVisualPrimitive(PrimitiveType.Cube, pitcher.transform, "Handle",
+                new Vector3(0.075f, 0.12f, 0f), new Vector3(0.015f, 0.12f, 0.02f), new Color(0.82f, 0.92f, 1f));
+            return pitcher;
         }
 
         private static GameObject CreateSideDishVisual(Transform parent, Vector3 localPosition, Color foodColor)
@@ -580,6 +645,8 @@ namespace Simulation
 
             Vector3 center = GetTableCenterTop(tableId);
             restaurantTables.TryGetValue(tableId, out RestaurantTable table);
+            // 접시 자리(FoodPoint) 높이는 상판보다 살짝 떠 있어서, 실제 상판 윗면 높이에 컵·물병 바닥을 맞춥니다.
+            center.y = GetTableTopSurfaceY(tableId, center.y);
 
             for (int seat = 0; seat < cupCount; seat++)
             {
@@ -602,10 +669,16 @@ namespace Simulation
                 }
 
                 GameObject cupRoot = new GameObject($"TableWaterCup_Table_{tableId}_{seat}");
-                CreateWaterCupVisual(cupRoot.transform, Vector3.zero);
+                CreateWaterCupVisual(cupRoot.transform, Vector3.zero, true);
                 PlaceOnSurface(cupRoot, position);
                 placed.Add(cupRoot);
             }
+
+            // 물병은 테이블 가운데(살짝 옆)에 둡니다. 손님이 직접 따라 마시는 식입니다.
+            GameObject pitcherRoot = new GameObject($"TableWaterPitcher_Table_{tableId}");
+            CreateWaterPitcherVisual(pitcherRoot.transform, Vector3.zero);
+            PlaceOnSurface(pitcherRoot, center + new Vector3(0.12f, 0f, 0f));
+            placed.Add(pitcherRoot);
 
             if (includeSideDishes)
             {
@@ -641,12 +714,14 @@ namespace Simulation
             HospitalityItem card = SpawnPaymentCard(tableId);
             float startTime = Time.time;
             bool paymentStarted = false;
+            float waitedSeconds = float.MaxValue;
 
             while (card != null && !card.isDone && Time.time - startTime < checkoutTimeout)
             {
                 if (card.isHeld && !paymentStarted)
                 {
                     paymentStarted = true;
+                    waitedSeconds = Time.time - startTime;
                     HideGuestSubtitle();
                     StartCoroutine(ProcessPayment(card));
                 }
@@ -654,6 +729,7 @@ namespace Simulation
             }
 
             HideGuestSubtitle();
+            RecordCheckoutService(waitedSeconds, card != null && card.isDone);
 
             if (card != null && card.isDone)
             {
@@ -880,6 +956,7 @@ namespace Simulation
             float startTime = Time.time;
             float nextReminder = Time.time + CheckoutReminderSeconds;
             bool paymentStarted = false;
+            float waitedSeconds = float.MaxValue;
 
             // 직원이 와서 계산할 때까지 기다립니다(podiumCheckoutTimeout 이 0 이면 끝까지 기다림).
             while (card != null && !card.isDone &&
@@ -888,6 +965,7 @@ namespace Simulation
                 if (card.isHeld && !paymentStarted)
                 {
                     paymentStarted = true;
+                    waitedSeconds = Time.time - startTime;
                     HideGuestSubtitle();
                     StartCoroutine(ProcessPayment(card));
                 }
@@ -905,11 +983,12 @@ namespace Simulation
             HideGuestSubtitle();
             Debug.Log($"[Hospitality] {tableId}번 테이블 계산 " +
                       (card != null && card.isDone ? "완료" : $"시간 초과({Time.time - startTime:0}초)"));
+            RecordCheckoutService(waitedSeconds, card != null && card.isDone);
             if (card != null && card.isDone)
             {
                 hospitalityCheckoutsDone++;
                 CreateGuestSubtitleUI(leader.transform);
-                ShowGuestSubtitle("손님: 감사합니다! 잘 먹었어요.");
+                ShowGuestSubtitle("손님: 감사합니다!\n잘 먹었어요.");
                 yield return new WaitForSeconds(1.2f);
                 HideGuestSubtitle();
             }
@@ -1006,7 +1085,7 @@ namespace Simulation
 
             card.isPaid = true;
             AudioManager.Instance.PlayButtonClick();
-            ShowHospitalityHint($"결제 완료! 카드를 {card.tableId}번 테이블 손님께 돌려드리세요.", 2.5f);
+            ShowHospitalityHint($"결제 완료!\n카드를 {card.tableId}번 테이블 손님께 돌려드리세요.", 2.5f);
         }
 
         // ───────────────────────── 4. 치우기·세팅 ─────────────────────────
@@ -1033,6 +1112,7 @@ namespace Simulation
             foreach (FoodOrderUnit unit in order.units)
             {
                 if (unit == null || unit.servedFoodObject == null) continue;
+                dishKindKeys[unit.servedFoodObject] = "food:" + (unit.menuName ?? "메뉴");
                 dishes.Add(SetupHospitalityItem(unit.servedFoodObject, HospitalityItem.Kind.DirtyDish, tableId));
                 unit.servedFoodObject = null;
             }
@@ -1041,8 +1121,11 @@ namespace Simulation
             {
                 foreach (GameObject setItem in setItems)
                 {
-                    if (setItem != null)
-                        dishes.Add(SetupHospitalityItem(setItem, HospitalityItem.Kind.DirtyDish, tableId));
+                    if (setItem == null) continue;
+                    dishKindKeys[setItem] = setItem.name.Contains("Pitcher") ? "pitcher"
+                        : setItem.name.Contains("Cup") ? "cup"
+                        : "side";
+                    dishes.Add(SetupHospitalityItem(setItem, HospitalityItem.Kind.DirtyDish, tableId));
                 }
                 tableSetItems.Remove(tableId);
             }
@@ -1123,6 +1206,7 @@ namespace Simulation
             RemoveHospitalityItem(towel);
             RemoveHospitalityItem(busTray);
 
+            hospitalityClearingTotal++;
             if (timedOut)
             {
                 foreach (HospitalityItem dish in dishes) RemoveHospitalityItem(dish);
@@ -1131,7 +1215,7 @@ namespace Simulation
             else
             {
                 hospitalityTablesCleared++;
-                ShowHospitalityHint($"{tableId}번 테이블 세팅 완료! 다음 손님을 받을 수 있어요.", 2f);
+                ShowHospitalityHint($"{tableId}번 테이블 세팅 완료!\n다음 손님을 받을 수 있어요.", 2f);
             }
 
             CleanupHospitalityForTable(tableId);
@@ -1231,15 +1315,56 @@ namespace Simulation
             {
                 Bounds counter = dishReturnCounterBounds;
                 Vector3 center = heldBounds.center;
-                bool overTop = center.x >= counter.min.x - 0.05f && center.x <= counter.max.x + 0.05f &&
-                               center.z >= counter.min.z - 0.05f && center.z <= counter.max.z + 0.05f;
+                // 판정을 넉넉하게(2026-12-01): 퇴식구 카운터 가장자리 밖 20cm, 윗면 위 30cm ~ 아래 35cm.
+                bool overTop = center.x >= counter.min.x - 0.2f && center.x <= counter.max.x + 0.2f &&
+                               center.z >= counter.min.z - 0.2f && center.z <= counter.max.z + 0.2f;
                 float heightAboveTop = heldBounds.min.y - counter.max.y;
-                return overTop && heightAboveTop <= 0.12f && heightAboveTop >= -0.2f;
+                return overTop && heightAboveTop <= 0.3f && heightAboveTop >= -0.35f;
             }
 
             Vector3 offset = heldBounds.center - resolvedDishReturnPosition;
-            return new Vector2(offset.x, offset.z).magnitude <= DishReturnRadius &&
+            return new Vector2(offset.x, offset.z).magnitude <= DishReturnRadius + 0.2f &&
                    Mathf.Abs(offset.y) <= 0.6f;
+        }
+
+        /// <summary>손(맨손·컨트롤러) 위치가 퇴식구 카운터에 닿았는지 넉넉하게 봅니다.</summary>
+        private bool IsHandAtDishReturn(Vector3 hand)
+        {
+            if (!dishReturnResolved) return false;
+            if (dishReturnCounter != null)
+            {
+                Bounds counter = dishReturnCounterBounds;
+                bool overTop = hand.x >= counter.min.x - 0.2f && hand.x <= counter.max.x + 0.2f &&
+                               hand.z >= counter.min.z - 0.2f && hand.z <= counter.max.z + 0.2f;
+                float height = hand.y - counter.max.y;
+                return overTop && height <= 0.3f && height >= -0.4f;
+            }
+            Vector3 offset = hand - resolvedDishReturnPosition;
+            return new Vector2(offset.x, offset.z).magnitude <= DishReturnRadius + 0.25f && Mathf.Abs(offset.y) <= 0.7f;
+        }
+
+        /// <summary>
+        /// 그릇·그릇 쟁반을 든 채 어느 손(맨손·컨트롤러)이든 퇴식구에 닿으면 든 그릇을 모두 퇴식구에 내려놓습니다(2026-12-01).
+        /// </summary>
+        private void UpdateHandDishReturnTouch()
+        {
+            bool holdingDishes = GetHeldBusTray() != null;
+            foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
+            {
+                HospitalityItem held = GetHeldHospitalityItem(slot);
+                if (held != null && held.kind == HospitalityItem.Kind.DirtyDish) holdingDishes = true;
+            }
+            if (!holdingDishes) return;
+
+            for (int hand = 0; hand < 2; hand++)
+            {
+                Transform anchor = FindHandAnchor(hand == 0);
+                if (anchor != null && IsHandAtDishReturn(anchor.position))
+                {
+                    ReturnAllHeldDirtyDishes();
+                    return;
+                }
+            }
         }
 
         private bool IsDishReturnHit(Transform hit)
@@ -1279,19 +1404,28 @@ namespace Simulation
         private HospitalityItem SpawnBusTray(int tableId)
         {
             GameObject root = new GameObject($"BusTray_Table_{tableId}");
+            float baseY;
             if (Props != null && Props.trayPrefab != null)
             {
+                // 그릇 쟁반은 물 쟁반보다 크게(1.4배) 써서 그릇이 겹치지 않게 놓을 자리를 넉넉히 둡니다.
+                float scale = Mathf.Max(0.01f, Props.trayScale) * BusTrayScaleMultiplier;
                 GameObject tray = Instantiate(Props.trayPrefab, root.transform);
                 tray.name = "Tray";
                 tray.transform.localPosition = Vector3.zero;
                 tray.transform.localRotation = Quaternion.identity;
-                tray.transform.localScale = Vector3.one * Mathf.Max(0.01f, Props.trayScale);
+                tray.transform.localScale = Vector3.one * scale;
+                baseY = 0.022f * scale;
             }
             else
             {
                 CreateVisualPrimitive(PrimitiveType.Cube, root.transform, "Tray",
-                    new Vector3(0f, 0.01f, 0f), new Vector3(0.26f, 0.02f, 0.4f), new Color(0.45f, 0.3f, 0.18f));
+                    new Vector3(0f, 0.01f, 0f), new Vector3(0.36f, 0.02f, 0.56f), new Color(0.45f, 0.3f, 0.18f));
+                baseY = 0.02f;
             }
+
+            // 쟁반 안쪽 크기(가장자리 턱 빼고)를 처음 놓인 수평 자세에서 재 둡니다. 그릇 배치 칸 계산에 씁니다.
+            Bounds trayBounds = GetVisibleRendererBounds(root);
+            busTrayInner[root] = new Vector3(trayBounds.size.x * 0.84f, baseY, trayBounds.size.z * 0.86f);
 
             ResolveStationPosition(true, out Vector3 stationBase, out Vector3 rowStep);
             int trayIndex = 0;
@@ -1318,37 +1452,125 @@ namespace Simulation
             return null;
         }
 
-        /// <summary>치울 그릇 하나를 들고 있는 쟁반 위에 싣습니다. 쟁반 위에 2열로 작게 쌓습니다.</summary>
+        // 그릇 쟁반을 물 쟁반보다 크게 쓰는 배율
+        private const float BusTrayScaleMultiplier = 1.4f;
+        // 그릇 쟁반 안쪽 크기(x: 폭, y: 바닥 높이, z: 길이, 쟁반 기준)
+        private readonly Dictionary<GameObject, Vector3> busTrayInner = new Dictionary<GameObject, Vector3>();
+        // 쟁반에 올리기 전 그릇 크기(쟁반 기준). 그릇 수가 바뀔 때마다 이 크기에서 다시 줄여 배치합니다.
+        private readonly Dictionary<GameObject, Vector3> trayDishOriginalScale = new Dictionary<GameObject, Vector3>();
+
+        /// <summary>치울 그릇 하나를 들고 있는 쟁반 위에 싣고, 쟁반 위 그릇 전체를 겹치지 않게 다시 배치합니다.</summary>
         private void LoadDishOnTray(HospitalityItem tray, HospitalityItem dish)
         {
             if (tray == null || dish == null || dish.isDone || dish.onTray) return;
-
-            int loaded = 0;
-            foreach (Transform child in tray.transform)
-            {
-                HospitalityItem onTray = child.GetComponent<HospitalityItem>();
-                if (onTray != null && onTray.onTray) loaded++;
-            }
 
             dish.onTray = true;
             foreach (Collider dishCollider in dish.GetComponentsInChildren<Collider>(true)) dishCollider.enabled = false;
             Transform oldCard = dish.transform.Find("HospitalityCard");
             if (oldCard != null) Destroy(oldCard.gameObject);
 
-            // 쟁반에 맞게 줄이고(가장 긴 변 0.16m), 2열 × 앞뒤로 놓고 4개 넘으면 위로 쌓습니다.
-            Bounds dishBounds = GetRendererBounds(dish.gameObject);
-            float longest = Mathf.Max(0.01f, Mathf.Max(dishBounds.size.x, dishBounds.size.z));
-            float shrink = Mathf.Min(1f, 0.16f / longest);
-
             dish.transform.SetParent(tray.transform, true);
-            dish.transform.localScale *= shrink;
-            int column = loaded % 2;
-            int row = (loaded / 2) % 2;
-            int layer = loaded / 4;
-            Vector3 local = new Vector3(column == 0 ? -0.065f : 0.065f, 0.03f + layer * 0.06f, row == 0 ? -0.09f : 0.09f);
-            Vector3 world = tray.transform.TransformPoint(local);
-            Bounds shrunk = GetRendererBounds(dish.gameObject);
-            dish.transform.position += new Vector3(world.x - shrunk.center.x, world.y - shrunk.min.y, world.z - shrunk.center.z);
+            trayDishOriginalScale[dish.gameObject] = dish.transform.localScale;
+            LayoutTrayDishes(tray);
+        }
+
+        /// <summary>
+        /// 쟁반 위 그릇을 원래 크기 그대로 칸에 하나씩 놓습니다(2026-12-01). 칸 크기는 실린 그릇 중 가장 큰 것에 맞추고,
+        /// 쟁반 안쪽에 들어가는 칸 수만큼만 보여 줍니다. 더 실린 그릇은 숨겨 두고(실린 것으로는 셈) 퇴식구에서 다시 보입니다.
+        /// 그래서 그릇이 겹치거나 줄어들지 않습니다.
+        /// </summary>
+        private void LayoutTrayDishes(HospitalityItem tray)
+        {
+            List<HospitalityItem> dishes = new List<HospitalityItem>();
+            foreach (Transform child in tray.transform)
+            {
+                HospitalityItem onTray = child.GetComponent<HospitalityItem>();
+                if (onTray != null && onTray.onTray && !onTray.isDone) dishes.Add(onTray);
+            }
+            if (dishes.Count == 0) return;
+
+            if (!busTrayInner.TryGetValue(tray.gameObject, out Vector3 inner)) inner = new Vector3(0.3f, 0.03f, 0.45f);
+
+            // 쟁반 위에는 대표만 보여 줍니다: 물병 1개, 물컵 1개, 음식은 종류별로 1개씩(최대 2종류).
+            // 나머지는 숨겨 두고(실린 것으로는 셈) 퇴식구에서 다시 보입니다.
+            List<HospitalityItem> shown = new List<HospitalityItem>();
+            List<string> foodKinds = new List<string>();
+            bool hasPitcher = false, hasCup = false;
+            foreach (HospitalityItem dish in dishes)
+            {
+                dishKindKeys.TryGetValue(dish.gameObject, out string key);
+                key = key ?? "food:" + dish.name;
+                bool show = false;
+                if (key == "pitcher") { show = !hasPitcher; hasPitcher = true; }
+                else if (key == "cup") { show = !hasCup; hasCup = true; }
+                else if (key.StartsWith("food:") && !foodKinds.Contains(key) && foodKinds.Count < 2)
+                {
+                    foodKinds.Add(key);
+                    show = true;
+                }
+                if (show) shown.Add(dish);
+                else SetDishVisible(dish.gameObject, false);
+            }
+            // 순서: 물병, 물컵, 음식
+            shown.Sort((a, b) => DishOrder(a).CompareTo(DishOrder(b)));
+            dishes = shown;
+            if (dishes.Count == 0) return;
+
+            // 원래 크기 그대로, 각자 크기만큼 2열로 차곡차곡 놓습니다(대표 물건은 모두 보입니다).
+            // 예전에는 가장 큰 물건(물병 등) 크기로 칸을 똑같이 나눠서 칸이 1~2개뿐이라 나머지가 숨겨졌습니다.
+            const float gap = 0.012f;
+            List<HospitalityItem>[] columnItems = { new List<HospitalityItem>(), new List<HospitalityItem>() };
+            float[] columnLength = new float[2];
+            Dictionary<HospitalityItem, float> depth = new Dictionary<HospitalityItem, float>();
+            int columnCount = dishes.Count >= 2 ? 2 : 1;
+
+            foreach (HospitalityItem dish in dishes)
+            {
+                dish.transform.localRotation = Quaternion.identity;
+                if (trayDishOriginalScale.TryGetValue(dish.gameObject, out Vector3 original))
+                    dish.transform.localScale = original;
+                SetDishVisible(dish.gameObject, true);
+                Vector3 localSize = tray.transform.InverseTransformVector(GetRendererBounds(dish.gameObject).size);
+                float d = Mathf.Max(0.03f, Mathf.Abs(localSize.z));
+                depth[dish] = d;
+
+                int column = columnCount == 1 || columnLength[0] <= columnLength[1] ? 0 : 1;
+                columnItems[column].Add(dish);
+                columnLength[column] += d + (columnItems[column].Count > 1 ? gap : 0f);
+            }
+
+            for (int column = 0; column < columnCount; column++)
+            {
+                float x = columnCount == 1 ? 0f : (column == 0 ? -inner.x * 0.25f : inner.x * 0.25f);
+                float z = -columnLength[column] * 0.5f;
+                foreach (HospitalityItem dish in columnItems[column])
+                {
+                    float d = depth[dish];
+                    Vector3 local = new Vector3(x, inner.y, z + d * 0.5f);
+                    z += d + gap;
+
+                    Bounds bounds = GetRendererBounds(dish.gameObject);
+                    Vector3 dishBottomLocal = tray.transform.InverseTransformPoint(
+                        new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
+                    dish.transform.localPosition += local - dishBottomLocal;
+                }
+            }
+        }
+
+        // 치울 그릇 종류(pitcher / cup / side / food:메뉴이름). 쟁반에 대표만 보여 줄 때 씁니다.
+        private readonly Dictionary<GameObject, string> dishKindKeys = new Dictionary<GameObject, string>();
+
+        private int DishOrder(HospitalityItem dish)
+        {
+            dishKindKeys.TryGetValue(dish.gameObject, out string key);
+            if (key == "pitcher") return 0;
+            if (key == "cup") return 1;
+            return 2;
+        }
+
+        private static void SetDishVisible(GameObject dish, bool visible)
+        {
+            foreach (Renderer renderer in dish.GetComponentsInChildren<Renderer>(true)) renderer.enabled = visible;
         }
 
         /// <summary>쟁반을 든 채 테이블을 터치하면 그 테이블의 치울 그릇이 모두 쟁반에 실립니다.</summary>
@@ -1365,7 +1587,7 @@ namespace Simulation
                 loaded++;
             }
 
-            if (loaded > 0) ShowHospitalityHint($"그릇 {loaded}개를 쟁반에 담았어요. 퇴식구로 가져가세요.", 1.5f);
+            if (loaded > 0) ShowHospitalityHint($"그릇 {loaded}개를 쟁반에 담았어요.\n퇴식구로 가져가세요.", 1.5f);
             return loaded > 0;
         }
 
@@ -1387,6 +1609,10 @@ namespace Simulation
                 HospitalityItem dish = loaded[i];
                 dish.isDone = true;
                 dish.onTray = false;
+                // 쟁반이 꽉 차 숨겨 두었던 그릇도 퇴식구에서는 보이게 합니다.
+                SetDishVisible(dish.gameObject, true);
+                trayDishOriginalScale.Remove(dish.gameObject);
+                dishKindKeys.Remove(dish.gameObject);
                 dish.transform.SetParent(null, true);
                 StartCoroutine(ShowReturnedDishThenRemove(dish.gameObject, i));
             }
@@ -1456,11 +1682,14 @@ namespace Simulation
 
             List<int> wipingTables = new List<int>(wipeProgress.Keys);
             UpdateMouseWiping(wipingTables);
+            UpdateBarePalmWiping(wipingTables);
 
             foreach (int tableId in wipingTables)
             {
                 HospitalityItem towel = GetHeldTowel(tableId);
                 if (towel == null) continue;
+                // 맨손으로 든 행주는 손바닥 움직임(UpdateBarePalmWiping)으로 세므로 여기서 또 세지 않습니다.
+                if (IsHeldByTrackedHand(towel)) continue;
 
                 Transform key = towel.transform;
                 Vector3 current = GetRendererBounds(towel.gameObject).center;
@@ -1477,6 +1706,97 @@ namespace Simulation
                 {
                     wipeProgress[tableId] += distance;
                 }
+            }
+        }
+
+        // 맨손을 테이블에 대고만 있어도 이 시간(초)이면 다 닦입니다.
+        private const float BarePalmWipeSeconds = 3f;
+
+        // 맨손 닦기: 손마다 직전 프레임 손바닥 위치
+        private readonly Vector3[] lastPalmWipe = new Vector3[2];
+        private readonly bool[] hasLastPalmWipe = new bool[2];
+
+        private bool IsHeldByTrackedHand(HospitalityItem item)
+        {
+            if (item == null) return false;
+            if (rightHandFood.foodObj == item.gameObject && HandTrackingBridge.TryGet(false, out _, out _)) return true;
+            if (leftHandFood.foodObj == item.gameObject && HandTrackingBridge.TryGet(true, out _, out _)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 맨손 닦기(2026-12-01): 손바닥을 펴고(주먹·핀치 아님) 닦을 테이블 위에서 밀면 손이 움직인 거리만큼 닦입니다.
+        /// 판정은 넉넉하게: 상판 가장자리 밖 15cm, 상판 위 20cm ~ 아래 30cm(손이 상판을 뚫고 내려가도) 안이면 셉니다.
+        /// 그 테이블 행주를 아직 안 들었고 그 손이 비어 있으면 행주를 그 손바닥 밑으로 가져옵니다(행주 없이도 닦기는 셉니다).
+        /// </summary>
+        private void UpdateBarePalmWiping(List<int> wipingTables)
+        {
+            for (int hand = 0; hand < 2; hand++)
+            {
+                bool isLeft = hand == 0;
+                // 손 모양(펼침·주먹·핀치)과 상관없이, 맨손이 테이블에 닿아 있기만 하면 닦습니다.
+                if (!HandTrackingBridge.TryGet(isLeft, out _, out _))
+                {
+                    hasLastPalmWipe[hand] = false;
+                    continue;
+                }
+
+                Transform handAnchor = FindHandAnchor(isLeft);
+                Vector3 palm;
+                if (TryGetPinchPoint(isLeft, out Vector3 pinchPoint, out Vector3 wristPoint))
+                    palm = Vector3.Lerp(wristPoint, pinchPoint, 0.45f);
+                else if (handAnchor != null)
+                    palm = handAnchor.position;
+                else
+                {
+                    hasLastPalmWipe[hand] = false;
+                    continue;
+                }
+
+                int wipeTable = -1;
+                foreach (int tableId in wipingTables)
+                {
+                    Vector3 top = GetTableCenterTop(tableId);
+                    float surface = GetTableTopSurfaceY(tableId, top.y);
+                    Vector2 flat = new Vector2(palm.x - top.x, palm.z - top.z);
+                    float height = palm.y - surface;
+                    if (flat.magnitude <= GetTableTopRadius(tableId) + 0.15f && height <= 0.2f && height >= -0.3f)
+                    {
+                        wipeTable = tableId;
+                        break;
+                    }
+                }
+
+                if (wipeTable < 0)
+                {
+                    hasLastPalmWipe[hand] = false;
+                    continue;
+                }
+
+                // 행주를 안 들었으면 이 손바닥 밑으로 가져옵니다.
+                HeldFoodSlot slot = isLeft ? leftHandFood : rightHandFood;
+                if (!slot.isHolding && GetHeldTowel(wipeTable) == null)
+                {
+                    foreach (HospitalityItem towel in FindObjectsByType<HospitalityItem>(FindObjectsSortMode.None))
+                    {
+                        if (towel == null || towel.kind != HospitalityItem.Kind.Towel || towel.tableId != wipeTable ||
+                            towel.isHeld || towel.isDone) continue;
+                        PickupHospitalityItem(towel, handAnchor);
+                        break;
+                    }
+                }
+
+                // 터치하고 있는 동안 계속 닦입니다(가만히 대고 있어도 BarePalmWipeSeconds 면 끝). 문지르면 그만큼 더 빨리 끝납니다.
+                wipeProgress[wipeTable] += tableWipeDistance / BarePalmWipeSeconds * Time.deltaTime;
+                if (hasLastPalmWipe[hand])
+                {
+                    Vector2 move = new Vector2(palm.x - lastPalmWipe[hand].x, palm.z - lastPalmWipe[hand].z);
+                    float distance = move.magnitude;
+                    // 아주 작은 떨림과 순간 이동(추적 끊김)은 빼고 셉니다.
+                    if (distance > 0.0003f && distance < 0.3f) wipeProgress[wipeTable] += distance;
+                }
+                lastPalmWipe[hand] = palm;
+                hasLastPalmWipe[hand] = true;
             }
         }
 
@@ -1547,7 +1867,8 @@ namespace Simulation
             float radius = GetTableTopRadius(tableId);
             Vector2 flat = new Vector2(handPosition.x - top.x, handPosition.z - top.z);
             float height = handPosition.y - top.y;
-            return flat.magnitude <= radius && height >= -0.05f && height <= 0.3f;
+            // 맨손은 상판을 그대로 뚫고 내려갈 수 있어 아래쪽 여유를 넉넉히 둡니다.
+            return flat.magnitude <= radius + 0.05f && height >= -0.25f && height <= 0.3f;
         }
 
         // ───────────────────────── 집기 · 내려놓기 공통 ─────────────────────────
@@ -1563,16 +1884,32 @@ namespace Simulation
                 HospitalityItem tray = GetHeldBusTray();
                 if (tray != null)
                 {
-                    LoadDishOnTray(tray, item);
-                    ShowHospitalityHint("쟁반에 그릇을 담았어요.", 1f);
+                    // 그릇 하나를 눌러도 그 테이블 그릇이 한 번에 모두 담깁니다(2026-12-01).
+                    if (!LoadTableDishesOnTray(item.tableId))
+                    {
+                        LoadDishOnTray(tray, item);
+                        ShowHospitalityHint("쟁반에 그릇을 담았어요.", 1f);
+                    }
                     return;
                 }
+            }
+
+            // 그릇 쟁반·물 세트(쟁반 위 물병과 컵)는 한 손에 붙이지 않고 양손으로 들어 몸 앞에 수평으로 받쳐 듭니다.
+            if (item.kind == HospitalityItem.Kind.BusTray)
+            {
+                PickupWithBothHands(item, "쟁반을 양손으로 들었어요.\n테이블을 터치하면 그릇이 한 번에 담겨요.");
+                return;
+            }
+            if (item.kind == HospitalityItem.Kind.WaterSet)
+            {
+                PickupWithBothHands(item, $"{WaterSetLabel}을 양손으로 들었어요.\n{item.tableId}번 테이블에 놓거나 카트에 실어 주세요.");
+                return;
             }
 
             HeldFoodSlot slot = ResolveFreeHandSlot(handOrigin);
             if (slot == null)
             {
-                ShowHospitalityHint("양손이 가득 찼어요. 먼저 내려놓아 주세요.", 1.5f);
+                ShowHospitalityHint("양손이 가득 찼어요.\n하나를 내려놓아 주세요.", 1.5f);
                 return;
             }
 
@@ -1613,6 +1950,171 @@ namespace Simulation
             if (hint != null) ShowHospitalityHint(hint, 1.5f);
         }
 
+        /// <summary>양손으로 들고 있는 물건(그릇 쟁반·물 세트)입니다. 두 손 슬롯이 같은 물건을 가리킵니다.</summary>
+        private HospitalityItem GetHeldTwoHandItem()
+        {
+            if (rightHandFood.foodObj == null || rightHandFood.foodObj != leftHandFood.foodObj) return null;
+            return GetHeldHospitalityItem(rightHandFood);
+        }
+
+        /// <summary>물건을 들고 있는 손 슬롯을 모두 비웁니다(양손으로 든 물건도 두 손 다).</summary>
+        private void ReleaseAllSlotsFor(HospitalityItem item)
+        {
+            if (item == null) return;
+            foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
+            {
+                if (slot.foodObj == item.gameObject) ReleaseHospitalitySlot(slot);
+            }
+        }
+
+        /// <summary>쟁반 같은 물건을 양손으로 듭니다. 두 손이 모두 비어 있어야 합니다.</summary>
+        private void PickupWithBothHands(HospitalityItem item, string hint)
+        {
+            if (rightHandFood.isHolding || leftHandFood.isHolding)
+            {
+                ShowHospitalityHint("양손으로 들어야 해요.\n손에 든 것을 먼저 내려놓아 주세요.", 1.5f);
+                return;
+            }
+
+            Transform card = item.transform.Find("HospitalityCard");
+            if (card != null) Destroy(card.gameObject);
+
+            foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
+            {
+                slot.orderTableId = -1;
+                slot.unit = null;
+                slot.foodObj = item.gameObject;
+                slot.isHolding = true;
+                slot.isServed = true;
+            }
+            item.isHeld = true;
+
+            foreach (Rigidbody body in item.GetComponentsInChildren<Rigidbody>(true))
+            {
+                body.useGravity = false;
+                body.isKinematic = true;
+            }
+
+            // 한 손 앵커에 붙이지 않고, 매 프레임 두 손 사이(또는 몸 앞)에 수평으로 맞춥니다.
+            item.transform.SetParent(null, true);
+            UpdateTwoHandTrayPose(item);
+
+            ShowHospitalityHint(hint, 1.5f);
+        }
+
+        /// <summary>
+        /// 양손으로 든 쟁반 위치: 두 컨트롤러(손)가 추적되면 그 가운데에, 아니면(PC) 카메라 앞 허리 높이에 둡니다.
+        /// 쟁반은 항상 수평을 유지하고, 두 손을 잇는 방향에 맞춰 돌아갑니다.
+        /// </summary>
+        private void UpdateTwoHandTrayPose(HospitalityItem tray)
+        {
+            if (tray == null) return;
+
+            Camera cam = Camera.main;
+            Vector3 headPos = cam != null ? cam.transform.position : transform.position;
+            Vector3 viewForward = cam != null ? cam.transform.forward : transform.forward;
+            viewForward.y = 0f;
+            if (viewForward.sqrMagnitude < 0.0001f) viewForward = Vector3.forward;
+            viewForward.Normalize();
+
+            GameObject leftController = GameObject.Find("LeftControllerAnchor");
+            GameObject rightController = GameObject.Find("RightControllerAnchor");
+
+            Vector3 position;
+            Vector3 forward = viewForward;
+            bool useHands = false;
+            // 두 손 높이 차이만큼 좌우로 기웁니다(한쪽 손을 내리면 그쪽으로 기울어짐).
+            float roll = 0f;
+            if (leftController != null && rightController != null)
+            {
+                Vector3 l = leftController.transform.position;
+                Vector3 r = rightController.transform.position;
+                Vector3 mid = (l + r) * 0.5f;
+                float span = Vector3.Distance(l, r);
+                // 추적이 안 되면 두 앵커가 한 점에 겹치거나 머리에서 멀리 떨어져 있습니다.
+                useHands = span > 0.12f && span < 1f && Vector3.Distance(mid, headPos) < 1.2f && mid.y < headPos.y;
+                if (useHands)
+                {
+                    Vector3 across = r - l;
+                    across.y = 0f;
+                    if (across.sqrMagnitude > 0.0001f)
+                    {
+                        Vector3 handsForward = Vector3.Cross(across.normalized, Vector3.up);
+                        if (Vector3.Dot(handsForward, viewForward) < 0f) handsForward = -handsForward;
+                        forward = handsForward;
+                    }
+                    // 손바닥 위에 얹히도록 손 가운데보다 살짝 앞·위에 둡니다.
+                    position = mid + forward * 0.08f + Vector3.up * 0.02f;
+                    float flatSpan = new Vector2(r.x - l.x, r.z - l.z).magnitude;
+                    roll = Mathf.Atan2(r.y - l.y, Mathf.Max(0.01f, flatSpan)) * Mathf.Rad2Deg;
+                }
+                else
+                {
+                    position = Vector3.zero;
+                }
+            }
+            else
+            {
+                position = Vector3.zero;
+            }
+
+            if (!useHands)
+            {
+                position = headPos + viewForward * 0.45f + Vector3.down * 0.5f;
+            }
+
+            Quaternion rotation = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0f, 0f, roll);
+            // 물 세트·그릇 쟁반은 앞뒤로 긴 쟁반이라, 들 때는 90도 돌려 좌우로 길게(가로로) 듭니다.
+            if (tray.kind == HospitalityItem.Kind.WaterSet || tray.kind == HospitalityItem.Kind.BusTray)
+                rotation *= Quaternion.Euler(0f, 90f, 0f);
+            tray.transform.SetPositionAndRotation(position, rotation);
+
+            // 물 세트를 너무 기울이면(두 손 높이 차이) 쏟아집니다.
+            if (tray.kind != HospitalityItem.Kind.WaterSet) return;
+            twoHandTiltTime = Mathf.Abs(roll) > TwoHandSpillAngle ? twoHandTiltTime + Time.deltaTime : 0f;
+            if (twoHandTiltTime >= SpillHoldSeconds)
+            {
+                twoHandTiltTime = 0f;
+                SpillHeldWaterSet(tray);
+            }
+        }
+
+        // 양손으로 든 물 세트가 이 각도(도) 넘게 좌우로 기운 채 SpillHoldSeconds 가 지나면 쏟아집니다.
+        private const float TwoHandSpillAngle = 30f;
+        private float twoHandTiltTime;
+
+        /// <summary>
+        /// 들고 가던 물 세트를 쏟았습니다. 감점하고, 같은 테이블 물 세트를 준비대에 새로 놓습니다(2026-12-01).
+        /// </summary>
+        private void SpillHeldWaterSet(HospitalityItem water)
+        {
+            int tableId = water.tableId;
+            int cups = 0;
+            foreach (Transform child in water.transform)
+            {
+                if (child.name == "WaterCup") cups++;
+            }
+
+            ReleaseAllSlotsFor(water);
+            water.isDone = true;
+            if (waitingWaterSets.TryGetValue(tableId, out HospitalityItem waiting) && waiting == water)
+                waitingWaterSets.Remove(tableId);
+            Destroy(water.gameObject);
+
+            hospitalitySpillCount++;
+            ServiceEvaluator.AddPenalty("Spill", 5, $"{tableId}번 테이블 물을 쏟았습니다.");
+            XRControllerInputBootstrap.SendHaptic(true, 0.8f, 0.2f);
+            XRControllerInputBootstrap.SendHaptic(false, 0.8f, 0.2f);
+            ShowHospitalityHint($"{WaterSetLabel}을 쏟았어요!\n준비대에서 {tableId}번 테이블 물을 다시 가져가세요.", 2.5f);
+
+            // 손님이 아직 앉아 있고 물을 못 받았으면 새 세트를 놓습니다.
+            if (restaurantTables.TryGetValue(tableId, out RestaurantTable table) && table != null && table.IsOccupied &&
+                !waterServedTables.Contains(tableId))
+            {
+                waitingWaterSets[tableId] = SpawnWaterSetAtStation(tableId, Mathf.Max(1, cups));
+            }
+        }
+
         /// <summary>손에 든 응대 물건을 해당 테이블에 내려놓습니다. 처리했으면 true 입니다.</summary>
         private bool TryDeliverHospitalityToTable(HeldFoodSlot slot, int tableId)
         {
@@ -1627,13 +2129,14 @@ namespace Simulation
             if (item.tableId != tableId)
             {
                 string what = item.kind == HospitalityItem.Kind.WaterSet ? WaterSetLabel : "카드";
-                ShowHospitalityHint($"잘못된 테이블이에요. {what}은 {item.tableId}번 테이블이에요.", 1.5f);
+                ShowHospitalityHint($"잘못된 테이블이에요.\n{what}은 {item.tableId}번 테이블이에요.", 1.5f);
                 return true;
             }
 
             if (item.kind == HospitalityItem.Kind.WaterSet)
             {
-                ReleaseHospitalitySlot(slot);
+                // 양손으로 들고 있었으므로 두 손을 모두 비웁니다.
+                ReleaseAllSlotsFor(item);
                 PlaceWaterSetOnTable(item, tableId);
                 item.isDone = true;
                 Destroy(item.gameObject);
@@ -1783,10 +2286,16 @@ namespace Simulation
 
             UpdateHospitalityRayInput();
 
+            HospitalityItem twoHandItem = GetHeldTwoHandItem();
+            if (twoHandItem != null) UpdateTwoHandTrayPose(twoHandItem);
+            UpdateHandDishReturnTouch();
+
             foreach (HeldFoodSlot slot in new[] { rightHandFood, leftHandFood })
             {
                 HospitalityItem item = GetHeldHospitalityItem(slot);
                 if (item == null) continue;
+                // 양손 쟁반은 두 손 슬롯이 같은 물건이라 한 번만 처리합니다.
+                if (slot == leftHandFood && rightHandFood.foodObj == slot.foodObj) continue;
 
                 if (item.kind == HospitalityItem.Kind.DirtyDish)
                 {
@@ -2056,6 +2565,35 @@ namespace Simulation
             return transform.position;
         }
 
+        /// <summary>
+        /// 테이블 상판 윗면의 실제 높이입니다. 의자·UI·손에 든 물건을 빼고, 위에서 봤을 때 가장 넓은 메시(상판)의 윗면을 씁니다.
+        /// 찾지 못하면 fallback 을 돌려줍니다.
+        /// </summary>
+        private float GetTableTopSurfaceY(int tableId, float fallback)
+        {
+            if (!restaurantTables.TryGetValue(tableId, out RestaurantTable table) || table == null) return fallback;
+
+            float bestArea = 0f;
+            float top = fallback;
+            foreach (Renderer renderer in table.GetComponentsInChildren<Renderer>(false))
+            {
+                if (renderer.GetComponentInParent<Canvas>() != null ||
+                    IsUnderChair(renderer.transform, table.transform) ||
+                    IsHeldFoodRenderer(renderer)) continue;
+
+                Bounds bounds = renderer.bounds;
+                // 테이블 위에 놓인 접시·컵처럼 작은 것은 빼고, 상판 높이 근처(±0.25m)만 봅니다.
+                if (Mathf.Abs(bounds.max.y - fallback) > 0.25f) continue;
+                float area = bounds.size.x * bounds.size.z;
+                if (area > bestArea)
+                {
+                    bestArea = area;
+                    top = bounds.max.y;
+                }
+            }
+            return top;
+        }
+
         /// <summary>테이블 윗면 반경(접시 자리 퍼진 정도 + 여유)입니다.</summary>
         private float GetTableTopRadius(int tableId)
         {
@@ -2124,11 +2662,33 @@ namespace Simulation
                              "SimulationRunner 의 waterStationPoint / dishReturnPoint 를 지정해 주세요.");
         }
 
+        /// <summary>켜져 있는 렌더러만으로 잰 영역입니다. 없으면 GetRendererBounds 와 같습니다.</summary>
+        private Bounds GetVisibleRendererBounds(GameObject target)
+        {
+            bool found = false;
+            Bounds bounds = new Bounds(target.transform.position, Vector3.zero);
+            foreach (Renderer renderer in target.GetComponentsInChildren<Renderer>(false))
+            {
+                if (!renderer.enabled) continue;
+                if (!found)
+                {
+                    bounds = renderer.bounds;
+                    found = true;
+                }
+                else
+                {
+                    bounds.Encapsulate(renderer.bounds);
+                }
+            }
+            return found ? bounds : GetRendererBounds(target);
+        }
+
         /// <summary>물건 바닥이 지정 위치 높이에 닿도록 놓습니다.</summary>
         private void PlaceOnSurface(GameObject target, Vector3 surfacePosition)
         {
             target.transform.position = surfacePosition;
-            Bounds bounds = GetRendererBounds(target);
+            // 꺼 둔 자식(빈 컵의 'Water' 등)은 bounds 가 엉뚱한 자리로 잡혀 물건이 떠 보일 수 있어 보이는 것만 셉니다.
+            Bounds bounds = GetVisibleRendererBounds(target);
             target.transform.position += new Vector3(
                 surfacePosition.x - bounds.center.x,
                 surfacePosition.y - bounds.min.y + 0.002f,

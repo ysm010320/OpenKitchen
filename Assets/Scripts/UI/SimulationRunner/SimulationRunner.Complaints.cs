@@ -443,10 +443,8 @@ namespace Simulation
                 guest != null && guest.currentTableId == tableId);
             if (tableGuests.Count == 0) yield break;
 
-            CreateGuestSubtitleUI(failedGuest.transform);
-            ShowGuestSubtitle("손님: 아 늦게 나오네 그냥 갈께요");
-            yield return new WaitForSeconds(GuestFarewellLineDuration);
-            HideGuestSubtitle();
+            // 나가기 전에 직원을 불러 혼내고, 직원이 사과하면 나갑니다.
+            yield return StartCoroutine(RunDelayScoldScene(tableId, tableGuests, failedGuest));
 
             tableOrders.TryGetValue(tableId, out TableOrderData order);
 

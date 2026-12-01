@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Simulation.HospitalityPropSet
   waterGlassPrefab: {fileID: 565817832243829335, guid: 76338a028897ef745aefc3d54e27f84e, type: 3}
   waterGlassScale: 1
+  waterPitcherPrefab: {fileID: 7383235360526039323, guid: d86f48a5239935a41ad9428b86e9754f, type: 3}
   trayPrefab: {fileID: 4932483262190992469, guid: d995ae8f818d76642894930906dfa24c, type: 3}
   trayScale: 1
   towelPrefab: {fileID: 0}

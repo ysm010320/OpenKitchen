@@ -18,8 +18,9 @@ namespace Simulation
     public partial class SimulationRunner
     {
         [Header("쟁반 서빙")]
-        [Tooltip("켜면 완성 음식을 두 손으로 드는 쟁반에 담아 서빙합니다. 끄면 기존 한 손 서빙 방식입니다.")]
-        public bool useServingTray = true;
+        // 2026-12-01: 음식 쟁반은 쓰지 않습니다. 여러 개를 한 번에 나를 때는 바퀴 달린 서빙 카트(SimulationRunner.ServingCart.cs)를 씁니다.
+        [Tooltip("(사용 안 함) 음식 쟁반 서빙. 여러 개를 한 번에 나를 때는 서빙 카트를 씁니다.")]
+        public bool useServingTray = false;
 
         [Tooltip("비워 두면 주방 완성 접시 옆에 자동으로 놓습니다. 위치를 직접 지정하려면 연결하세요.")]
         public Transform trayStationOverride;
@@ -57,6 +58,7 @@ namespace Simulation
             {
                 servingTray.gameObject.SetActive(true);
             }
+
         }
 
         private bool TryCreateServingTray()
@@ -314,7 +316,8 @@ namespace Simulation
 
             FoodOrderUnit unit = item.unit;
             ServiceEvaluator.AddPenalty("Spill", 5, $"{item.tableId}번 테이블 {unit.menuName}을(를) 쏟았습니다.");
-            ShowTrayHint($"{unit.menuName}을(를) 쏟았습니다! 다시 조리합니다.");
+            hospitalitySpillCount++;
+            ShowTrayHint($"{unit.menuName}을(를) 쏟았습니다!\n다시 조리합니다.");
 
             if (!tableOrders.TryGetValue(item.tableId, out TableOrderData order))
             {

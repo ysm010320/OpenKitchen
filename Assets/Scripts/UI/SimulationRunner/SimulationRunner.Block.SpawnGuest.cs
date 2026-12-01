@@ -144,38 +144,8 @@ namespace Simulation
                     currentTeamGuests[0].transform
                 );
 
-                ShowSubtitle(
-                    "주방장: 어서 오세요. 몇 분이신가요?\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideSubtitle();
-
-                ShowGuestSubtitle(
-                    $"손님: {cmd.count}명이에요.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
+                // 예전 블록의 인원 확인 대화(주방장/손님 클릭 대사)는 지웠습니다.
                 HideGuestSubtitle();
-
-                ShowSubtitle(
-                    $"주방장: 네, {cmd.count}분 자리 준비해 드리겠습니다.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideSubtitle();
             }
         }
     }

@@ -30,6 +30,10 @@ namespace Simulation
         // 식사가 끝난 요리의 가격만 합산합니다.
         private int resultActualRevenue;
         private int resultPlannedGuestCount;
+        // 운영시간(초). 0이면 제한 없음. 예상 손님 수를 실제 플레이한 시간만큼 나눌 때 씁니다.
+        private float resultOperatingSeconds;
+        // 주문에 쓰인 메뉴 목록(손님은 이 중 하나를 무작위로 고름)
+        private string[] resultMenuOptions;
         private int resultPlannedTeamCount;
         private int resultArrivedTeamCount;
         private int resultArrivedGuestCount;
@@ -53,6 +57,8 @@ namespace Simulation
             resultExpectedRevenue = 0;
             resultActualRevenue = 0;
             resultPlannedGuestCount = 0;
+            resultOperatingSeconds = 0f;
+            resultMenuOptions = null;
             resultPlannedTeamCount = 0;
             resultArrivedTeamCount = 0;
             resultArrivedGuestCount = 0;
@@ -195,6 +201,62 @@ namespace Simulation
             return Mathf.Max(0, entry?.price ?? 0);
         }
 
+        /// <summary>
+        /// 예상 매출(2026-12-01): 플레이 시간 동안 올 것으로 산정된 손님 수 × 손님 1명당 평균 메뉴 가격.
+        /// - 손님 수는 위자드의 시간대·인구 계산으로 정한 예정 손님 수입니다. 운영시간을 다 채우기 전에 끝냈으면
+        ///   실제 플레이한 시간 비율만큼만 셉니다.
+        /// - 손님은 한 명당 메뉴 하나를 무작위로 고르므로, 주문에 쓰인 메뉴 가격의 평균을 씁니다.
+        /// 예정 손님 수나 가격을 알 수 없으면 예전처럼 받은 주문 가격의 합을 씁니다.
+        /// </summary>
+        private int ComputeExpectedRevenueFromPlayTime(float playSeconds, out int expectedGuests)
+        {
+            expectedGuests = resultPlannedGuestCount;
+            if (resultOperatingSeconds > 0f && !resultEndedByTimeLimit && playSeconds < resultOperatingSeconds)
+            {
+                expectedGuests = Mathf.RoundToInt(resultPlannedGuestCount * Mathf.Clamp01(playSeconds / resultOperatingSeconds));
+            }
+
+            float averagePrice = 0f;
+            int priced = 0;
+            if (resultMenuOptions != null)
+            {
+                foreach (string option in resultMenuOptions)
+                {
+                    if (string.IsNullOrWhiteSpace(option)) continue;
+                    int price = GetSavedMenuPrice(option.Trim());
+                    if (price <= 0) price = GetSavedMenuPrice(SimulationFoodMenus.Normalize(option));
+                    if (price <= 0) continue;
+                    averagePrice += price;
+                    priced++;
+                }
+            }
+            // 주문 블록이 아직 안 돌았으면(주문 전에 끝남) 받은 주문의 평균 가격, 그것도 없으면 메뉴판 전체 평균을 씁니다.
+            if (priced > 0) averagePrice /= priced;
+            else if (resultTotalOrders > 0) averagePrice = resultExpectedRevenue / (float)resultTotalOrders;
+            else averagePrice = GetSavedMenuAveragePrice();
+
+            if (expectedGuests <= 0 || averagePrice <= 0f) return resultExpectedRevenue;
+            // 받은 주문이 예상보다 많았다면(손님이 더 옴) 받은 주문 합계보다 작게 잡지 않습니다.
+            return Mathf.Max(Mathf.RoundToInt(expectedGuests * averagePrice), resultExpectedRevenue);
+        }
+
+        private static float GetSavedMenuAveragePrice()
+        {
+            string json = PlayerPrefs.GetString(BlockEditorRestaurantProfile.MenuCatalogKey, string.Empty);
+            if (string.IsNullOrWhiteSpace(json)) return 0f;
+            ResultMenuCatalog catalog = JsonUtility.FromJson<ResultMenuCatalog>(json);
+            if (catalog?.items == null) return 0f;
+            float sum = 0f;
+            int count = 0;
+            foreach (ResultMenuEntry entry in catalog.items)
+            {
+                if (entry == null || entry.price <= 0) continue;
+                sum += entry.price;
+                count++;
+            }
+            return count > 0 ? sum / count : 0f;
+        }
+
         private void SaveSimulationResultReport()
         {
             // 종료 시점에 아직 조리·서빙·식사 중인 주문도 예상 매출에 남깁니다.
@@ -203,6 +265,9 @@ namespace Simulation
                 RecordOrderResult(order, false);
 
             CountWaitingQueuedGuests(out int waitingTeams, out int waitingGuests);
+
+            float playSeconds = simulationStartTime >= 0f ? Mathf.Max(0f, Time.time - simulationStartTime) : 0f;
+            int expectedRevenue = ComputeExpectedRevenueFromPlayTime(playSeconds, out int expectedGuests);
 
             SimulationResultReport report = new SimulationResultReport
             {
@@ -217,7 +282,8 @@ namespace Simulation
                 totalOrders = resultTotalOrders,
                 completedOrders = resultCompletedOrders,
                 failedOrders = resultFailedOrders,
-                expectedRevenue = resultExpectedRevenue,
+                expectedRevenue = expectedRevenue,
+                expectedGuestCount = expectedGuests,
                 actualRevenue = resultActualRevenue,
                 plannedGuestCount = resultPlannedGuestCount,
                 plannedTeamCount = resultPlannedTeamCount,
@@ -228,9 +294,7 @@ namespace Simulation
                 lostGuestCount = resultLostGuestCount + waitingGuests,
                 endedByTimeLimit = resultEndedByTimeLimit,
                 timeSlotLabel = ReadSelectedTimeSlotLabel(),
-                playSeconds = simulationStartTime >= 0f
-                    ? Mathf.Max(0f, Time.time - simulationStartTime)
-                    : 0f,
+                playSeconds = playSeconds,
                 resolvedComplaints = resolvedComplaintCount,
                 failedComplaints = failedComplaintCount,
                 failureMessages = new List<string>(missionFailureMessages),

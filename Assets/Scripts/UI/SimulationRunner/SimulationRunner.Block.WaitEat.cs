@@ -38,24 +38,13 @@ namespace Simulation
             CommandData cmd
         )
         {
-            ShowGuestSubtitle(
-                "손님: 맛있게 먹겠습니다."
-            );
-
+            // 예전 블록의 식사 대화는 지웠습니다.
             yield return new WaitForSeconds(
                 Mathf.Max(1, cmd.count)
             );
 
             foreach (TableOrderData order in tableOrders.Values)
                 RecordOrderResult(order, !order.incidentFailed);
-
-            ShowGuestSubtitle(
-                "손님: 감사합니다! 잘 먹었습니다."
-            );
-
-            yield return StartCoroutine(
-                WaitDialogueAdvance(true)
-            );
 
             HideGuestSubtitle();
 

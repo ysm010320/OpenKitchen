@@ -31,6 +31,9 @@ namespace Simulation
             // 응대 체험: 손에 든 물·기본찬/카드를 내려놓거나 닦기 진행을 셉니다(SimulationRunner.Hospitality.cs).
             HandleHospitalityTableTouch(tableId);
 
+            // 서빙 카트를 가까이 두고 테이블을 터치하면 카트에 실린 그 테이블 음식·물이 한 번에 놓입니다(SimulationRunner.ServingCart.cs).
+            TryServeCartAtTable(tableId, false);
+
             // 주문에 연결된 요리를 들고 있는 손부터 확인합니다.
             // 양손에 서로 다른 테이블 주문이 있을 수 있으므로 맞는 손만 서빙합니다.
             bool matched = false;

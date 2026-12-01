@@ -28,6 +28,8 @@ namespace Simulation
         public int expectedRevenue;
         public int actualRevenue;
         public int plannedGuestCount;
+        // 예상 매출을 셈한 손님 수(플레이 시간 기준 예정 손님 수)
+        public int expectedGuestCount;
         public int plannedTeamCount;
         public int arrivedTeamCount;
         public int arrivedGuestCount;
@@ -48,6 +50,15 @@ namespace Simulation
         public int seatingOversizedCount;   // 더 알맞은 빈 테이블이 있는데 큰 테이블로 안내한 횟수
         public int seatingMissedCount;      // 맞이하지 않았거나 자리를 고르지 않아 손님이 알아서 앉은 팀 수
         public List<string> seatingMistakes = new List<string>();
+
+        // 기본 서비스 점수(결과 보고서 마지막 '기본 서비스' 페이지)
+        public int waterOnTimeCount;        // 제한시간 안에 물·기본 세팅을 놓은 테이블 수
+        public int waterLateCount;          // 늦게 놓았거나 못 놓은 테이블 수
+        public int spillCount;              // 쟁반을 기울여 음식을 쏟은 횟수
+        public int checkoutCount;           // 계산을 받아야 했던 테이블 수
+        public int checkoutPromptCount;     // 손님을 기다리게 하지 않고 바로 계산한 테이블 수
+        public int clearingCount;           // 치워야 했던 테이블 수
+        public int clearingOnTimeCount;     // 제한시간 안에 치우고 닦은 테이블 수
     }
 
     public static class SimulationResultStore

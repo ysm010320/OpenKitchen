@@ -21,17 +21,8 @@ namespace Simulation
             CommandData cmd
         )
         {
-            ShowSubtitle(
-                "주방장: 주문하신 메뉴를 조리 중입니다. " +
-                "잠시만 기다려 주세요.\n" +
-                "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-            );
-
-            yield return StartCoroutine(
-                WaitDialogueAdvance(true)
-            );
-
-            HideSubtitle();
+            // 예전 블록의 조리 시작 대화는 지웠습니다.
+            yield break;
         }
 
         /// <summary>
@@ -52,12 +43,6 @@ namespace Simulation
 
             loadingFill.rectTransform.anchorMax =
                 new Vector2(0, 1);
-
-            ShowSubtitle(
-                "주방장: 요리 중입니다... 조리대로 이동하세요.\n" +
-                "<size=30>[이동: WASD, 컨트롤러 / " +
-                "회전: 우클릭 드래그,고개 회전]</size>"
-            );
 
             SetPlayerInteractive(true);
 
@@ -178,29 +163,11 @@ namespace Simulation
             rightHandFood.isHolding = true;
             rightHandFood.isServed = false;
 
-            ShowSubtitle(
-                "주방장: 음식이 준비되었습니다!\n" +
-                "<size=30>손님이 있는 테이블로 " +
-                "다가가 터치하세요.</size>"
-            );
-
             while (!rightHandFood.isServed)
             {
                 yield return null;
             }
 
-            HideSubtitle();
-
-            ShowGuestSubtitle(
-                "손님: 감사합니다!\n" +
-                "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!!)</size>"
-            );
-
-            yield return StartCoroutine(
-                WaitDialogueAdvance(true)
-            );
-
-            HideGuestSubtitle();
             SetPlayerInteractive(true);
         }
 

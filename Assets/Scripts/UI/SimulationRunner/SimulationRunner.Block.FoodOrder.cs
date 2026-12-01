@@ -31,27 +31,8 @@ namespace Simulation
             isFirstFood = true;
             hasOrderedFood = false;
 
-            ShowSubtitle(
-                "주방장: 주문 도와드릴까요?\n" +
-                "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-            );
-
-            yield return StartCoroutine(
-                WaitDialogueAdvance(true)
-            );
-
-            HideSubtitle();
-
-            ShowGuestSubtitle(
-                $"손님: 네, {selectedFoodCount}가지 주문할게요.\n" +
-                "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-            );
-
-            yield return StartCoroutine(
-                WaitDialogueAdvance(true)
-            );
-
-            HideGuestSubtitle();
+            // 예전 블록의 주문 시작 대화는 지웠습니다.
+            yield break;
         }
 
         /// <summary>
@@ -76,56 +57,10 @@ namespace Simulation
                 isFirstFood = true;
             }
 
-            if (isFirstFood)
-            {
-                ShowGuestSubtitle(
-                    $"손님: {foodName} 하나 주세요.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideGuestSubtitle();
-
-                ShowSubtitle(
-                    "주방장: 네, 알겠습니다.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideSubtitle();
-
-                isFirstFood = false;
-            }
-            else
-            {
-                ShowGuestSubtitle(
-                    $"손님: 그리고 {foodName}도 주세요.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideGuestSubtitle();
-
-                ShowSubtitle(
-                    $"주방장: 네, {foodName}도 함께 준비해 드리겠습니다.\n" +
-                    "<size=30>(좌클릭 또는 컨트롤러 버튼을 누르세요!)</size>"
-                );
-
-                yield return StartCoroutine(
-                    WaitDialogueAdvance(true)
-                );
-
-                HideSubtitle();
-            }
+            // 예전 블록의 주문 대화는 지웠습니다.
+            Debug.Log($"[OrderFood] {foodName} 주문");
+            isFirstFood = false;
+            yield break;
         }
     }
 }

@@ -18,14 +18,28 @@ namespace Simulation
         {
             "잘 먹었습니다!",
             "오 맛있었어요!",
-            "담에 또 올께요!"
+            "다음에 또 올게요!"
         };
         private const float GuestFarewellLineDuration = 1.6f;
         private static readonly string[] DelayDialogueLines =
         {
-            "오래걸리네..",
-            "늦게 나오나봐.."
+            "오래 걸리네..",
+            "늦게 나오나 봐..",
+            "아, 언제 나와.."
         };
+        // 지연 대사는 테이블당 최대 이 인원까지만 말합니다.
+        private const int DelayDialogueMaxSpeakers = 2;
+        // 두 번째 손님은 첫 손님 말이 끝날 즈음 이어서 말합니다.
+        private const float DelayDialogueStagger = 1.2f;
+        private static readonly string[] ScoldLines =
+        {
+            "아니, 왜 이렇게 늦게 나와요?",
+            "바쁜데 제 시간 책임져 주실 거예요?"
+        };
+        private const float ScoldLineDuration = 2.4f;
+        // 직원이 테이블로 오기를 기다리는 최대 시간(초). 넘으면 그 자리에서 혼냅니다.
+        private const float ScoldCallWaitSeconds = 8f;
+        private const float ScoldApproachDistance = 2.2f;
         private const float DelayDialogueDuration = 2f;
         private const float DelayGraceSeconds = 10f;
         // 일반(돌발상황 미선정) 손님의 퇴장 기준 = 위자드에서 설정한 돌발상황 제한시간 + 이 값.
@@ -710,13 +724,15 @@ namespace Simulation
                 if (isDelayed && !order.delayDialogueShown)
                 {
                     order.delayDialogueShown = true;
-                    TestGuest delayedGuest = activeGuests.Find(guest =>
+                    List<TestGuest> delayedGuests = activeGuests.FindAll(guest =>
                         guest != null && guest.currentTableId == order.tableId);
-                    if (delayedGuest != null)
+                    int speakers = Mathf.Min(DelayDialogueMaxSpeakers, delayedGuests.Count);
+                    int firstLine = UnityEngine.Random.Range(0, DelayDialogueLines.Length);
+                    for (int s = 0; s < speakers; s++)
                     {
-                        string delayLine =
-                            DelayDialogueLines[UnityEngine.Random.Range(0, DelayDialogueLines.Length)];
-                        StartCoroutine(ShowDelayDialogue(delayedGuest, delayLine));
+                        // 두 사람이 같은 말을 하지 않도록 대사를 하나씩 건너뜁니다.
+                        string delayLine = DelayDialogueLines[(firstLine + s) % DelayDialogueLines.Length];
+                        StartCoroutine(ShowDelayDialogue(delayedGuests[s], delayLine, s * DelayDialogueStagger));
                     }
                 }
 
@@ -733,14 +749,64 @@ namespace Simulation
             }
         }
 
-        private IEnumerator ShowDelayDialogue(TestGuest guest, string line)
+        private IEnumerator ShowDelayDialogue(TestGuest guest, string line, float delay)
         {
+            if (delay > 0f) yield return new WaitForSeconds(delay);
             if (guest == null) yield break;
 
-            CreateGuestSubtitleUI(guest.transform);
-            ShowGuestSubtitle($"손님: {line}");
-            yield return new WaitForSeconds(DelayDialogueDuration);
-            HideGuestSubtitle();
+            // 손님마다 따로 말풍선을 띄워 두 명이 동시에 말해도 서로 덮어쓰지 않습니다.
+            yield return StartCoroutine(
+                ShowHospitalityGuestLine(guest.transform, "손님", line, DelayDialogueDuration));
+        }
+
+        /// <summary>
+        /// 음식이 너무 늦어 손님이 나가기 전, 직원(플레이어)을 불러 혼내는 장면입니다.
+        /// 한 명이 손을 들어 부르고, 직원이 다가오면(또는 잠시 뒤) 테이블 손님이 한 마디씩 하고,
+        /// 직원이 "죄송합니다."라고 사과한 뒤 끝납니다. 그다음 호출한 쪽에서 손님을 내보냅니다.
+        /// </summary>
+        private IEnumerator RunDelayScoldScene(int tableId, List<TestGuest> tableGuests, TestGuest caller)
+        {
+            List<TestGuest> speakers = tableGuests.FindAll(guest => guest != null);
+            if (caller != null && speakers.Remove(caller)) speakers.Insert(0, caller);
+            if (speakers.Count == 0) yield break;
+
+            // 1) 손을 들고 직원을 부릅니다.
+            GuestHandRaise.Raise(speakers[0], 2f);
+            StartCoroutine(ShowHospitalityGuestLine(speakers[0].transform, "손님", "저기요!", 2f));
+            ShowHospitalityHint($"{tableId}번 테이블 손님이 부르고 있어요.", 2f);
+
+            // 2) 직원이 테이블로 오기를 기다립니다(너무 오래 걸리면 그 자리에서 진행).
+            Vector3 tablePosition = speakers[0].transform.position;
+            if (tables.TryGetValue(tableId, out GameObject tableObj) && tableObj != null)
+            {
+                tablePosition = tableObj.transform.position;
+            }
+            float waitStart = Time.time;
+            yield return new WaitForSeconds(1f);
+            while (Time.time - waitStart < ScoldCallWaitSeconds)
+            {
+                Camera cam = Camera.main;
+                if (cam != null)
+                {
+                    Vector3 offset = cam.transform.position - tablePosition;
+                    offset.y = 0f;
+                    if (offset.magnitude <= ScoldApproachDistance) break;
+                }
+                yield return null;
+            }
+
+            // 3) 테이블 손님 최대 2명이 한 마디씩 혼냅니다(혼자면 한 사람이 두 마디).
+            for (int i = 0; i < ScoldLines.Length; i++)
+            {
+                TestGuest speaker = speakers[Mathf.Min(i, speakers.Count - 1)];
+                if (speaker == null) continue;
+                yield return StartCoroutine(
+                    ShowHospitalityGuestLine(speaker.transform, "손님", ScoldLines[i], ScoldLineDuration));
+            }
+
+            // 4) 직원이 사과합니다.
+            ShowHospitalityHint("직원: 죄송합니다.", 1.8f);
+            yield return new WaitForSeconds(1.8f);
         }
 
         /// <summary>
@@ -790,10 +856,8 @@ namespace Simulation
             missionFailureMessages.Add($"{tableId}번 테이블 | 음식이 너무 늦게 나와요!");
             UpdateSimulationDashboard();
 
-            CreateGuestSubtitleUI(tableGuests[0].transform);
-            ShowGuestSubtitle("손님: 너무 오래 걸리네요.. 그냥 갈게요");
-            yield return new WaitForSeconds(GuestFarewellLineDuration);
-            HideGuestSubtitle();
+            // 나가기 전에 직원을 불러 혼내고, 직원이 사과하면 나갑니다.
+            yield return StartCoroutine(RunDelayScoldScene(tableId, tableGuests, tableGuests[0]));
 
             // 손님이 일어나 나가기 시작하는 시점에 대화창과 테이블 주문 패널을 바로 정리합니다.
             ClearTableOrderVisuals(tableId);
@@ -964,11 +1028,20 @@ namespace Simulation
                 return;
             }
 
-            // 쟁반 서빙 모드: 손 대신 쟁반에 담습니다. (useServingTray 를 끄면 아래 기존 방식)
-            if (TryLoadFoodOnTray(tableId, unit))
+            // 서빙 카트에 실린 음식이면 카트에서 손으로 꺼냅니다(SimulationRunner.ServingCart.cs).
+            // 카트 위 음식은 맨손으로 살짝 터치만 해도 꺼내집니다(핀치 필요 없음).
+            if (TryHandleCartFoodPick(tableId, unit, handOrigin))
             {
                 return;
             }
+
+            // 맨손(핸드 트래킹)은 스치기만 해서는 집지 않고, 엄지·검지로 집는(핀치) 동작일 때만 집습니다(2026-12-01).
+            if (handOrigin != null && IsTrackedHandNotPinching(handOrigin))
+            {
+                return;
+            }
+
+            // 음식은 손에 듭니다. 여러 개를 한 번에 나르려면 든 채로 서빙 카트에 싣습니다(SimulationRunner.ServingCart.cs).
 
             HeldFoodSlot slot = ResolveFreeHandSlot(handOrigin);
             Debug.Log(
@@ -1081,12 +1154,12 @@ namespace Simulation
             // 비활성 상태라 GameObject.Find가 항상 실패해 카메라(머리) 위치로
             // 폴백되고, 그 결과 음식이 손이 아니라 머리 쪽에 생성됐습니다.
             // 실제로 활성화되어 추적되는 Meta OVR 리그의 컨트롤러 앵커를 씁니다.
-            string controllerName = isLeftHand ? "LeftControllerAnchor" : "RightControllerAnchor";
+            // 맨손으로 추적 중이면 손 앵커(Left/RightHandAnchor)에, 아니면 컨트롤러 앵커에 붙입니다(2026-12-01).
             string anchorName = isLeftHand ? "Food Hold Anchor Left" : "Food Hold Anchor";
 
-            GameObject controllerObject = GameObject.Find(controllerName);
-            Transform hand = controllerObject != null
-                ? controllerObject.transform
+            Transform handAnchor = FindHandAnchor(isLeftHand);
+            Transform hand = handAnchor != null
+                ? handAnchor
                 : Camera.main != null
                     ? Camera.main.transform
                     : transform;
@@ -1103,6 +1176,333 @@ namespace Simulation
             anchor.localPosition = new Vector3(0f, 0.02f, 0.12f);
             anchor.localRotation = Quaternion.Euler(15f, 0f, 0f);
             return anchor;
+        }
+
+        /// <summary>
+        /// 한 손으로 든 물건(음식 접시·카드·행주·그릇)을 손바닥 위에 수평으로 받쳐 든 모양으로 맞춥니다(2026-12-01).
+        /// 예전에는 컨트롤러 회전을 그대로 따라 손목을 돌리면 접시가 기울거나 손등 쪽으로 넘어갔습니다.
+        /// 양손으로 든 물건(물 세트·그릇 쟁반)과 같은 방식으로, 손 위치만 따르고 기울기는 늘 수평입니다.
+        /// </summary>
+        // ───────────── 맨손(핸드 트래킹)으로 음식 집기 ─────────────
+
+        private const float HandPinchGrabThreshold = 0.8f;
+        private const float HandPinchGrabReach = 0.1f;
+        private readonly bool[] handFoodPinchWas = new bool[2];
+
+        /// <summary>닿은 것이 맨손으로 추적 중인 손이고, 지금 핀치·주먹을 쥐지 않았으면 true 입니다.</summary>
+        private bool IsTrackedHandNotPinching(Transform handOrigin)
+        {
+            string handName = FindHandRoot(handOrigin).name;
+            bool isLeft = handName.IndexOf("Left", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isRight = handName.IndexOf("Right", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!isLeft && !isRight) return false;
+            if (!HandTrackingBridge.TryGet(isLeft, out float grip, out float pinch)) return false;
+            return pinch < 0.6f && grip < 0.6f;
+        }
+
+        /// <summary>맨손의 엄지 끝·검지 끝 가운데(집는 점)와 손목 위치입니다.</summary>
+        private static bool TryGetPinchPoint(bool isLeft, out Vector3 pinchPoint, out Vector3 wrist)
+        {
+            return TryGetPinchPoint(isLeft, out pinchPoint, out wrist, out _);
+        }
+
+        /// <summary>
+        /// 집는 점, 손목, 그리고 손바닥 가로 방향(검지 뿌리 → 새끼 뿌리)입니다. 가로 방향은 손을 옆으로 돌린 정도(롤)를 잴 때 씁니다.
+        /// </summary>
+        private static bool TryGetPinchPoint(bool isLeft, out Vector3 pinchPoint, out Vector3 wrist, out Vector3 palmAcross)
+        {
+            pinchPoint = wrist = palmAcross = Vector3.zero;
+            if (!HandTrackingBridge.TryGetBones(isLeft, out var bones, out bool xr)) return false;
+
+            OVRSkeleton.BoneId indexBaseId = xr ? OVRSkeleton.BoneId.XRHand_IndexProximal : OVRSkeleton.BoneId.Hand_Index1;
+            OVRSkeleton.BoneId pinkyBaseId = xr ? OVRSkeleton.BoneId.XRHand_LittleProximal : OVRSkeleton.BoneId.Hand_Pinky1;
+            if (bones.TryGetValue(indexBaseId, out Transform indexBase) && bones.TryGetValue(pinkyBaseId, out Transform pinkyBase) &&
+                indexBase != null && pinkyBase != null)
+            {
+                palmAcross = pinkyBase.position - indexBase.position;
+            }
+
+            OVRSkeleton.BoneId thumbId = xr ? OVRSkeleton.BoneId.XRHand_ThumbTip : OVRSkeleton.BoneId.Hand_ThumbTip;
+            OVRSkeleton.BoneId indexId = xr ? OVRSkeleton.BoneId.XRHand_IndexTip : OVRSkeleton.BoneId.Hand_IndexTip;
+            OVRSkeleton.BoneId wristId = xr ? OVRSkeleton.BoneId.XRHand_Wrist : OVRSkeleton.BoneId.Hand_WristRoot;
+            if (!bones.TryGetValue(thumbId, out Transform thumb) || !bones.TryGetValue(indexId, out Transform index) ||
+                !bones.TryGetValue(wristId, out Transform wristBone) ||
+                thumb == null || index == null || wristBone == null) return false;
+
+            pinchPoint = (thumb.position + index.position) * 0.5f;
+            wrist = wristBone.position;
+            return true;
+        }
+
+        /// <summary>
+        /// 맨손으로 완성 음식(주방 접시·카트 위) 가까이에서 엄지·검지를 맞대면(핀치) 그 손으로 집습니다.
+        /// 집은 음식은 엄지·검지 사이에 그릇 가장자리가 끼인 모양으로 들립니다(UpdateSingleHandHoldPose).
+        /// </summary>
+        private void UpdateHandFoodPinchGrab()
+        {
+            for (int hand = 0; hand < 2; hand++)
+            {
+                bool isLeft = hand == 0;
+                if (!HandTrackingBridge.TryGet(isLeft, out _, out float pinch))
+                {
+                    handFoodPinchWas[hand] = false;
+                    continue;
+                }
+
+                bool pinching = pinch >= HandPinchGrabThreshold;
+                bool justPinched = pinching && !handFoodPinchWas[hand];
+                handFoodPinchWas[hand] = pinching;
+                if (!justPinched) continue;
+
+                HeldFoodSlot own = isLeft ? leftHandFood : rightHandFood;
+                if (own.isHolding) continue;
+                if (!TryGetPinchPoint(isLeft, out Vector3 pinchPoint, out _)) continue;
+
+                FoodOrderUnit best = null;
+                int bestTable = -1;
+                float bestDistance = HandPinchGrabReach;
+                foreach (TableOrderData order in tableOrders.Values)
+                {
+                    if (order == null) continue;
+                    foreach (FoodOrderUnit unit in order.units)
+                    {
+                        if (unit == null || !unit.isReady || unit.isServed || unit.foodObject == null) continue;
+                        if (rightHandFood.unit == unit || leftHandFood.unit == unit) continue;
+                        Bounds bounds = GetRendererBounds(unit.foodObject);
+                        float distance = Vector3.Distance(bounds.ClosestPoint(pinchPoint), pinchPoint);
+                        if (distance <= bestDistance)
+                        {
+                            bestDistance = distance;
+                            best = unit;
+                            bestTable = order.tableId;
+                        }
+                    }
+                }
+
+                if (best != null)
+                {
+                    Transform handAnchor = FindHandAnchor(isLeft);
+                    PickupTableOrder(bestTable, best, handAnchor);
+                }
+            }
+        }
+
+        // 한 손으로 든 음식: 손목을 이 각도(도) 넘게 옆으로 돌린 채 SpillHoldSeconds 가 지나면 쏟아집니다.
+        private const float SingleHandSpillAngle = 55f;
+        // 추적이 잠깐 튀는 것으로 쏟아지지 않게, 기운 상태가 이만큼(초) 이어져야 쏟습니다.
+        private const float SpillHoldSeconds = 0.25f;
+        private readonly float[] singleHandTiltTime = new float[2];
+        // 맨손으로 집은 음식: 집었을 때보다 이 각도(도) 넘게 더 기울이면 쏟아집니다.
+        private const float HandHoldSpillAngle = 50f;
+        // 맨손으로 집은 순간 '위쪽(수평 그릇의 위)'을 손 기준 좌표로 기억한 값과, 그때 든 음식
+        private readonly Vector3[] handHoldUpLocal = new Vector3[2];
+        private readonly GameObject[] handHoldBaselineFood = new GameObject[2];
+
+        private void UpdateSingleHandHoldPose()
+        {
+            if (rightHandFood.foodObj != null && rightHandFood.foodObj == leftHandFood.foodObj) return;
+
+            HeldFoodSlot[] slots = { rightHandFood, leftHandFood };
+            for (int s = 0; s < slots.Length; s++)
+            {
+                HeldFoodSlot slot = slots[s];
+                if (!slot.isHolding || slot.foodObj == null)
+                {
+                    singleHandTiltTime[s] = 0f;
+                    continue;
+                }
+
+                Transform anchor = slot.foodObj.transform.parent;
+                if (anchor == null || !anchor.name.StartsWith("Food Hold Anchor")) continue;
+                Transform hand = anchor.parent;
+                if (hand == null || !(hand.name.EndsWith("ControllerAnchor") || hand.name.EndsWith("HandAnchor"))) continue;
+
+                // 맨손으로 든 행주: 손바닥 밑에 납작하게 깔고, 닦을 테이블 위에서는 상판에 붙여 문지르게 합니다.
+                bool isLeftHandSlot = slot == leftHandFood;
+                HospitalityItem heldItem = slot.foodObj.GetComponent<HospitalityItem>();
+                if (heldItem != null && heldItem.kind == HospitalityItem.Kind.Towel &&
+                    HandTrackingBridge.TryGet(isLeftHandSlot, out _, out _))
+                {
+                    PlaceBareHandTowel(slot.foodObj, hand, isLeftHandSlot, heldItem.tableId);
+                    singleHandTiltTime[s] = 0f;
+                    continue;
+                }
+
+                // 맨손(핸드 트래킹): 그릇을 손에 단단히 쥔 것처럼, 손을 기울이면 그릇도 같이 기울고 너무 기울면 쏟아집니다.
+                // 기준은 집은 순간의 손 회전입니다. 그때 수평이던 그릇의 '위쪽'이 지금 얼마나 기울었는지(어느 방향이든)를 봅니다.
+                // 손 앵커 회전만 쓰므로 손가락 뼈를 못 읽는 순간에도 기울기는 계속 잽니다(2026-12-01).
+                bool isLeftSlot = slot == leftHandFood;
+                if (hand.name.EndsWith("HandAnchor") || HandTrackingBridge.TryGet(isLeftSlot, out _, out _))
+                {
+                    if (handHoldBaselineFood[s] != slot.foodObj)
+                    {
+                        handHoldBaselineFood[s] = slot.foodObj;
+                        handHoldUpLocal[s] = Quaternion.Inverse(hand.rotation) * Vector3.up;
+                    }
+                    Vector3 bowlUp = hand.rotation * handHoldUpLocal[s];
+                    float handTilt = Vector3.Angle(bowlUp, Vector3.up);
+
+                    bool hasPinch = TryGetPinchPoint(isLeftSlot, out Vector3 pinchPoint, out Vector3 wristPoint);
+                    Vector3 outward = hasPinch ? pinchPoint - wristPoint : hand.forward;
+                    outward.y = 0f;
+                    if (outward.sqrMagnitude < 0.0001f) outward = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+                    outward.y = 0f;
+                    outward.Normalize();
+                    Vector3 gripPoint = hasPinch ? pinchPoint : hand.position;
+
+                    Quaternion handLevel = Quaternion.LookRotation(outward, Vector3.up);
+                    float handRadius = GetHoldRadius(slot.foodObj, handLevel);
+                    slot.foodObj.transform.rotation = Quaternion.FromToRotation(Vector3.up, bowlUp) * handLevel;
+                    Bounds pinched = GetRendererBounds(slot.foodObj);
+                    Vector3 pinchCenter = gripPoint + outward * Mathf.Max(0.01f, handRadius - 0.01f);
+                    float pinchBottom = gripPoint.y - 0.02f;
+                    slot.foodObj.transform.position += new Vector3(
+                        pinchCenter.x - pinched.center.x,
+                        pinchBottom - pinched.min.y,
+                        pinchCenter.z - pinched.center.z);
+
+                    if (slot.unit == null || slot.orderTableId < 0) continue;
+                    singleHandTiltTime[s] = handTilt > HandHoldSpillAngle ? singleHandTiltTime[s] + Time.deltaTime : 0f;
+                    if (singleHandTiltTime[s] >= SpillHoldSeconds)
+                    {
+                        singleHandTiltTime[s] = 0f;
+                        handHoldBaselineFood[s] = null;
+                        SpillHeldFood(slot);
+                    }
+                    continue;
+                }
+                handHoldBaselineFood[s] = null;
+
+                Vector3 forward = hand.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude < 0.0001f && Camera.main != null)
+                {
+                    forward = Camera.main.transform.forward;
+                    forward.y = 0f;
+                }
+                if (forward.sqrMagnitude < 0.0001f) forward = Vector3.forward;
+                forward.Normalize();
+
+                // 손목을 옆으로 돌린 만큼(롤) 접시도 기웁니다. 앞뒤로 숙이는 것(피치)은 쥐는 자세마다 달라서 보지 않습니다.
+                float roll = Mathf.Asin(Mathf.Clamp(hand.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+                bool tracked = Camera.main == null ||
+                               Vector3.Distance(hand.position, Camera.main.transform.position) < 1.2f;
+                if (!tracked) roll = 0f;
+
+                // 접시 가장자리를 손으로 쥔 모양(2026-12-01): 컨트롤러 위에 얹으면 손등에 붙은 것처럼 보여서,
+                // 접시를 손 앞쪽으로 내밀어 손이 접시의 가까운 테두리를 잡고 있게 둡니다(엄지가 위, 손가락이 아래).
+                Quaternion level = Quaternion.LookRotation(forward, Vector3.up);
+                float radius = GetHoldRadius(slot.foodObj, level);
+                slot.foodObj.transform.rotation = level * Quaternion.Euler(0f, 0f, roll);
+                Bounds held = GetRendererBounds(slot.foodObj);
+                Vector3 rimCenter = hand.position + forward * (radius + 0.02f);
+                float bottomY = hand.position.y - 0.035f;
+                slot.foodObj.transform.position += new Vector3(
+                    rimCenter.x - held.center.x,
+                    bottomY - held.min.y,
+                    rimCenter.z - held.center.z);
+
+                // 음식만 쏟아집니다(카드·행주·치울 그릇은 그대로).
+                if (slot.unit == null || slot.orderTableId < 0) continue;
+                singleHandTiltTime[s] = Mathf.Abs(roll) > SingleHandSpillAngle ? singleHandTiltTime[s] + Time.deltaTime : 0f;
+                if (singleHandTiltTime[s] >= SpillHoldSeconds)
+                {
+                    singleHandTiltTime[s] = 0f;
+                    SpillHeldFood(slot);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 맨손으로 든 행주를 손바닥 밑에 납작하게 둡니다(2026-12-01). 손이 닦을 테이블 위 가까이(상판 위 12cm 안,
+        /// 상판 아래로 손이 파고들어도 포함)에 오면 행주를 상판 위에 붙여, 손을 문지르는 만큼 테이블 위를 미끄러지게 합니다.
+        /// 예전에는 그릇처럼 손 앞으로 내밀고 손 기울기를 따라 기울어서, 손바닥으로 문질러도 행주가 테이블에 닿지 않았습니다.
+        /// </summary>
+        private void PlaceBareHandTowel(GameObject towel, Transform hand, bool isLeft, int tableId)
+        {
+            Vector3 palm;
+            Vector3 outward;
+            if (TryGetPinchPoint(isLeft, out Vector3 pinchPoint, out Vector3 wristPoint))
+            {
+                palm = Vector3.Lerp(wristPoint, pinchPoint, 0.45f);
+                outward = pinchPoint - wristPoint;
+            }
+            else
+            {
+                palm = hand.position;
+                outward = hand.forward;
+            }
+            outward.y = 0f;
+            if (outward.sqrMagnitude < 0.0001f) outward = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            outward.y = 0f;
+            outward.Normalize();
+
+            towel.transform.rotation = Quaternion.LookRotation(outward, Vector3.up);
+            Bounds bounds = GetRendererBounds(towel);
+
+            float bottomY = palm.y - 0.015f - bounds.size.y;
+            if (wipeProgress.ContainsKey(tableId))
+            {
+                Vector3 top = GetTableCenterTop(tableId);
+                float surface = GetTableTopSurfaceY(tableId, top.y);
+                Vector2 flat = new Vector2(palm.x - top.x, palm.z - top.z);
+                float height = palm.y - surface;
+                if (flat.magnitude <= GetTableTopRadius(tableId) + 0.05f && height <= 0.12f && height >= -0.25f)
+                {
+                    bottomY = surface + 0.002f;
+                }
+            }
+
+            towel.transform.position += new Vector3(palm.x - bounds.center.x, bottomY - bounds.min.y, palm.z - bounds.center.z);
+        }
+
+        // 한 손으로 든 물건의 반지름(위에서 본 크기의 절반). 기울기에 따라 흔들리지 않게 처음 한 번 수평 자세로 잽니다.
+        private readonly Dictionary<GameObject, float> holdRadiusCache = new Dictionary<GameObject, float>();
+
+        private float GetHoldRadius(GameObject target, Quaternion level)
+        {
+            if (holdRadiusCache.TryGetValue(target, out float cached)) return cached;
+            if (holdRadiusCache.Count > 32) holdRadiusCache.Clear();
+
+            Quaternion saved = target.transform.rotation;
+            target.transform.rotation = level;
+            Bounds bounds = GetRendererBounds(target);
+            target.transform.rotation = saved;
+
+            float radius = Mathf.Clamp(Mathf.Max(bounds.extents.x, bounds.extents.z), 0.03f, 0.25f);
+            holdRadiusCache[target] = radius;
+            return radius;
+        }
+
+        /// <summary>
+        /// 손에 든 음식을 너무 기울여 쏟았습니다. 감점하고 그 요리를 처음부터 다시 조리합니다(2026-12-01).
+        /// </summary>
+        private void SpillHeldFood(HeldFoodSlot slot)
+        {
+            FoodOrderUnit unit = slot.unit;
+            int tableId = slot.orderTableId;
+            GameObject food = slot.foodObj;
+
+            slot.orderTableId = -1;
+            slot.unit = null;
+            slot.foodObj = null;
+            slot.isHolding = false;
+            slot.isServed = false;
+            if (food != null) Destroy(food);
+
+            hospitalitySpillCount++;
+            ServiceEvaluator.AddPenalty("Spill", 5, $"{tableId}번 테이블 {unit.menuName}을(를) 쏟았습니다.");
+            XRControllerInputBootstrap.SendHaptic(true, 0.8f, 0.2f);
+            XRControllerInputBootstrap.SendHaptic(false, 0.8f, 0.2f);
+            ShowTrayHint($"{unit.menuName}을(를) 쏟았어요!\n다시 조리합니다.");
+
+            if (!tableOrders.TryGetValue(tableId, out TableOrderData order) || order == null) return;
+            unit.foodObject = null;
+            unit.readyKitchenSlotIndex = -1;
+            unit.isReady = false;
+            unit.isCooking = false;
+            unit.isServed = false;
+            StartCoroutine(CookSingleUnit(order, unit));
         }
 
         /// <summary>한쪽 손이 들고 있는 요리 하나를 지정한 테이블의 손님 자리에 내려놓습니다.</summary>
@@ -1240,14 +1640,6 @@ namespace Simulation
 
             RecordOrderResult(order, orderSucceeded);
             HideGuestSubtitle();
-
-            if (order.incidentSucceeded && tableGuests.Count > 0)
-            {
-                CreateGuestSubtitleUI(tableGuests[0].transform);
-                ShowGuestSubtitle("손님: 음식 지연을 빠르게 해결해주셔서 감사합니다!");
-                yield return StartCoroutine(WaitDialogueAdvance(true));
-                HideGuestSubtitle();
-            }
 
             // 테이블당 한 번, 3가지 작별 인사 중 하나를 무작위로 보여줍니다.
             if (tableGuests.Count > 0)

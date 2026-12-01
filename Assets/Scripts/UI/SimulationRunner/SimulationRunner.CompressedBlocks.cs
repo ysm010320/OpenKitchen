@@ -76,6 +76,7 @@ namespace Simulation
             float timeLimit = cmd.simulationTimeLimitSeconds > 0f
                 ? cmd.simulationTimeLimitSeconds
                 : scheduledArrival ? cmd.arrivalDurationSeconds : 0f;
+            resultOperatingSeconds = timeLimit;
             if (timeLimit > 0f)
             {
                 simulationTimeLimitActive = true;
@@ -470,6 +471,8 @@ namespace Simulation
                     cmd.menuOptions != null && cmd.menuOptions.Length > 0
                         ? cmd.menuOptions
                         : new string[] { "치킨" };
+                // 결과 보고서 예상 매출(손님 1명당 평균 메뉴 가격) 계산용
+                resultMenuOptions = menus;
 
                 // 테이블에 앉은 손님 한 명당 요리 하나를 무작위 메뉴로 배정합니다.
                 // 등록된 메뉴가 여러 개면 같은 테이블 안에서도 서로 다른 요리가 섞여 나올 수 있습니다.

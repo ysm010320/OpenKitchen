@@ -17,6 +17,9 @@ namespace Simulation
         [Tooltip("물컵 크기 배율")]
         public float waterGlassScale = 0.7f;
 
+        [Tooltip("큰 물병 모델. 비우면 기본 도형으로 만듭니다.")]
+        public GameObject waterPitcherPrefab;
+
         [Tooltip("물을 나르는 쟁반 모델(예: SM_Food_Tray_02_URP)")]
         public GameObject trayPrefab;
 

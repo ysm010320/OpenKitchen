@@ -194,7 +194,7 @@ namespace Simulation
             if (simulationTimeLimitActive)
             {
                 // 운영시간이 남아 있으면 기다렸다가 EndSimulationAtTimeLimit에서 끝냅니다.
-                ShowSubtitle("손님이 모두 나갔어요. 운영시간이 끝나면 결과로 넘어가요.");
+                ShowSubtitle("손님이 모두 나갔어요.\n운영시간이 끝나면 결과로 넘어가요.");
                 Debug.Log("[SimulationRunner] 모든 손님 퇴장 완료 - 운영시간 종료까지 대기");
                 yield break;
             }

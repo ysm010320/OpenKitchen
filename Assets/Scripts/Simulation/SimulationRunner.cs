@@ -227,7 +227,9 @@ namespace Simulation
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
             UpdateHospitality();
-            UpdateServingTray();
+            UpdateServingCart();
+            UpdateHandFoodPinchGrab();
+            UpdateSingleHandHoldPose();
             UpdateFoodServingInput();
             UpdateTableOrderPanels();
             UpdateSimulationDashboard();
