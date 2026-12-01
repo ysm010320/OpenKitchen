@@ -79,7 +79,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     private CostRecIcons costRecIcons;
     private int recommendRequestId;
     private Coroutine recommendRoutine;
-    private Coroutine applyMenusRoutine;
     private readonly Dictionary<string, IngredientResponse> ingredientPriceCache =
         new Dictionary<string, IngredientResponse>();
     private readonly HashSet<string> ingredientPriceInFlight = new HashSet<string>();
@@ -183,7 +182,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             FindFirstObjectByType<BlockEditorWizardPanel>();
         if (wizard != null)
             wizard.RefreshCurrentStep();
-        ApplyMenusToBlocks();
         SchedulePriceRecommend();
     }
 
@@ -195,10 +193,7 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
 
         int count = CountMenuRowInputs();
         if (count != knownMenuInputCount)
-        {
             FindAndBindMenuInputs();
-            ApplyMenusToBlocks();
-        }
     }
 
     private void OnDisable()
@@ -297,7 +292,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         SaveProfile();
         BlockEditorProjectStorage.ScheduleAutoSave();
-        ScheduleApplyMenus();
     }
 
     private void OnMenuPriceChanged(string _)
@@ -327,19 +321,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
         PlayerPrefs.SetString(MenuCatalogKey, JsonUtility.ToJson(BuildCatalog()));
     }
 
-    public void ApplyMenusToBlocks()
-    {
-        string[] menuOptions = GetSimulationMenuOptions();
-        if (menuOptions.Length == 0) return;
-
-        foreach (BlockNode block in FindObjectsByType<BlockNode>(
-            FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (block != null && block.blockType == "GuestOrder")
-                block.SetMenuOptions(menuOptions);
-        }
-    }
-
     public static void SaveAndApplyCurrent()
     {
         BlockEditorProjectStorage.SaveAll();
@@ -356,16 +337,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
             .Select(item => item.name.Trim() + ":10")
             .Distinct()
             .ToArray();
-    }
-
-    private string[] GetSimulationMenuOptions()
-    {
-        string[] current = BuildCatalog().items
-            .Where(item => !string.IsNullOrWhiteSpace(item.name))
-            .Select(item => item.name.Trim() + ":10")
-            .Distinct()
-            .ToArray();
-        return current.Length > 0 ? current : GetSavedSimulationMenuOptions();
     }
 
     private MenuCatalog BuildCatalog()
@@ -996,7 +967,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         FindAndBindMenuInputs();
         SaveProfile();
-        ApplyMenusToBlocks();
         BlockEditorProjectStorage.ScheduleAutoSave();
         SchedulePriceRecommend();
     }
@@ -3069,26 +3039,6 @@ public sealed class BlockEditorRestaurantProfile : MonoBehaviour
     {
         foreach (Transform row in GetMenuRows())
             SetCostRecVisible(row, false);
-    }
-
-    private void ScheduleApplyMenus()
-    {
-        if (!isActiveAndEnabled || !Application.isPlaying)
-        {
-            ApplyMenusToBlocks();
-            return;
-        }
-
-        if (applyMenusRoutine != null)
-            StopCoroutine(applyMenusRoutine);
-        applyMenusRoutine = StartCoroutine(DebouncedApplyMenus());
-    }
-
-    private IEnumerator DebouncedApplyMenus()
-    {
-        yield return new WaitForSeconds(0.35f);
-        ApplyMenusToBlocks();
-        applyMenusRoutine = null;
     }
 
     private void SchedulePriceRecommend()

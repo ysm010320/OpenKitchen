@@ -233,11 +233,14 @@ namespace Simulation
             buttonRect.offsetMin = Vector2.zero;
             buttonRect.offsetMax = Vector2.zero;
 
+            // 1인칭 HUD 창과 같은 디자인(파란 둥근 버튼 + HiKR 흰 글자, 2026-11-23)
             Image image = buttonObject.AddComponent<Image>();
-            image.color = new Color(1f, 0.95f, 0.75f, 0.98f);
+            WizardSkin.MakeRounded(image, 24);
+            image.color = HudTheme.Get(HudTheme.Role.AccentFill);
 
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = image;
+            WizardSkin.TintTransition(button);
             button.onClick.AddListener(RequestOrder);
             AudioManager.BindButtonClick(button);
 
@@ -251,20 +254,30 @@ namespace Simulation
 
             TextMeshProUGUI text = textObject.AddComponent<TextMeshProUGUI>();
             text.font = HudWindow.HudFont;
-            text.text = "주문";
-            text.fontSize = 48;
-            text.color = Color.black;
+            text.text = "주문 받기";
+            text.fontSize = 40;
+            text.fontStyle = FontStyles.Bold;
+            text.color = HudTheme.Get(HudTheme.Role.OnAccent);
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
 
-            // 레이로 누르기는 Meta Interaction SDK 가 맡습니다. 손가락으로 닿기는 위의 TouchOrderTrigger 가 맡으므로
-            // SDK 직접 누르기는 끕니다(한 번 닿을 때 두 번 눌리지 않게).
-            IsdkCanvasInput.Attach(canvas, 10f, enablePoke: false);
+            // 테이블·손님에 가려지지 않게 맨 위에 그립니다.
+            WorldUiOverlay.Apply(orderCanvasObject);
+
+            // 레이와 손가락 누르기 모두 Meta Interaction SDK 가 맡습니다(2026-11-23).
+            // 예전에는 손가락을 TouchOrderTrigger(충돌체)로만 받았는데, SDK 손에는 충돌 판정이 없어 핸드트래킹으로 눌리지 않았습니다.
+            // 두 번 눌려도 주문 요청은 한 번만 됩니다(OrderRequested 표시만 켬).
+            // 여백 30px(약 12cm): 멀리서 레이로 겨눌 때 버튼 가장자리를 살짝 벗어나도 눌리게 합니다.
+            IsdkCanvasInput.Attach(canvas, 30f, enablePoke: true);
         }
 
         private GameObject kioskObject;
 
-        /// <summary>키오스크 주문 모드에서 테이블 옆에 임시 미니 키오스크를 놓습니다. 실제 모델이 생기면 교체합니다.</summary>
+        /// <summary>
+        /// 키오스크 주문 모드에서 식탁 위에 탁상형(태블릿) 키오스크를 놓습니다(2026-11-23). 실제 모델이 생기면 교체합니다.
+        /// 예전에는 테이블 기준점에서 0.9m 옆 바닥에 세웠는데, 작은 테이블은 기준점이 상판 가운데가 아니라서
+        /// 의자 사이 등 엉뚱한 곳에 서 있었습니다.
+        /// </summary>
         public void ShowKiosk()
         {
             if (kioskObject != null)
@@ -273,68 +286,241 @@ namespace Simulation
                 return;
             }
 
-            Vector3 offset = GetKioskOffset();
+            GetKioskPlacement(out Vector3 worldPosition, out Quaternion worldRotation);
             kioskObject = new GameObject($"Kiosk_Table{tableId}");
             kioskObject.transform.SetParent(transform, false);
-            kioskObject.transform.localPosition = offset;
-            kioskObject.transform.localRotation = Quaternion.LookRotation(-offset.normalized);
+            kioskObject.transform.SetPositionAndRotation(worldPosition, worldRotation);
 
-            CreateKioskPart(PrimitiveType.Cube, "Stand",
-                new Vector3(0f, 0.45f, 0f), new Vector3(0.12f, 0.9f, 0.12f),
-                new Color(0.18f, 0.2f, 0.25f));
-            CreateKioskPart(PrimitiveType.Cube, "Body",
-                new Vector3(0f, 1.0f, 0f), new Vector3(0.36f, 0.26f, 0.06f),
-                new Color(0.1f, 0.12f, 0.16f));
+            Color frame = new Color(0.16f, 0.17f, 0.2f);
+            CreateKioskPart(kioskObject.transform, PrimitiveType.Cube, "Base",
+                new Vector3(0f, 0.01f, -0.02f), new Vector3(0.14f, 0.02f, 0.1f), frame);
+            CreateKioskPart(kioskObject.transform, PrimitiveType.Cube, "Neck",
+                new Vector3(0f, 0.06f, -0.03f), new Vector3(0.03f, 0.1f, 0.03f), frame);
 
-            GameObject screen = CreateKioskPart(PrimitiveType.Quad, "Screen",
-                new Vector3(0f, 1.0f, 0.032f), new Vector3(0.32f, 0.22f, 1f),
-                new Color(0.3f, 0.65f, 1f));
-            screen.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            // 화면을 손님 쪽(+Z)으로 두고 위를 15도 뒤로 눕힙니다.
+            Transform tablet = new GameObject("Tablet").transform;
+            tablet.SetParent(kioskObject.transform, false);
+            tablet.localPosition = new Vector3(0f, 0.1f, -0.03f);
+            tablet.localRotation = Quaternion.Euler(-15f, 0f, 0f);
+
+            CreateKioskPart(tablet, PrimitiveType.Cube, "Body",
+                new Vector3(0f, 0.09f, 0f), new Vector3(0.26f, 0.18f, 0.015f), frame);
+            BuildKioskScreen(tablet);
+        }
+
+        // ───────────── 키오스크 화면(주문 UI, 2026-11-23) ─────────────
+
+        public enum KioskScreenState { Idle, Ordering, Ordered }
+
+        // 화면 0.235m x 0.155m 에 470x310px 캔버스를 0.0005 배율로 붙입니다.
+        private const float KioskScreenWidth = 470f;
+        private const float KioskScreenHeight = 310f;
+        private const float KioskScreenScale = 0.0005f;
+        private const float KioskPad = 18f;
+
+        private static readonly string[] KioskOrderStateNames = { "조리 대기", "조리 중", "서빙 대기", "식사 중", "완료" };
+        private static readonly HudTheme.Role[] KioskOrderStateFills =
+        {
+            HudTheme.Role.Row, HudTheme.Role.InfoFill, HudTheme.Role.WarnFill, HudTheme.Role.GoodFill, HudTheme.Role.Row
+        };
+        private static readonly HudTheme.Role[] KioskOrderStateTexts =
+        {
+            HudTheme.Role.TextSub, HudTheme.Role.OnInfo, HudTheme.Role.OnWarn, HudTheme.Role.OnGood, HudTheme.Role.TextSub
+        };
+
+        private HudWindow kioskScreen;
+        private Image kioskChip;
+        private TextMeshProUGUI kioskChipText;
+        private TextMeshProUGUI kioskTitle;
+        private TextMeshProUGUI kioskBody;
+        private RectTransform kioskFooter;
+        private TextMeshProUGUI kioskTotal;
+        private KioskScreenState kioskShownState = (KioskScreenState)(-1);
+        private string kioskShownSummary;
+        private int kioskShownTotal = -1;
+        private int kioskShownOrderState = -1;
+
+        /// <summary>태블릿 화면 위에 주문 화면(HUD 창과 같은 디자인)을 붙입니다.</summary>
+        private void BuildKioskScreen(Transform tablet)
+        {
+            kioskScreen = HudWindow.Create("KioskScreen", new Vector2(KioskScreenWidth, KioskScreenHeight));
+            kioskScreen.SetMoveBarVisible(false);
+
+            // 화면은 손님 쪽(+Z)을 봅니다. 캔버스는 앞면이 -Z 쪽이라 180도 돌립니다.
+            // 캔버스는 이동 막대 자리(28px)만큼 아래로 크므로 그만큼 올려 화면 가운데에 맞춥니다.
+            Transform root = kioskScreen.transform;
+            root.SetParent(tablet, false);
+            root.localPosition = new Vector3(0f, 0.09f - 14f * KioskScreenScale, 0.0085f);
+            root.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            root.localScale = Vector3.one * KioskScreenScale;
+
+            RectTransform content = kioskScreen.Content;
+            float inner = KioskScreenWidth - KioskPad * 2f;
+
+            Image badge = kioskScreen.AddImage(content, new Rect(KioskPad, 16f, 112f, 36f), HudTheme.Role.InfoFill, 10);
+            kioskScreen.AddText(badge.rectTransform, new Rect(0f, 0f, 112f, 36f), $"{tableId}번 테이블", 18f,
+                HudTheme.Role.OnInfo, TextAlignmentOptions.Center, true);
+            kioskChip = kioskScreen.AddImage(content, new Rect(KioskScreenWidth - KioskPad - 112f, 16f, 112f, 36f),
+                HudTheme.Role.Row, 18);
+            kioskChipText = kioskScreen.AddText(kioskChip.rectTransform, new Rect(0f, 0f, 112f, 36f), "", 18f,
+                HudTheme.Role.TextSub, TextAlignmentOptions.Center, true);
+
+            kioskTitle = kioskScreen.AddText(content, new Rect(KioskPad, 66f, inner, 44f), "", 30f,
+                HudTheme.Role.Title, TextAlignmentOptions.MidlineLeft, true);
+            kioskBody = kioskScreen.AddText(content, new Rect(KioskPad, 114f, inner, 120f), "", 22f,
+                HudTheme.Role.Text, TextAlignmentOptions.TopLeft);
+
+            kioskFooter = kioskScreen.AddGroup(content, new Rect(KioskPad, 238f, inner, 56f), "Footer");
+            kioskScreen.AddImage(kioskFooter, new Rect(0f, 0f, inner, 2f), HudTheme.Role.Line, 0);
+            kioskScreen.AddText(kioskFooter, new Rect(0f, 10f, 120f, 40f), "합계", 20f,
+                HudTheme.Role.TextSub, TextAlignmentOptions.MidlineLeft);
+            kioskTotal = kioskScreen.AddText(kioskFooter, new Rect(inner - 240f, 10f, 240f, 40f), "", 28f,
+                HudTheme.Role.Number, TextAlignmentOptions.MidlineRight, true);
+
+            // 실제 물건 화면이므로 기본 레이어에 두고(주방 패스스루에서는 안 보임), 테이블·손님에 가려지는 게 맞습니다.
+            SetLayerRecursive(root, 0);
+            SetKioskScreen(KioskScreenState.Idle, null, 0, -1);
+        }
+
+        private static void SetLayerRecursive(Transform target, int layer)
+        {
+            target.gameObject.layer = layer;
+            foreach (Transform child in target) SetLayerRecursive(child, layer);
         }
 
         /// <summary>
-        /// 키오스크를 놓을 테이블 로컬 위치입니다. 6인 같은 긴 테이블은 의자가 양옆을 차지하므로
-        /// 긴 쪽 끝 바깥에 놓고, 정사각형에 가까운 테이블은 기존처럼 옆에 놓습니다.
+        /// 키오스크 화면을 바꿉니다. 바뀐 값이 있을 때만 다시 그립니다.
+        /// orderState: 0 조리 대기, 1 조리 중, 2 서빙 대기, 3 식사 중, 4 완료(주문 완료 상태에서만 씀).
         /// </summary>
-        private Vector3 GetKioskOffset()
+        public void SetKioskScreen(KioskScreenState state, string summary, int total, int orderState)
         {
-            const float DefaultSideOffset = 0.9f;
-            const float EndGap = 0.45f;
-            const float ElongatedRatio = 1.8f;
+            if (kioskScreen == null) return;
+            if (state == kioskShownState && summary == kioskShownSummary && total == kioskShownTotal &&
+                orderState == kioskShownOrderState)
+            {
+                return;
+            }
+
+            kioskShownState = state;
+            kioskShownSummary = summary;
+            kioskShownTotal = total;
+            kioskShownOrderState = orderState;
+
+            HudTheme.Role chipFill = HudTheme.Role.Row;
+            HudTheme.Role chipText = HudTheme.Role.TextSub;
+            switch (state)
+            {
+                case KioskScreenState.Idle:
+                    kioskChipText.text = "대기";
+                    kioskTitle.text = "어서 오세요";
+                    kioskBody.text = "화면을 눌러 메뉴를 골라 주세요.";
+                    kioskFooter.gameObject.SetActive(false);
+                    break;
+
+                case KioskScreenState.Ordering:
+                    kioskChipText.text = "주문 중";
+                    chipFill = HudTheme.Role.WarnFill;
+                    chipText = HudTheme.Role.OnWarn;
+                    kioskTitle.text = "메뉴를 고르고 있어요";
+                    kioskBody.text = "주문이 들어가면 주방으로 바로 전달돼요.";
+                    kioskFooter.gameObject.SetActive(false);
+                    break;
+
+                default:
+                    int index = Mathf.Clamp(orderState, 0, KioskOrderStateNames.Length - 1);
+                    kioskChipText.text = KioskOrderStateNames[index];
+                    chipFill = KioskOrderStateFills[index];
+                    chipText = KioskOrderStateTexts[index];
+                    kioskTitle.text = "주문 완료";
+                    kioskBody.text = summary ?? "";
+                    kioskTotal.text = $"{total:N0}원";
+                    kioskFooter.gameObject.SetActive(true);
+                    break;
+            }
+
+            kioskScreen.SetRole(kioskChip, chipFill);
+            kioskScreen.SetRole(kioskChipText, chipText);
+        }
+
+        /// <summary>
+        /// 식탁 상판 위에서 키오스크 자리를 고릅니다. 상판 가장자리(둥근 상판도 벗어나지 않게 타원 둘레)를 돌면서
+        /// 의자(SeatPoints)에서 가장 먼 곳을 고릅니다. 원형 테이블은 의자 사이 빈 쪽, 긴 테이블은 끝 쪽이 됩니다.
+        /// 화면은 상판 가운데(손님 쪽)를 보게 합니다.
+        /// </summary>
+        private void GetKioskPlacement(out Vector3 position, out Quaternion rotation)
+        {
+            const float Inset = 0.16f;
+            const float AngleStep = 5f;
 
             Transform lod = transform.Find("LOD_0");
             Renderer top = lod != null ? lod.GetComponentInChildren<Renderer>() : null;
             if (top == null)
             {
-                return new Vector3(DefaultSideOffset, 0f, 0f);
+                position = transform.position + Vector3.up * 0.9f;
+                rotation = transform.rotation;
+                return;
             }
 
             Bounds bounds = top.bounds;
-            float sizeX = Mathf.Abs(Vector3.Dot(bounds.size, transform.right.normalized));
-            float sizeZ = Mathf.Abs(Vector3.Dot(bounds.size, transform.forward.normalized));
+            Vector3 center = bounds.center;
+            float halfX = Mathf.Max(0.05f, bounds.extents.x - Inset);
+            float halfZ = Mathf.Max(0.05f, bounds.extents.z - Inset);
 
-            Vector3 center = transform.InverseTransformPoint(bounds.center);
-            center.y = 0f;
-
-            if (sizeZ >= sizeX * ElongatedRatio)
+            // 피할 지점: 의자 자리. 없으면 음식 놓는 자리.
+            List<Vector3> avoidPoints = new List<Vector3>();
+            Transform seatRoot = transform.Find("SeatPoints");
+            if (seatRoot != null)
             {
-                return center + new Vector3(0f, 0f, sizeZ * 0.5f + EndGap);
+                foreach (Transform point in seatRoot) avoidPoints.Add(point.position);
+            }
+            if (avoidPoints.Count == 0)
+            {
+                Transform foodRoot = transform.Find("FoodPoints");
+                if (foodRoot != null)
+                {
+                    foreach (Transform point in foodRoot) avoidPoints.Add(point.position);
+                }
             }
 
-            if (sizeX >= sizeZ * ElongatedRatio)
+            Vector3 best = center;
+            float bestScore = float.MinValue;
+            for (float angle = 0f; angle < 360f; angle += AngleStep)
             {
-                return center + new Vector3(sizeX * 0.5f + EndGap, 0f, 0f);
+                float radians = angle * Mathf.Deg2Rad;
+                Vector3 candidate = new Vector3(
+                    center.x + Mathf.Cos(radians) * halfX, 0f, center.z + Mathf.Sin(radians) * halfZ);
+
+                float nearest = 10f;
+                foreach (Vector3 avoid in avoidPoints)
+                {
+                    float distance = Vector2.Distance(new Vector2(candidate.x, candidate.z), new Vector2(avoid.x, avoid.z));
+                    if (distance < nearest) nearest = distance;
+                }
+
+                if (nearest > bestScore)
+                {
+                    bestScore = nearest;
+                    best = candidate;
+                }
             }
 
-            return new Vector3(DefaultSideOffset, 0f, 0f);
+            position = new Vector3(best.x, bounds.max.y, best.z);
+
+            Vector3 facing = new Vector3(center.x - best.x, 0f, center.z - best.z);
+            if (facing.sqrMagnitude < 0.01f)
+            {
+                facing = transform.forward;
+                facing.y = 0f;
+            }
+            rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
         }
 
-        private GameObject CreateKioskPart(
+        private GameObject CreateKioskPart(Transform parent,
             PrimitiveType type, string partName, Vector3 localPosition, Vector3 localScale, Color color)
         {
             GameObject part = GameObject.CreatePrimitive(type);
             part.name = partName;
-            part.transform.SetParent(kioskObject.transform, false);
+            part.transform.SetParent(parent, false);
             part.transform.localPosition = localPosition;
             part.transform.localScale = localScale;
 

@@ -69,7 +69,46 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
         ConfigureEventSystem();
         ConfigureCanvases();
+        panelVrApplied = IsPanelScene() && XRSettings.isDeviceActive;
         IsSceneConfigured = true;
+    }
+
+    // 위저드·메인메뉴가 지금 VR 배치인지. 씬을 구성할 때 정하고, 그 뒤 헤드셋 상태가 바뀌면 Update 에서 바꿉니다.
+    private bool panelVrApplied;
+
+    /// <summary>
+    /// 위저드(2026-11-28)·메인메뉴(2026-11-29)에서 헤드셋을 쓰고 벗을 때마다 VR ↔ PC 화면을 바꿉니다.
+    /// 시뮬레이션 씬처럼 헤드셋 켜짐(XRSettings.isDeviceActive)을 봅니다.
+    /// UI 입력(마우스 ↔ 레이·손가락)과 창 배치(화면 전체 ↔ 공간 창)를 바꿉니다. 메인메뉴는 카메라(모니터용 ↔ 헤드셋 눈)도 바꿉니다.
+    /// </summary>
+    private void Update()
+    {
+        if (!IsSceneConfigured || !IsPanelScene()) return;
+        bool headset = XRSettings.isDeviceActive;
+        if (headset == panelVrApplied) return;
+
+        panelVrApplied = headset;
+        EventSystem eventSystem = EventSystem.current != null
+            ? EventSystem.current
+            : FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
+        if (headset)
+        {
+            // 레이 입력 모듈을 먼저 켜야 공간 창의 레이 입력면(PointableCanvas)이 등록됩니다.
+            IsdkCanvasInput.ApplyModuleState(eventSystem);
+            ApplyPanelVr();
+        }
+        else
+        {
+            if (IsMainMenuScene()) MainMenuVrLayout.ToPc();
+            else WizardVrLayout.ToPc();
+            IsdkCanvasInput.ApplyModuleState(eventSystem);
+        }
+    }
+
+    private static void ApplyPanelVr()
+    {
+        if (IsMainMenuScene()) MainMenuVrLayout.Apply();
+        else WizardVrLayout.Apply();
     }
 
     private static bool IsMainMenuScene()
@@ -78,12 +117,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     }
 
     /// <summary>
-    /// 메인메뉴는 PC 화면 전용이라 XR을 쓰지 않습니다.
-    /// 위저드(설정 화면)는 2026-11-23부터 헤드셋이 있으면 VR(공간 창 두 개, WizardVrLayout), 없으면 PC 화면입니다.
+    /// XR 을 아예 쓰지 않는 씬. 2026-11-29 부터 없습니다: 메인메뉴도 위저드처럼 헤드셋이 있으면 VR(공간 창, MainMenuVrLayout),
+    /// 없으면 PC 화면입니다. 위저드(설정 화면)는 2026-11-23 부터 같은 방식(WizardVrLayout)입니다.
     /// </summary>
     private static bool IsDesktopScene()
     {
-        return SceneManager.GetActiveScene().name == "MainMenu";
+        return false;
     }
 
     private static bool IsWizardScene()
@@ -91,14 +130,25 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         return SceneManager.GetActiveScene().name == "BlockEditorWizard";
     }
 
+    /// <summary>헤드셋을 쓰고 벗을 때 PC 화면 ↔ VR 공간 창으로 바뀌는 씬(위저드·메인메뉴).</summary>
+    private static bool IsPanelScene()
+    {
+        return IsWizardScene() || IsMainMenuScene();
+    }
+
     private static void StopXrIfDesktopScene()
     {
-        if (!IsDesktopScene()) return;
-
+        // 메인메뉴의 예전 XRI 리그(XR Origin)는 쓰지 않습니다. VR 은 Meta 리그(OVRCameraRig)로 합니다.
+        // Meta 리그는 눈 카메라를 스스로 다시 켜서 모니터용 카메라 위에 덮어 그리므로, PC 화면으로 시작할 때는 리그를 통째로 꺼 둡니다.
+        // 헤드셋이 켜지면 MainMenuVrLayout 이 리그를 켭니다.
         if (IsMainMenuScene())
         {
             DisableMainMenuXrOrigins();
+            OVRCameraRig rig = FindFirstObjectByType<OVRCameraRig>(FindObjectsInactive.Include);
+            if (rig != null) rig.gameObject.SetActive(false);
         }
+
+        if (!IsDesktopScene()) return;
 
         XRManagerSettings manager = XRGeneralSettings.Instance != null
             ? XRGeneralSettings.Instance.Manager
@@ -111,8 +161,8 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
     }
 
     /// <summary>
-    /// 메인 메뉴와 위저드에서는 퀘스트 연동(스테레오 렌더링)을 끄고,
-    /// 다른 씬(VR 시뮬레이션 등)에 들어갈 때 켭니다.
+    /// 퀘스트 연동(XR)을 켭니다. 모든 씬에서 켜고, 헤드셋이 켜짐으로 잡힐 때까지 잠깐 기다립니다
+    /// (2026-11-29 메인메뉴도 켬. 예전에는 메인메뉴에서 끄고 다른 씬에 들어갈 때 켰음).
     /// </summary>
     private static IEnumerator ConfigureXrSubsystems()
     {
@@ -236,6 +286,8 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
                 if (sceneCamera != desktopCamera)
                 {
                     sceneCamera.enabled = false;
+                    // 메인메뉴는 모니터용 카메라와 Meta 리그 눈 카메라가 둘 다 있어(2026-11-29) 소리 듣는 곳도 하나만 남깁니다.
+                    if (IsMainMenuScene() && sceneCamera.TryGetComponent(out AudioListener listener)) listener.enabled = false;
                 }
             }
         }
@@ -304,9 +356,30 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         }
 
         // 위저드: 헤드셋이 켜져 있으면 화면 전체 캔버스를 공간 창 두 개로 나눠 띄웁니다(Meta 리그라 위 XROrigin 경로를 타지 않음).
-        if (IsWizardScene() && XRSettings.isDeviceActive)
+        // 메인메뉴(2026-11-29)도 같은 방식입니다(MainMenuVrLayout).
+        if (IsPanelScene())
         {
-            WizardVrLayout.Apply();
+            DisableTeleport();
+            if (XRSettings.isDeviceActive)
+            {
+                IsdkCanvasInput.ApplyModuleState(EventSystem.current);
+                ApplyPanelVr();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 메인메뉴·위저드에서는 텔레포트를 쓰지 않습니다(2026-11-30). Meta 리그의 텔레포트(맨손 제스처·컨트롤러)만 끄고
+    /// 나머지 손·레이 입력은 그대로 둡니다. 시뮬레이션 씬은 IsdkLocomotionBridge 가 설정대로 켭니다.
+    /// </summary>
+    private static void DisableTeleport()
+    {
+        OVRCameraRig rig = FindFirstObjectByType<OVRCameraRig>(FindObjectsInactive.Include);
+        if (rig == null) return;
+        foreach (Transform t in rig.GetComponentsInChildren<Transform>(true))
+        {
+            if ((t.name == "TeleportMicrogestureInteractor" || t.name == "TeleportControllerInteractor") && t.gameObject.activeSelf)
+                t.gameObject.SetActive(false);
         }
     }
 
@@ -328,8 +401,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         foreach (Camera sceneCamera in FindObjectsByType<Camera>(
                      FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
+            // Meta 리그는 왼쪽 눈 카메라(LeftEyeAnchor)에도 MainCamera 태그가 붙어 있습니다. 한쪽 눈 전용 카메라를 고르면
+            // 가운데 눈 카메라(CenterEyeAnchor)가 꺼져 위저드 패스스루 배경 등이 엉뚱한 카메라에 걸렸습니다(2026-11-30 퀘스트 빌드).
+            // 찾는 순서는 빌드마다 다를 수 있어 양쪽 눈을 다 그리는 카메라만 고릅니다.
             if (sceneCamera.gameObject.activeInHierarchy &&
-                sceneCamera.CompareTag("MainCamera"))
+                sceneCamera.CompareTag("MainCamera") &&
+                sceneCamera.stereoTargetEye == StereoTargetEyeMask.Both)
             {
                 return sceneCamera;
             }

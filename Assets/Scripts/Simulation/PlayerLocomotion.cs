@@ -75,8 +75,13 @@ namespace Simulation
         [Tooltip("식당 바닥의 월드 Y 높이")]
         public float xrFloorWorldY = 0f;
 
-        [Tooltip("XR 눈높이에 추가로 더하는 높이(m). 실제로 쓴 높이 + 이 값이 됩니다.")]
+        [Tooltip("XR 눈높이에 추가로 더하는 높이(m). 실제로 쓴 높이 + 이 값이 됩니다. 눈높이를 맞추기 전까지만 씁니다.")]
         public float xrExtraHeight = 0.3f;
+
+        [Header("XR 눈높이 맞추기")]
+        [Tooltip("시작할 때와 설정 창 '다시 맞추기'에서 맞추는 눈높이(식당 바닥부터, m). " +
+                 "SimulationRunner 가 남자 손님 눈높이(모델 눈높이 × 손님 크기)로 넣어 줍니다.")]
+        public float avatarEyeHeight = 1.9f;
 
         [Header("손님과의 충돌")]
         [Tooltip("걷는 손님과 이 간격(m)보다 가까워지면 플레이어를 밀어냅니다.")]
@@ -124,6 +129,19 @@ namespace Simulation
 
         private Transform xrTrackingSpace;
         private float xrTrackingSpaceOriginalLocalY;
+
+        /// <summary>
+        /// 남자 손님 모델(Pop System Man_ 프리팹, 키 1.84m)의 눈높이(m, 손님 크기 1 기준). 모델에 눈 뼈가 없어
+        /// 키 × 눈높이 비율 0.933(성인 평균)으로 잡았습니다(2026-11-28).
+        /// </summary>
+        public const float MaleGuestModelEyeHeight = 1.72f;
+        // 시작할 때 자동으로 맞추기 전에, 머리 높이가 이 값(m)보다 높게 이 시간(초) 동안 계속 들어와야 합니다.
+        // 헤드셋이 머리 위치를 잡기 전에는 높이가 0이라 그때 재면 틀립니다.
+        private const float AutoAlignMinHeadHeight = 0.5f;
+        private const float AutoAlignStableSeconds = 0.5f;
+        private bool eyeHeightAligned;
+        private float alignedXrExtraHeight;
+        private float autoAlignTimer;
 
         private CharacterController characterController;
         private float locomotionRootY;
@@ -199,6 +217,7 @@ namespace Simulation
         private void Update()
         {
             // XR은 씬 로드 몇 프레임 뒤에 켜지므로, 이동 가능 단계와 상관없이 매 프레임 확인합니다.
+            AutoAlignEyeHeightOnce();
             ApplyXrFloorOffset();
 
             // 조이스틱으로 실제 이동할 때만 갱신하면, 가만히 서서 고개를 숙이거나
@@ -212,6 +231,9 @@ namespace Simulation
 
             // 이동할 수 없는 단계에서도 멀어진 손님과의 충돌은 다시 켜야 합니다.
             RestoreEscapedGuestCollisions();
+
+            // PC(마우스) 테스트: 오른쪽 버튼을 누른 채 끌면 시점을 돌립니다. 헤드셋을 쓰면 동작하지 않습니다.
+            UpdateDesktopMouseLook();
 
             if (!isInteractivePhase)
             {
@@ -606,6 +628,47 @@ namespace Simulation
             transform.position = flatPosition;
         }
 
+        [Header("PC 마우스 시점 회전")]
+        [Tooltip("오른쪽 버튼을 누른 채 마우스를 1픽셀 움직일 때 도는 각도(도)")]
+        public float mouseLookSensitivity = 0.15f;
+
+        [Tooltip("위아래로 볼 수 있는 최대 각도(도)")]
+        [Range(10f, 89f)] public float mouseLookMaxPitch = 80f;
+
+        private float desktopPitch;
+
+        /// <summary>
+        /// 헤드셋 없이 PC 로 테스트할 때, 마우스 오른쪽 버튼을 누른 채 끌면 좌우(몸 전체)·위아래(카메라)로 시점을 돌립니다.
+        /// </summary>
+        private void UpdateDesktopMouseLook()
+        {
+            if (XRSettings.isDeviceActive) return;
+
+            bool rightHeld = false;
+            Vector2 delta = Vector2.zero;
+#if ENABLE_INPUT_SYSTEM
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                rightHeld = mouse.rightButton.isPressed;
+                delta = mouse.delta.ReadValue();
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            rightHeld = Input.GetMouseButton(1);
+            delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 10f;
+#endif
+            if (!rightHeld || delta.sqrMagnitude < 0.0001f) return;
+
+            RotatePlayer(delta.x * mouseLookSensitivity);
+
+            Transform pitchTarget = xrTrackingSpace != null ? xrTrackingSpace : xrCamera;
+            if (pitchTarget == null || pitchTarget == transform) return;
+
+            desktopPitch = Mathf.Clamp(desktopPitch - delta.y * mouseLookSensitivity,
+                -mouseLookMaxPitch, mouseLookMaxPitch);
+            pitchTarget.localRotation = Quaternion.Euler(desktopPitch, 0f, 0f);
+        }
+
         private void RotatePlayer(float degrees)
         {
             Vector3 pivot = xrCamera != null ? xrCamera.position : transform.position;
@@ -625,13 +688,56 @@ namespace Simulation
             float scaleY = Mathf.Approximately(transform.lossyScale.y, 0f) ? 1f : transform.lossyScale.y;
             bool xrActive = XRSettings.isDeviceActive;
             bool shouldApply = xrActive ? alignXrFloor : applyCameraHeight;
-            float heightFromFloor = xrActive ? xrExtraHeight : cameraHeight;
+            float xrHeight = eyeHeightAligned ? alignedXrExtraHeight : xrExtraHeight;
+            float heightFromFloor = xrActive ? xrHeight : cameraHeight;
 
             Vector3 local = xrTrackingSpace.localPosition;
             local.y = shouldApply
                 ? (xrFloorWorldY + heightFromFloor - transform.position.y) / scaleY
                 : xrTrackingSpaceOriginalLocalY;
             xrTrackingSpace.localPosition = local;
+        }
+
+        /// <summary>
+        /// XR 눈높이를 지금 자세 그대로 남자 손님 눈높이(avatarEyeHeight)에 맞춥니다(2026-11-28).
+        /// 누르는 순간의 실제 머리 높이를 재서 그만큼만 올리거나 내리므로, 앉든 서든, 키가 크든 작든,
+        /// 헤드셋이 바닥을 잘못 잡았든 손님과 같은 눈높이가 됩니다. 그 뒤 숙이거나 일어나는 움직임은 그대로 따라갑니다.
+        /// 시작할 때 한 번 자동으로 부르고, 설정 창 '다시 맞추기' 버튼도 이것을 부릅니다.
+        /// </summary>
+        /// <returns>XR 이 아니거나 머리 위치를 아직 못 잡아 맞추지 못했으면 false</returns>
+        public bool AlignEyeHeight()
+        {
+            if (!XRSettings.isDeviceActive || xrCamera == null || xrTrackingSpace == null) return false;
+
+            float headHeight = RealHeadHeight();
+            if (headHeight <= 0.05f) return false;
+
+            alignedXrExtraHeight = avatarEyeHeight - headHeight;
+            eyeHeightAligned = true;
+            ApplyXrFloorOffset();
+            return true;
+        }
+
+        /// <summary>헤드셋이 머리 위치를 잡으면(높이가 0.5초 동안 계속 들어오면) 한 번만 자동으로 눈높이를 맞춥니다.</summary>
+        private void AutoAlignEyeHeightOnce()
+        {
+            if (eyeHeightAligned || !XRSettings.isDeviceActive || xrCamera == null || xrTrackingSpace == null) return;
+
+            if (RealHeadHeight() < AutoAlignMinHeadHeight)
+            {
+                autoAlignTimer = 0f;
+                return;
+            }
+
+            // 시뮬레이션은 시간을 압축하므로 실제 시간으로 잽니다.
+            autoAlignTimer += Time.unscaledDeltaTime;
+            if (autoAlignTimer >= AutoAlignStableSeconds) AlignEyeHeight();
+        }
+
+        /// <summary>헤드셋이 알려 주는 실제 머리 높이(m). 바닥 기준 추적이라 TrackingSpace 안 카메라 높이가 곧 머리 높이입니다.</summary>
+        private float RealHeadHeight()
+        {
+            return xrCamera.localPosition.y * xrTrackingSpace.lossyScale.y;
         }
 
         private void RefreshCharacterController()

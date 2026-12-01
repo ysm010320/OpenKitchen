@@ -25,7 +25,6 @@ namespace Simulation
         [SerializeField, Tooltip("손님이 앉은 뒤 키오스크로 주문하기까지 걸리는 최대 시간(초)입니다.")]
         private float kioskOrderDelayMax = 8f;
 
-        private readonly List<StatusWindows.KioskRow> kioskStatusRows = new List<StatusWindows.KioskRow>();
         private bool kioskSetupDone;
 
         // "직접 조리만"은 시작부터 끝까지 전체 패스스루라 주문 말풍선을 볼 수도 누를 수도 없습니다.
@@ -82,34 +81,55 @@ namespace Simulation
             }
         }
 
+        // 예전 키오스크 주문 창(테이블·메뉴·가격)은 운영 현황과 겹쳐 없앴습니다(2026-11-29). 가격은 운영 현황 줄에 나옵니다.
+        // 여기서는 테이블 위 키오스크 화면만 맞춥니다.
         private void UpdateKioskBoard()
         {
-            EnsureStatusWindows();
+            UpdateKioskScreens();
+        }
 
-            List<int> tableIds = new List<int>(tableOrders.Keys);
-            tableIds.Sort();
-
-            kioskStatusRows.Clear();
-            foreach (int tableId in tableIds)
+        /// <summary>주문 금액(원): 받은 요리 가격의 합.</summary>
+        private static int OrderTotal(TableOrderData order)
+        {
+            int total = 0;
+            foreach (FoodOrderUnit unit in order.units)
             {
-                TableOrderData order = tableOrders[tableId];
-                if (order == null || order.isFinished) continue;
+                if (unit != null) total += unit.acceptedPrice;
+            }
+            return total;
+        }
 
-                int total = 0;
-                foreach (FoodOrderUnit unit in order.units)
+        /// <summary>
+        /// 테이블 키오스크 화면을 주문 상태에 맞춥니다(2026-11-23). 0.25초마다 불리고,
+        /// 화면 쪽은 값이 바뀐 테이블만 다시 그립니다.
+        /// - 빈 테이블: 대기 / 손님이 앉았는데 주문 전: 주문 중 / 주문 뒤: 주문 내역·합계·조리 상태
+        /// </summary>
+        private void UpdateKioskScreens()
+        {
+            foreach (KeyValuePair<int, RestaurantTable> pair in restaurantTables)
+            {
+                RestaurantTable table = pair.Value;
+                if (table == null) continue;
+
+                if (tableOrders.TryGetValue(pair.Key, out TableOrderData order) && order != null && !order.isFinished)
                 {
-                    if (unit != null) total += unit.acceptedPrice;
+                    table.SetKioskScreen(RestaurantTable.KioskScreenState.Ordered, order.BuildSummary(true), OrderTotal(order),
+                        GetOrderStateIndex(order));
+                    continue;
                 }
 
-                kioskStatusRows.Add(new StatusWindows.KioskRow
-                {
-                    tableId = order.tableId,
-                    summary = order.BuildSummary(true),
-                    price = total
-                });
+                bool seated = tableOccupancies.TryGetValue(pair.Key, out int occupants) && occupants > 0;
+                table.SetKioskScreen(seated ? RestaurantTable.KioskScreenState.Ordering : RestaurantTable.KioskScreenState.Idle,
+                    null, 0, -1);
             }
+        }
 
-            statusWindows.SetKiosk(kioskStatusRows);
+        /// <summary>0 조리 대기, 1 조리 중, 2 서빙 대기, 3 식사 중, 4 완료</summary>
+        private static int GetOrderStateIndex(TableOrderData order)
+        {
+            if (order.isFinished) return 4;
+            if (order.isReady) return order.isServed ? 3 : 2;
+            return order.isCooking ? 1 : 0;
         }
     }
 }

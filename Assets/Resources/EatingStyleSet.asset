@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86c5b9ee687e2c046a138a6ef0fcce3c, type: 3}
+  m_Name: EatingStyleSet
+  m_EditorClassIdentifier: Assembly-CSharp::Simulation.EatingStyleSet
+  spoonController: {fileID: 9100000, guid: 80f5896e2a0b6924eb641943da623d7e, type: 2}
+  chopsticksController: {fileID: 9100000, guid: f5f02514fbcf8ae44ad25eeb2487a380, type: 2}
+  handsController: {fileID: 9100000, guid: 32014e88bbbf63c478dbdebafd31d90f, type: 2}
+  chopstickPrefab: {fileID: 8635874254815134021, guid: c7260c47df497b24abfa718209b1df3b, type: 3}
+  chopstickWorldLength: 0.23
+  rules:
+  - style: 1
+    keywords:
+    - "\uAD6D\uBC25"
+    - "\uCC0C\uAC1C"
+    - "\uAD6D"
+    - "\uD0D5"
+    - "\uBE44\uBE54\uBC25"
+    - "\uC8FD"
+    - "\uCE74\uB808"
+    - "\uC218\uD504"
+    - "\uC2A4\uD504"
+  - style: 2
+    keywords:
+    - "\uB77C\uBA74"
+    - "\uBA74"
+    - "\uAD6D\uC218"
+    - "\uC6B0\uB3D9"
+    - "\uBC31\uBC18"
+    - "\uC9DC\uC7A5"
+    - "\uC9EC\uBF55"
+    - "\uCD08\uBC25"
+    - "\uB36E\uBC25"
+  - style: 3
+    keywords:
+    - "\uBC84\uAC70"
+    - "\uC0CC\uB4DC\uC704\uCE58"
+    - "\uD56B\uB3C4\uADF8"
+    - "\uD53C\uC790"

@@ -51,6 +51,9 @@ public static class IsdkCanvasInput
         // PointableCanvas 가 시작될 때 PointableCanvasModule 이 이미 있어야 등록됩니다.
         EnsurePointableModule();
 
+        // 레이 길이를 늘리는 IsdkRayInput 을 미리 만들어 둡니다(멀리 있는 월드 UI 까지 레이가 닿게, 2026-11-23).
+        _ = IsdkRayInput.IsAvailable;
+
         Rect rect = ((RectTransform)canvas.transform).rect;
         int layer = canvas.gameObject.layer;
 
@@ -83,6 +86,30 @@ public static class IsdkCanvasInput
         }
 
         root.SetActive(true);
+    }
+
+    /// <summary>
+    /// 캔버스 크기가 바뀐 뒤(예: 내용에 따라 길어지는 상태 창) 레이·찌르기가 닿는 면을 지금 캔버스 크기 + 여백으로 다시 맞춥니다(2026-11-29).
+    /// 붙일 때 크기로만 잡혀 있으면, 창이 길어진 만큼 아래쪽(이동 막대 등)에서 레이가 빠져 포인터가 사라졌습니다.
+    /// </summary>
+    public static void UpdateBounds(Canvas canvas, float marginPixels)
+    {
+        if (canvas == null) return;
+        SetBounds(canvas, ((RectTransform)canvas.transform).rect, marginPixels);
+    }
+
+    /// <summary>
+    /// 레이·찌르기가 닿는 면을 캔버스 안의 주어진 사각형(캔버스 로컬 px) + 여백으로 맞춥니다(2026-11-30).
+    /// 보이는 내용이 캔버스 사각형과 다를 때(위저드: 카드 + 카드 아래 이동 막대) 씁니다.
+    /// </summary>
+    public static void SetBounds(Canvas canvas, Rect rect, float marginPixels)
+    {
+        if (canvas == null || !IsAttached(canvas)) return;
+        Transform surface = canvas.transform.Find("ISDK Input/Surface");
+        BoundsClipper clipper = surface != null ? surface.GetComponent<BoundsClipper>() : null;
+        if (clipper == null) return;
+        clipper.Position = rect.center;
+        clipper.Size = new Vector3(rect.width + marginPixels * 2f, rect.height + marginPixels * 2f, 10f);
     }
 
     /// <summary>

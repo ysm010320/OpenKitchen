@@ -358,25 +358,8 @@ public sealed class BlockEditorWizardPanel : MonoBehaviour
             selectionHintText.color = accent;
     }
 
-    private void HideLegacyBlockEditorObjects(Transform wizard)
-    {
-        NodeWorkspaceManager manager = GetComponent<NodeWorkspaceManager>();
-        if (manager != null) manager.enabled = false;
-
-        for (int i = 0; i < transform.childCount; i++)
-        {
-            Transform child = transform.GetChild(i);
-            if (child != wizard) child.gameObject.SetActive(false);
-        }
-        wizard.gameObject.SetActive(true);
-        wizard.SetAsLastSibling();
-    }
-
     private void EnforceWizardOnly()
     {
-        NodeWorkspaceManager manager = GetComponent<NodeWorkspaceManager>();
-        if (manager != null) manager.enabled = false;
-
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             Transform child = transform.GetChild(i);

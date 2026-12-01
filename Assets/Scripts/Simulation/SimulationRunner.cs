@@ -73,10 +73,6 @@ namespace Simulation
         [Tooltip("직원(주방장) 대사창의 카메라 기준 높이(Y)입니다. 음수면 시야보다 아래에 표시됩니다.")]
         public float staffSubtitleLocalHeight = -0.5f;
 
-        [Header("발소리 튜닝")]
-        [Tooltip("손님 한 걸음마다의 이동 거리(m)입니다. 작을수록 발소리가 자주 납니다.")]
-        public float footstepStrideLength = 1.4f;
-
         [Header("주방 UI 세부 위치")]
         public Vector3 kitchenSignLocalPosition = new Vector3(0f, 0.35f, 0f);
         public Vector3 cookingUILocalPosition = new Vector3(0f, -0.15f, 0f);
@@ -162,7 +158,6 @@ namespace Simulation
             guest.ApplyRestaurantScale(settings.scaleMultiplier);
             guest.ConfigureSeatedAnimation(seatedGuestController);
             guest.ConfigureEatingAnimation(eatingGuestController);
-            guest.footstepStrideLength = footstepStrideLength;
         }
 
         /// <summary>테이블 좌석 포인트에 현재 인스펙터 튜닝 값을 반영했음.</summary>
@@ -229,9 +224,9 @@ namespace Simulation
         /// </summary>
         private void Update()
         {
-            UpdateGuestCanvasRotation();
             UpdateReadyFoodPickupInput();
             UpdateHeldFoodTableContact();
+            UpdateHospitality();
             UpdateServingTray();
             UpdateFoodServingInput();
             UpdateTableOrderPanels();

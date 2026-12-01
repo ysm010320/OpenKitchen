@@ -21,6 +21,9 @@ namespace Simulation
         public const float MetersPerPixel = 0.001f;
 
         private const int CornerRadius = 24;
+        // 모서리 크기 손잡이 둘레 판정(px = mm): 크기, 창 안쪽으로 들어오는 만큼
+        private const float CornerHitPixels = 120f;
+        private const float CornerHitInsetPixels = 16f;
 
         private static TMP_FontAsset hudFont;
 
@@ -88,11 +91,150 @@ namespace Simulation
             HudTheme.Changed -= ApplyTheme;
         }
 
-        /// <summary>레이·손가락·마우스 입력을 붙입니다. 내용을 다 만든 뒤 한 번 부릅니다.</summary>
-        public void AttachInput()
+        /// <summary>
+        /// 레이·손가락·마우스 입력을 붙입니다. 내용을 다 만든 뒤 한 번 부릅니다.
+        /// marginPixels: 레이가 닿는 면을 창보다 사방으로 넓히는 폭. 모서리 손잡이처럼 창 밖에 있는 것도 잡히게 할 때 넓힙니다.
+        /// </summary>
+        public void AttachInput(float marginPixels = 16f)
         {
             if (Camera.main != null) canvas.worldCamera = Camera.main;
-            IsdkCanvasInput.Attach(canvas, 16f, enablePoke: true);
+            inputMargin = marginPixels;
+            IsdkCanvasInput.Attach(canvas, marginPixels, enablePoke: true);
+        }
+
+        // AttachInput 의 여백. 높이가 바뀌면 레이가 닿는 면도 이 여백으로 다시 맞춥니다.
+        private float inputMargin = 16f;
+
+        /// <summary>창 아래 이동 막대(그림)입니다.</summary>
+        public Image MoveBar => moveBar != null ? moveBar.GetComponent<Image>() : null;
+
+        /// <summary>
+        /// 이동 막대 둘레에 잡기 쉬운 넓은 투명 판정(가로 160·세로 40px)을 붙입니다(2026-11-23, 창 옮기기).
+        /// 막대 그림은 8px 로 얇아서 레이로 맞추기 어렵기 때문입니다. 판정에 붙은 오브젝트를 돌려줍니다.
+        /// </summary>
+        public GameObject AddMoveBarHitArea()
+        {
+            if (moveBar == null) return null;
+            Transform existing = moveBar.parent.Find("MoveBarHit");
+            if (existing != null) return existing.gameObject;
+
+            GameObject hit = new GameObject("MoveBarHit", typeof(RectTransform), typeof(Image));
+            hit.layer = uiLayer;
+            RectTransform rect = (RectTransform)hit.transform;
+            rect.SetParent(moveBar.parent, false);
+            rect.anchorMin = moveBar.anchorMin;
+            rect.anchorMax = moveBar.anchorMax;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(160f, 40f);
+            rect.anchoredPosition = moveBar.anchoredPosition + new Vector2(moveBar.sizeDelta.x * 0.5f, -moveBar.sizeDelta.y * 0.5f);
+            Image image = hit.GetComponent<Image>();
+            image.color = new Color(1f, 1f, 1f, 0f);
+            image.raycastTarget = true;
+            return hit;
+        }
+
+        /// <summary>
+        /// 네 모서리 바깥에 창 모서리 곡선을 따라 짧은 곡선 손잡이(이동 막대와 같은 색·두께)를 붙입니다(2026-11-23, 창 크기 조절).
+        /// 순서: 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래. 각 손잡이는 잡기 쉽게 곡선을 감싼 네모 판정을 가집니다.
+        /// </summary>
+        public Image[] AddCornerHandles()
+        {
+            const int gap = 12;
+            const int thickness = 8;
+            int radius = CornerRadius + gap;
+            Sprite arc = CornerArc(radius, thickness);
+            float size = radius + thickness + 2f;
+            Vector2 panelSize = content.sizeDelta;
+            // 모서리 곡선의 중심(창 왼쪽 위 기준 px, 아래가 +)과 돌리는 각도
+            Vector2[] centers =
+            {
+                new Vector2(CornerRadius, CornerRadius),
+                new Vector2(panelSize.x - CornerRadius, CornerRadius),
+                new Vector2(panelSize.x - CornerRadius, panelSize.y - CornerRadius),
+                new Vector2(CornerRadius, panelSize.y - CornerRadius)
+            };
+            float[] angles = { 0f, -90f, -180f, -270f };
+
+            Image[] handles = new Image[4];
+            for (int i = 0; i < 4; i++)
+            {
+                GameObject handle = new GameObject("CornerHandle" + i, typeof(RectTransform), typeof(Image));
+                handle.layer = uiLayer;
+                RectTransform rect = (RectTransform)handle.transform;
+                rect.SetParent(transform, false);
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+                // 그림의 오른쪽 아래가 곡선 중심입니다. 그 점을 기준으로 돌려 네 모서리에 맞춥니다.
+                rect.pivot = new Vector2(1f, 0f);
+                rect.sizeDelta = new Vector2(size, size);
+                rect.anchoredPosition = new Vector2(centers[i].x, -centers[i].y);
+                rect.localEulerAngles = new Vector3(0f, 0f, angles[i]);
+                Image image = handle.GetComponent<Image>();
+                image.sprite = arc;
+                image.raycastTarget = true;
+                Track(image, HudTheme.Role.Bar);
+                handles[i] = image;
+
+                // 둘레 판정(2026-12-01): 손잡이는 평소에 숨어 있어, 곡선보다 넓은 보이지 않는 판정에 포인터가 들어오면 보이고 잡힙니다.
+                // 곡선 바깥쪽으로 펼치고 창 안쪽으로는 조금만 들어옵니다(창 내용 클릭을 막지 않게). 손잡이의 자식이라 함께 돌고 함께 켜지고 꺼집니다.
+                GameObject hit = new GameObject("Hit", typeof(RectTransform), typeof(Image));
+                hit.layer = uiLayer;
+                RectTransform hitRect = (RectTransform)hit.transform;
+                hitRect.SetParent(rect, false);
+                hitRect.anchorMin = hitRect.anchorMax = new Vector2(1f, 0f);
+                hitRect.pivot = new Vector2(1f, 0f);
+                hitRect.sizeDelta = new Vector2(CornerHitPixels, CornerHitPixels);
+                hitRect.anchoredPosition = new Vector2(-CornerRadius + CornerHitInsetPixels, CornerRadius - CornerHitInsetPixels);
+                Image hitImage = hit.GetComponent<Image>();
+                hitImage.color = new Color(1f, 1f, 1f, 0f);
+                hitImage.raycastTarget = true;
+            }
+
+            return handles;
+        }
+
+        private static readonly Dictionary<long, Sprite> ArcCache = new Dictionary<long, Sprite>();
+
+        /// <summary>왼쪽 위 사분면에 그린 짧은 곡선(15~75도). 곡선 중심은 그림의 오른쪽 아래 모서리입니다.</summary>
+        internal static Sprite CornerArc(int radius, int thickness)
+        {
+            long key = ((long)radius << 16) | (uint)thickness;
+            if (ArcCache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int size = radius + thickness + 2;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = $"HudCornerArc_{radius}_{thickness}",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            Color32[] pixels = new Color32[size * size];
+            float half = thickness * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    // 곡선 중심(size, 0)에서 왼쪽 위 방향
+                    float dx = size - (x + 0.5f);
+                    float dy = y + 0.5f;
+                    // 곡선 가운데 선 위에서 가장 가까운 점까지의 거리로 칠합니다(캡슐 모양).
+                    // 15~75도 밖에서는 끝점까지의 거리가 되어 끝이 반원으로 둥글게 닫힙니다(2026-11-23, 뾰족한 끝 → 둥근 끝).
+                    float angle = Mathf.Clamp(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg, 15f, 75f) * Mathf.Deg2Rad;
+                    float px = Mathf.Cos(angle) * radius;
+                    float py = Mathf.Sin(angle) * radius;
+                    float distance = Mathf.Sqrt((dx - px) * (dx - px) + (dy - py) * (dy - py));
+                    float alpha = Mathf.Clamp01(half - distance + 0.5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            Sprite sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            sprite.name = texture.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            ArcCache[key] = sprite;
+            return sprite;
         }
 
         /// <summary>그림 없는 빈 묶음(페이지 등)을 붙입니다. 안에 다른 요소를 넣고 통째로 켜고 끌 때 씁니다.</summary>
@@ -191,6 +333,24 @@ namespace Simulation
             ((RectTransform)transform).sizeDelta = new Vector2(width, heightPixels + 28f);
             content.sizeDelta = new Vector2(width, heightPixels);
             moveBar.anchoredPosition = new Vector2(moveBar.anchoredPosition.x, -(heightPixels + 14f));
+            // 레이가 닿는 면도 새 높이로(2026-11-29: 길어진 창 아래 이동 막대에서 포인터가 사라지던 문제).
+            IsdkCanvasInput.UpdateBounds(canvas, inputMargin);
+
+            // 창을 옮기고 키울 수 있는 창(HudWindowPlacement)은 이동 막대 판정과 아래쪽 모서리 손잡이도 같이 내립니다(2026-11-28).
+            Transform hit = moveBar.parent.Find("MoveBarHit");
+            if (hit != null)
+            {
+                RectTransform hitRect = (RectTransform)hit;
+                hitRect.anchoredPosition = new Vector2(hitRect.anchoredPosition.x,
+                    moveBar.anchoredPosition.y - moveBar.sizeDelta.y * 0.5f);
+            }
+            for (int i = 2; i <= 3; i++)
+            {
+                Transform corner = transform.Find("CornerHandle" + i);
+                if (corner == null) continue;
+                RectTransform cornerRect = (RectTransform)corner;
+                cornerRect.anchoredPosition = new Vector2(cornerRect.anchoredPosition.x, -(heightPixels - CornerRadius));
+            }
         }
 
         /// <summary>창 아래 이동 막대를 보이거나 숨깁니다(버튼처럼 쓰는 작은 창은 숨김).</summary>

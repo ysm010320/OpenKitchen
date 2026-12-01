@@ -36,10 +36,10 @@ public sealed class IngredientApiClient : MonoBehaviour
             yield break;
         }
 
-        string url = $"{config.baseUrl.TrimEnd('/')}/ingredients/" +
-                     $"{UnityWebRequest.EscapeURL(source)}/{UnityWebRequest.EscapeURL(itemCd)}";
+        string path = $"/ingredients/{UnityWebRequest.EscapeURL(source)}/{UnityWebRequest.EscapeURL(itemCd)}";
         if (!string.IsNullOrWhiteSpace(region))
-            url += $"?region={UnityWebRequest.EscapeURL(region)}";
+            path += $"?region={UnityWebRequest.EscapeURL(region)}";
+        string url = config.baseUrl.TrimEnd('/') + path;
 
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
@@ -60,7 +60,9 @@ public sealed class IngredientApiClient : MonoBehaviour
 
             if (!string.IsNullOrEmpty(startError) || operation == null)
             {
-                onError?.Invoke($"재료 시세 API 연결 시작 실패: {startError ?? "알 수 없는 오류"}");
+                string message = $"재료 시세 API 연결 시작 실패: {startError ?? "알 수 없는 오류"}";
+                if (!TryUseCached(path, message, onSuccess))
+                    onError?.Invoke(message);
                 yield break;
             }
 
@@ -69,30 +71,63 @@ public sealed class IngredientApiClient : MonoBehaviour
             if (request.result != UnityWebRequest.Result.Success)
             {
                 string body = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-                onError?.Invoke(
+                string message =
                     $"재료 시세 API 요청 실패 [{request.result}] " +
-                    $"({request.responseCode}): {request.error} {body}");
+                    $"({request.responseCode}): {request.error} {body}";
+
+                // 서버 먼저: 연결 실패·시간 초과·서버 오류·요청 과다일 때만 저장된 값으로 대신합니다.
+                // 400, 404는 요청 자체의 문제라 대신하지 않습니다.
+                long code = request.responseCode;
+                bool canUseLocal = request.result == UnityWebRequest.Result.ConnectionError ||
+                                   code >= 500 || code == 429;
+                if (!canUseLocal || !TryUseCached(path, message, onSuccess))
+                    onError?.Invoke(message);
                 yield break;
             }
 
-            IngredientResponse data;
-            try
+            string json = request.downloadHandler.text;
+            if (!TryParse(json, out IngredientResponse data, out string parseError))
             {
-                data = JsonUtility.FromJson<IngredientResponse>(request.downloadHandler.text);
-            }
-            catch (Exception exception)
-            {
-                onError?.Invoke($"재료 시세 응답 형식 오류: {exception.Message}");
+                onError?.Invoke(parseError);
                 yield break;
             }
 
-            if (data == null || string.IsNullOrWhiteSpace(data.itemName))
-            {
-                onError?.Invoke("재료 시세 응답에 올바른 데이터가 없습니다.");
-                yield break;
-            }
-
+            LocalApiCache.Save(path, json);
             onSuccess?.Invoke(data);
         }
+    }
+
+    private static bool TryUseCached(string path, string failure, Action<IngredientResponse> onSuccess)
+    {
+        if (!LocalApiCache.TryGet(path, out string cachedJson) ||
+            !TryParse(cachedJson, out IngredientResponse cached, out _))
+            return false;
+
+        Debug.LogWarning($"[LocalCache] 서버 요청 실패, 로컬 값 사용: {path} ({failure})");
+        onSuccess?.Invoke(cached);
+        return true;
+    }
+
+    private static bool TryParse(string json, out IngredientResponse data, out string error)
+    {
+        try
+        {
+            data = JsonUtility.FromJson<IngredientResponse>(json);
+        }
+        catch (Exception exception)
+        {
+            data = null;
+            error = $"재료 시세 응답 형식 오류: {exception.Message}";
+            return false;
+        }
+
+        if (data == null || string.IsNullOrWhiteSpace(data.itemName))
+        {
+            error = "재료 시세 응답에 올바른 데이터가 없습니다.";
+            return false;
+        }
+
+        error = null;
+        return true;
     }
 }

@@ -200,9 +200,6 @@ public static class BlockEditorProjectStorage
         if (wizard != null)
             wizard.RefreshCurrentStep();
 
-        if (profile != null)
-            profile.ApplyMenusToBlocks();
-
         BlockEditorPopulationConnector.RunNormalStartupIfNeeded();
 
         EnsureRunner();

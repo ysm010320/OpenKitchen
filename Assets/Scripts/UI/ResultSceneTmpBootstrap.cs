@@ -46,6 +46,10 @@ namespace Simulation.UI
 
             SimulationResultReport report = SimulationResultStore.TryLoad(out SimulationResultReport loaded) ? loaded : null;
             ResultReportWindow.Show(report);
+
+            // 설정 창(2026-11-23): 시뮬레이션과 같은 창(Y·왼손 엄지·중지로 열기, 화면 모드, 창 배치).
+            // 결과 씬에서는 종료 버튼이 '메인메뉴로'입니다.
+            new GameObject("ResultSettings").AddComponent<WristMenu>().InitForResultScene();
         }
     }
 }

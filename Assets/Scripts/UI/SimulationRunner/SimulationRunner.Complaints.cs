@@ -222,6 +222,15 @@ namespace Simulation
                     panelT.position + panelT.right * ComplaintBubbleSideOffsetX,
                     panelT.rotation
                 );
+
+                // 패널이 플레이어 쪽으로 돌 때 오른쪽에 붙은 채 같이 돕니다(2026-11-23).
+                WorldBillboard follow = bubble.gameObject.AddComponent<WorldBillboard>();
+                follow.follow = panelT;
+                follow.followRight = ComplaintBubbleSideOffsetX;
+            }
+            else
+            {
+                bubble.gameObject.AddComponent<WorldBillboard>();
             }
             complaint.Bubble = bubble;
 
@@ -470,6 +479,7 @@ namespace Simulation
             tableOccupancies[tableId] = 0;
             // 손님이 완전히 자리를 뜬 뒤에 남아있던 음식(들고 있던 것 포함)을 치웁니다.
             DestroyOrderFoodObjects(order);
+            CleanupHospitalityForTable(tableId);
         }
 
         /// <summary>

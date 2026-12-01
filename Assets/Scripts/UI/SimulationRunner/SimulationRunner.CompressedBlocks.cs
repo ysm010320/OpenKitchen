@@ -228,8 +228,11 @@ namespace Simulation
                 }
 
                 yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+                // 직원이 빈자리 창에서 다른 테이블을 골랐을 수 있습니다.
+                if (doorEntry != null && doorEntry.AssignedTable != null) table = doorEntry.AssignedTable;
                 EndFrontDoorTransit(team);
-                RequestTableOrder(table);
+                // 응대 체험: 물·기본찬을 낸 뒤 주문을 시작합니다(기다리는 동안 다음 팀 입장은 계속됩니다).
+                StartCoroutine(ServeWaterThenOrder(table, team));
                 expectedTableOrderCount++;
                 spawnedGuestCount += team.Count;
                 createdTeamCount++;
@@ -308,8 +311,11 @@ namespace Simulation
             QueuedGuestTeam doorEntry)
         {
             yield return StartCoroutine(SeatArrivingTeam(team, table, doorEntry));
+            // 직원이 빈자리 창에서 다른 테이블을 골랐을 수 있습니다.
+            if (doorEntry != null && doorEntry.AssignedTable != null) table = doorEntry.AssignedTable;
             EndFrontDoorTransit(team);
-            RequestTableOrder(table);
+            // 응대 체험: 물·기본찬을 낸 뒤 주문을 시작합니다.
+            StartCoroutine(ServeWaterThenOrder(table, team));
             Debug.Log($"[GuestArrival] {team.Count}명 팀이 Table_{table.tableId}에 착석했습니다.");
         }
 
@@ -457,22 +463,8 @@ namespace Simulation
                     }
                 }
 
-                // 키오스크 주문은 직원과 손님의 대화 없이 바로 접수됩니다.
-                if (!kioskOrder)
-                {
-                    if (orderingGuests.Count > 0)
-                    {
-                        CreateGuestSubtitleUI(orderingGuests[0].transform);
-                    }
-
-                    ShowSubtitle(
-                        "직원: 주문하시겠어요?\n" +
-                        "<size=30>(클릭 또는 컨트롤러 버튼을 누르세요.)</size>"
-                    );
-
-                    yield return StartCoroutine(WaitDialogueAdvance(true));
-                    HideSubtitle();
-                }
+                // 주문 버튼을 누르면(직접 받기) 키오스크 자동 주문처럼 대화를 넘기지 않고 바로 접수합니다(2026-11-23).
+                // 예전에는 "직원: 주문하시겠어요?" → "손님: ○○ 주세요" → "직원: 네…" 를 하나씩 눌러 넘겨야 했습니다.
 
                 string[] menus =
                     cmd.menuOptions != null && cmd.menuOptions.Length > 0
@@ -524,6 +516,7 @@ namespace Simulation
                     units.Add(new FoodOrderUnit
                     {
                         menuName = selectedMenu,
+                        sourceMenuName = menus[selectedMenuIndex],
                         cookDuration = Mathf.Max(1f, selectedCookTime),
                         reportCookSeconds = Mathf.Max(1f, selectedCookTime),
                         reportCookInMinutes = reportCookInMinutes,
@@ -555,20 +548,28 @@ namespace Simulation
                 }
                 StartCookingOrder(newOrder);
 
-                if (!kioskOrder)
+                if (!kioskOrder && orderingGuests.Count > 0 && orderingGuests[0] != null)
                 {
-                    string orderSummary = newOrder.BuildSummary();
-                    ShowGuestSubtitle($"손님: {orderSummary} 주세요.");
-                    yield return StartCoroutine(WaitDialogueAdvance(true));
-                    HideGuestSubtitle();
-
-                    ShowSubtitle(
-                        $"직원: 네, {orderSummary} 준비해 드리겠습니다."
-                    );
-                    yield return StartCoroutine(WaitDialogueAdvance(true));
-                    HideSubtitle();
+                    // 주문 내용은 손님 말풍선으로 잠깐만 보여 주고(기다리지 않음) 다음 테이블 주문을 바로 받습니다.
+                    StartCoroutine(ShowOrderLineBriefly(orderingGuests[0].transform, newOrder.BuildSummary()));
                 }
                 handledTableCount++;
+            }
+        }
+
+        /// <summary>주문 버튼으로 받은 주문 내용을 손님 말풍선으로 2.5초 보여 줍니다(진행은 막지 않음).</summary>
+        private IEnumerator ShowOrderLineBriefly(Transform guest, string orderSummary)
+        {
+            CreateGuestSubtitleUI(guest);
+            ShowGuestSubtitle($"손님: {orderSummary} 주세요!");
+            GameObject shownBubble = guestCanvasObj;
+            yield return new WaitForSeconds(2.5f);
+
+            // 그 사이 다른 대사가 말풍선을 가져갔으면 건드리지 않습니다.
+            if (guestCanvasObj == shownBubble && guestSubtitleText != null &&
+                guestSubtitleText.text.StartsWith(orderSummary))
+            {
+                HideGuestSubtitle();
             }
         }
 
