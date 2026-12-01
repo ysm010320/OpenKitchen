@@ -23,8 +23,11 @@ using UnityEngine.UI;
 /// </summary>
 public sealed class WizardVrLayout : MonoBehaviour
 {
-    /// <summary>캔버스 1px 의 공간 크기(m). 오른쪽 창(1876px)이 약 1.5m 가 됩니다.</summary>
-    private const float MetersPerPixel = 0.0008f;
+    /// <summary>
+    /// 캔버스 1px 의 공간 크기(m). 오른쪽 카드(1376px)가 약 1.4m 가 됩니다.
+    /// 2026-11-30 퀘스트에서 드롭다운을 손가락으로 누르기 어려워 0.0008 → 0.001 로 25% 키움.
+    /// </summary>
+    private const float MetersPerPixel = 0.001f;
     /// <summary>오른쪽 창까지의 거리(m).</summary>
     private const float Distance = 1.3f;
     /// <summary>창 가운데를 눈높이보다 이만큼 아래에 둡니다(m).</summary>
@@ -36,13 +39,27 @@ public sealed class WizardVrLayout : MonoBehaviour
     /// <summary>재료 창을 오른쪽 창보다 이만큼 앞(눈 쪽)에 둡니다(m).</summary>
     private const float IngredientForward = 0.04f;
 
-    // 이동 막대: HUD 창(HudWindow, 1px=1mm)의 80×8px·창 아래 14px 를 같은 실제 크기로 맞춥니다.
-    private const float BarWidth = 80f * 0.001f / MetersPerPixel;
-    private const float BarHeight = 8f * 0.001f / MetersPerPixel;
-    private const float BarGap = 14f * 0.001f / MetersPerPixel;
-    // 막대 둘레의 잡기 판정: HUD 창과 같은 160×40mm.
-    private const float BarHitWidth = 160f * 0.001f / MetersPerPixel;
-    private const float BarHitHeight = 40f * 0.001f / MetersPerPixel;
+    // 이동 막대(처음 뜬 크기 기준 실제 mm). HUD 창의 80×8mm 는 위저드처럼 큰 창 아래에서 너무 작아 키움(2026-12-01).
+    private const float BarWidthMm = 200f;
+    private const float BarHeightMm = 12f;
+    private const float BarGapMm = 16f;
+    // 막대 둘레의 잡기 판정
+    private const float BarHitWidthMm = 320f;
+    private const float BarHitHeightMm = 60f;
+    // 모서리 크기 손잡이(2026-12-01): 카드 네 모서리 바깥의 짧은 곡선. 평소에는 숨고 포인터가 둘레 판정에 들어오면 보입니다.
+    private const int CardCornerRadiusPx = 24;   // 카드(WizardSettingsRoot) 모서리 둥글기(BlockEditorWizardPanel 과 같음)
+    private const float CornerThicknessMm = 10f;
+    private const float CornerGapMm = 14f;
+    private const float CornerHitMm = 120f;      // 모서리 둘레 잡기·보이기 판정(정사각형)
+    private const float CornerHitInsetMm = 16f;  // 판정이 카드 안쪽으로 들어오는 만큼(카드 내용 클릭을 막지 않게 작게)
+
+    // 실제 mm → 캔버스 px. 처음 뜬 크기(배율) 기준으로 정합니다.
+    private float pxPerMm = 1f;
+    private float BarWidth => BarWidthMm * pxPerMm;
+    private float BarHeight => BarHeightMm * pxPerMm;
+    private float BarGap => BarGapMm * pxPerMm;
+    private readonly RectTransform[] cornerHits = new RectTransform[4];
+    private readonly RectTransform[] cornerArcs = new RectTransform[4];
 
     private static readonly Vector2 CanvasSize = new Vector2(1920f, 1080f);
     private static readonly Vector3[] Corners = new Vector3[4];
@@ -141,9 +158,27 @@ public sealed class WizardVrLayout : MonoBehaviour
         leftCanvas.transform.SetParent(group, false);
         ingredientCanvas.transform.SetParent(group, false);
 
+        // 처음 자리·크기(2026-12-01): 메인메뉴에서 넘어왔으면 메인메뉴 창이 있던 자리·각도·크기 그대로 띄워 전환이 자연스럽게 이어지게 합니다.
+        // (메인메뉴 창처럼 눈을 향해 비스듬히 = FaceHead. 캔버스 1px 이 메인메뉴 창과 같은 실제 크기가 되도록 배율을 맞춤)
+        // 위저드를 바로 연 경우(에디터 등)는 원래대로 정면 1.3m.
+        Vector3 startOffset = new Vector3(0f, -Drop, Distance);
+        float startScale = 1f;
+        bool fromMenu = MainMenuVrLayout.LastWindowOffset.HasValue;
+        if (fromMenu)
+        {
+            startOffset = MainMenuVrLayout.LastWindowOffset.Value;
+            float distance = Mathf.Max(0.1f, startOffset.magnitude);
+            // HudWindowPlacement 는 거리에 따라 키우므로(0.7~2.5m), 그 배율을 나눠 처음 크기가 메인메뉴 창과 같게 합니다.
+            float distanceFactor = Mathf.Clamp(distance, HudWindowPlacement.ScaleNear, HudWindowPlacement.ScaleFar) / distance;
+            startScale = MainMenuVrLayout.WindowMetersPerPixel / MetersPerPixel / distanceFactor;
+        }
+        float startMetersPerPixel = MetersPerPixel * (fromMenu ? MainMenuVrLayout.WindowMetersPerPixel / MetersPerPixel : 1f);
+        pxPerMm = 0.001f / startMetersPerPixel;
+
         // 이동 막대(하나, 오른쪽 카드 아래). Right_Panel 안에 두면 위저드가 지워 버리므로(EnforceWizardOnly) 캔버스 바로 아래에 둡니다.
         rightBar = AddMoveBar(rightCanvas.transform);
         rightBarHit = AddMoveBarHit(rightCanvas.transform);
+        AddCornerHandles();
 
         MoveToVr();
 
@@ -152,9 +187,83 @@ public sealed class WizardVrLayout : MonoBehaviour
         IsdkCanvasInput.Attach(leftCanvas, 40f, enablePoke: true);
         IsdkCanvasInput.Attach(ingredientCanvas, 40f, enablePoke: true);
 
-        placement = HudWindowPlacement.AttachGroup(group.gameObject, new Vector3(0f, -Drop, Distance),
-            rightBarHit.gameObject, rightBar.GetComponent<Image>());
+        placement = HudWindowPlacement.AttachGroup(group.gameObject, startOffset,
+            rightBarHit.gameObject, rightBar.GetComponent<Image>(), startScale);
+        placement.FaceHead = fromMenu;
+        for (int i = 0; i < 4; i++)
+            placement.AddGroupResizeHandle(cornerHits[i].gameObject, cornerArcs[i].GetComponent<Image>(), true);
         vr = true;
+    }
+
+    /// <summary>카드 네 모서리 바깥에 크기 손잡이(곡선 그림 + 둘레 잡기 판정)를 만듭니다. 자리는 PlaceBars 가 매 프레임 맞춥니다.</summary>
+    private void AddCornerHandles()
+    {
+        int gap = Mathf.RoundToInt(CornerGapMm * pxPerMm);
+        int thickness = Mathf.Max(2, Mathf.RoundToInt(CornerThicknessMm * pxPerMm));
+        int radius = CardCornerRadiusPx + gap;
+        Sprite arc = HudWindow.CornerArc(radius, thickness);
+        float arcSize = radius + thickness + 2f;
+        float hitSize = CornerHitMm * pxPerMm;
+        for (int i = 0; i < 4; i++)
+        {
+            GameObject hit = new GameObject("CornerHandleHit" + i, typeof(RectTransform), typeof(Image));
+            hit.layer = rightCanvas.gameObject.layer;
+            RectTransform hitRect = (RectTransform)hit.transform;
+            hitRect.SetParent(rightCanvas.transform, false);
+            hitRect.anchorMin = hitRect.anchorMax = new Vector2(0.5f, 0.5f);
+            hitRect.sizeDelta = new Vector2(hitSize, hitSize);
+            hit.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image hitImage = hit.GetComponent<Image>();
+            hitImage.color = new Color(1f, 1f, 1f, 0f);
+            hitImage.raycastTarget = true;
+            cornerHits[i] = hitRect;
+
+            GameObject handle = new GameObject("CornerHandle" + i, typeof(RectTransform), typeof(Image));
+            handle.layer = rightCanvas.gameObject.layer;
+            RectTransform rect = (RectTransform)handle.transform;
+            rect.SetParent(rightCanvas.transform, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            // 그림의 오른쪽 아래가 곡선 중심입니다(HudWindow.AddCornerHandles 와 같음). 그 점을 기준으로 돌려 네 모서리에 맞춥니다.
+            rect.pivot = new Vector2(1f, 0f);
+            rect.sizeDelta = new Vector2(arcSize, arcSize);
+            rect.localEulerAngles = new Vector3(0f, 0f, -90f * i);
+            handle.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image image = handle.GetComponent<Image>();
+            image.sprite = arc;
+            image.raycastTarget = false;
+            image.color = HudTheme.Get(HudTheme.Role.Bar);
+            image.canvasRenderer.SetAlpha(0f);
+            cornerArcs[i] = rect;
+        }
+    }
+
+    /// <summary>
+    /// 모서리 손잡이를 카드 모서리에 맞춥니다. 순서: 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래.
+    /// 판정은 카드 모서리에서 바깥쪽으로 펼치고 안쪽으로는 조금만 들어옵니다(카드 내용 클릭을 막지 않게).
+    /// </summary>
+    private void PlaceCornerHandles(RectTransform card)
+    {
+        Transform canvas = rightCanvas.transform;
+        card.GetWorldCorners(Corners);
+        // GetWorldCorners 순서: 왼쪽 아래, 왼쪽 위, 오른쪽 위, 오른쪽 아래 → 손잡이 순서(왼위, 오위, 오아, 왼아)로
+        Vector2[] points =
+        {
+            canvas.InverseTransformPoint(Corners[1]),
+            canvas.InverseTransformPoint(Corners[2]),
+            canvas.InverseTransformPoint(Corners[3]),
+            canvas.InverseTransformPoint(Corners[0])
+        };
+        // 각 모서리에서 카드 안쪽 방향(x, y)
+        Vector2[] inward = { new Vector2(1f, -1f), new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, 1f) };
+        float inset = CornerHitInsetMm * pxPerMm;
+        for (int i = 0; i < 4; i++)
+        {
+            if (cornerHits[i] == null) continue;
+            cornerArcs[i].anchoredPosition = points[i] + inward[i] * CardCornerRadiusPx;
+            // 판정 사각형: 안쪽 모서리가 카드 모서리에서 inset 만큼 안쪽, 나머지는 바깥으로
+            cornerHits[i].pivot = new Vector2(inward[i].x > 0f ? 1f : 0f, inward[i].y > 0f ? 1f : 0f);
+            cornerHits[i].anchoredPosition = points[i] + inward[i] * inset;
+        }
     }
 
     private void RememberPcState()
@@ -200,13 +309,21 @@ public sealed class WizardVrLayout : MonoBehaviour
     /// <summary>화면 전체 캔버스를 공간 창 세 개(오른쪽·왼쪽·재료)로 나눠 묶음에 넣습니다.</summary>
     private void MoveToVr()
     {
-        // NodeCanvas 의 가로 배치(HorizontalLayoutGroup)가 왼쪽 패널 500px + 오른쪽 패널 나머지로 나눠 둡니다.
-        // 왼쪽 패널을 다른 캔버스로 옮기면 오른쪽 패널을 화면 전체로 다시 늘리므로, 옮기기 전에 지금 배치로 고정합니다.
-        if (layout != null) layout.enabled = false;
         // Right_Panel 의 바탕(페이지 색)은 공간에서 왼쪽 창을 가리므로 끕니다. 보이는 카드는 그 안의 WizardSettingsRoot 입니다.
         if (pageBackground != null) pageBackground.enabled = false;
 
+        // NodeCanvas 의 가로 배치(HorizontalLayoutGroup)가 왼쪽 패널 500px + 오른쪽 패널 나머지로 나눕니다.
+        // PC 화면에서는 이 배치가 화면 픽셀 폭으로 계산돼 있어(퀘스트 단독 실행이면 헤드셋 화면 폭 4128px → 오른쪽 3628px),
+        // 그대로 굳히면 공간 창에서 카드가 옆으로 길게 늘어났습니다(2026-11-30 퀘스트 빌드에서 확인).
+        // 그래서 먼저 공간 창 크기(1920×1080)로 바꾸고 가로 배치를 한 번 다시 계산한 뒤(왼쪽 500 + 오른쪽 1420) 고정합니다.
+        // 고정하는 이유: 왼쪽 패널을 다른 캔버스로 옮기면 오른쪽 패널을 창 전체로 다시 늘리기 때문입니다.
         ToWorldSpace(rightCanvas);
+        if (layout != null)
+        {
+            layout.enabled = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)rightCanvas.transform);
+            layout.enabled = false;
+        }
         rightCanvas.transform.SetParent(group, false);
         if (leftPanel != null) leftPanel.SetParent(leftCanvas.transform, false);
         foreach (Transform child in ingredientChildren)
@@ -270,14 +387,31 @@ public sealed class WizardVrLayout : MonoBehaviour
 
     private void SetPassthrough(bool on)
     {
-        if (on) backdrop.Enable(Camera.main);
-        else backdrop.Disable();
+        if (!on)
+        {
+            backdrop.Disable();
+            return;
+        }
+
+        // 헤드셋 눈 카메라(Meta 리그 CenterEyeAnchor)에 겁니다. Camera.main 은 MainCamera 태그가 붙은 왼쪽 눈 카메라를
+        // 돌려줄 수 있어 쓰지 않습니다(메인메뉴 MainMenuVrLayout 과 같음).
+        OVRCameraRig rig = FindFirstObjectByType<OVRCameraRig>();
+        Camera eye = rig != null && rig.centerEyeAnchor != null ? rig.centerEyeAnchor.GetComponent<Camera>() : null;
+        if (eye == null) eye = Camera.main;
+        backdrop.Enable(eye);
+        // 헤드셋 기록(logcat)에서 위저드 패스스루를 확인하기 위한 한 줄(2026-11-30).
+        Debug.Log($"[WizardVrLayout] 패스스루 켬: 카메라={(eye != null ? eye.name : "없음")}, 켜짐={(eye != null && eye.enabled)}, 배경={(eye != null ? eye.clearFlags.ToString() : "-")}");
     }
     /// <summary>오른쪽 캔버스에 붙인 VR 전용(이동 막대·잡기 판정·레이 입력면)을 켜고 끕니다.</summary>
     private void SetVrOnlyActive(bool active)
     {
         if (rightBar != null) rightBar.gameObject.SetActive(active);
         if (rightBarHit != null) rightBarHit.gameObject.SetActive(active);
+        for (int i = 0; i < 4; i++)
+        {
+            if (cornerHits[i] != null) cornerHits[i].gameObject.SetActive(active);
+            if (cornerArcs[i] != null) cornerArcs[i].gameObject.SetActive(active);
+        }
         Transform input = rightCanvas.transform.Find("ISDK Input");
         if (input != null) input.gameObject.SetActive(active);
     }
@@ -302,6 +436,7 @@ public sealed class WizardVrLayout : MonoBehaviour
 
         // 막대는 카드(위저드가 단계마다 다시 만들 수 있음) 바로 아래로 맞춥니다.
         PlaceBars();
+        FitPointerSurface();
 
         // 처음 자리가 정해지기 전에는 카드 크기가 아직 잡히는 중일 수 있어 묶음 안 배치를 매 프레임 다시 맞춥니다.
         if (placement == null || !placement.Placed || arrangeFrames > 0)
@@ -349,8 +484,40 @@ public sealed class WizardVrLayout : MonoBehaviour
     {
         RectTransform card = Card();
         if (card == null || rightBar == null) return;
-        PlaceBarUnder(rightBar, card);
+        PlaceBarUnder(rightBar, card, BarGap);
         rightBarHit.anchoredPosition = rightBar.anchoredPosition + new Vector2(0f, -BarHeight * 0.5f);
+        PlaceCornerHandles(card);
+    }
+
+    // 레이·찌르기가 닿는 면(오른쪽 창): 캔버스 사각형(카드·드롭다운 목록이 펼쳐지는 곳) + 카드 아래 이동 막대 잡기 판정 + 여백.
+    // 캔버스 사각형으로만 두면 이동 막대 쪽 아래 끝이 면 밖으로 나가 그 근처에서 포인터가 사라졌습니다(2026-11-30).
+    private const float PointerMargin = 40f;
+    private Rect fittedPointerRect;
+
+    private void FitPointerSurface()
+    {
+        if (rightBarHit == null) return;
+        Transform canvas = rightCanvas.transform;
+        Rect canvasRect = ((RectTransform)canvas).rect;
+        Vector3 min = canvasRect.min;
+        Vector3 max = canvasRect.max;
+        // 이동 막대·모서리 손잡이 판정까지 모두 덮게 넓힙니다.
+        Include(rightBarHit, canvas, ref min, ref max);
+        foreach (RectTransform hit in cornerHits) Include(hit, canvas, ref min, ref max);
+        Rect area = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        if (area == fittedPointerRect) return;
+        fittedPointerRect = area;
+        IsdkCanvasInput.SetBounds(rightCanvas, area, PointerMargin);
+    }
+
+    private static void Include(RectTransform rect, Transform canvas, ref Vector3 min, ref Vector3 max)
+    {
+        if (rect == null) return;
+        rect.GetWorldCorners(Corners);
+        Vector3 a = canvas.InverseTransformPoint(Corners[0]);
+        Vector3 b = canvas.InverseTransformPoint(Corners[2]);
+        min = Vector3.Min(min, Vector3.Min(a, b));
+        max = Vector3.Max(max, Vector3.Max(a, b));
     }
 
     private static Canvas NewWindowCanvas(string objectName, int layer, int sortingOrder)
@@ -376,7 +543,7 @@ public sealed class WizardVrLayout : MonoBehaviour
         rect.localScale = Vector3.one * MetersPerPixel;
     }
 
-    private static RectTransform AddMoveBar(Transform canvas)
+    private RectTransform AddMoveBar(Transform canvas)
     {
         GameObject bar = new GameObject("MoveBar", typeof(RectTransform), typeof(Image));
         bar.layer = canvas.gameObject.layer;
@@ -385,15 +552,17 @@ public sealed class WizardVrLayout : MonoBehaviour
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 1f);
         rect.sizeDelta = new Vector2(BarWidth, BarHeight);
+        // 캔버스의 가로 배치(왼쪽·오른쪽 패널)를 VR 크기로 다시 계산할 때 막대까지 배치되지 않게 뺍니다.
+        bar.AddComponent<LayoutElement>().ignoreLayout = true;
         Image image = bar.GetComponent<Image>();
-        WizardSkin.MakeRounded(image, 4);
+        WizardSkin.MakeRounded(image, Mathf.Max(2, Mathf.RoundToInt(BarHeight * 0.5f)));
         image.color = HudTheme.Get(HudTheme.Role.Bar);
         image.raycastTarget = false;
         return rect;
     }
 
     /// <summary>막대는 얇아 레이로 맞추기 어려워, 둘레에 넓은 투명 잡기 판정을 둡니다(HUD 창과 같은 크기).</summary>
-    private static RectTransform AddMoveBarHit(Transform canvas)
+    private RectTransform AddMoveBarHit(Transform canvas)
     {
         GameObject hit = new GameObject("MoveBarHit", typeof(RectTransform), typeof(Image));
         hit.layer = canvas.gameObject.layer;
@@ -401,7 +570,8 @@ public sealed class WizardVrLayout : MonoBehaviour
         rect.SetParent(canvas, false);
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = new Vector2(BarHitWidth, BarHitHeight);
+        rect.sizeDelta = new Vector2(BarHitWidthMm * pxPerMm, BarHitHeightMm * pxPerMm);
+        hit.AddComponent<LayoutElement>().ignoreLayout = true;
         Image image = hit.GetComponent<Image>();
         image.color = new Color(1f, 1f, 1f, 0f);
         image.raycastTarget = true;
@@ -409,13 +579,13 @@ public sealed class WizardVrLayout : MonoBehaviour
     }
 
     /// <summary>막대를 패널 아래 가운데(HUD 창과 같은 간격)에 둡니다.</summary>
-    private static void PlaceBarUnder(RectTransform bar, RectTransform panel)
+    private static void PlaceBarUnder(RectTransform bar, RectTransform panel, float gap)
     {
         Transform canvas = bar.parent;
         panel.GetWorldCorners(Corners);
         Vector3 bottomLeft = canvas.InverseTransformPoint(Corners[0]);
         Vector3 bottomRight = canvas.InverseTransformPoint(Corners[3]);
-        bar.anchoredPosition = new Vector2((bottomLeft.x + bottomRight.x) * 0.5f, bottomLeft.y - BarGap);
+        bar.anchoredPosition = new Vector2((bottomLeft.x + bottomRight.x) * 0.5f, bottomLeft.y - gap);
     }
 
     /// <summary>패널 가운데를 캔버스 로컬 좌표(px)로 구합니다.</summary>

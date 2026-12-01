@@ -277,7 +277,20 @@ public sealed class MainMenuVrLayout : MonoBehaviour
         ShrinkToLectern();
 
         FollowIfTooFar(head, darkness);
+
+        // 위저드로 넘어갈 때 위저드 창이 처음 이 자리·각도에서 뜨도록 지금 자리를 기억합니다(2026-12-01).
+        if (placement != null && placement.Placed && darkness <= 0f && shrinkStart < 0f && !placement.IsGliding)
+            LastWindowOffset = placement.Offset;
     }
+
+    /// <summary>
+    /// 메인메뉴 창이 마지막으로 놓여 있던 자리(머리 기준: x 오른쪽, y 위, z 앞, m). 아직 없으면 null.
+    /// 위저드(WizardVrLayout)가 처음 이 자리·각도·크기로 떠서 화면 전환이 자연스럽게 이어지게 씁니다(2026-12-01).
+    /// </summary>
+    public static Vector3? LastWindowOffset { get; private set; }
+
+    /// <summary>메인메뉴 창 캔버스 1px 의 공간 크기(m). 위저드 창을 같은 크기로 띄울 때 씁니다.</summary>
+    public const float WindowMetersPerPixel = MetersPerPixel;
 
     /// <summary>독서대 자리로 내려가는 동안(SettleSeconds) 창을 인트로 크기에서 원래 크기로 줄이고, 다 줄면 이동바를 보입니다.</summary>
     private void ShrinkToLectern()

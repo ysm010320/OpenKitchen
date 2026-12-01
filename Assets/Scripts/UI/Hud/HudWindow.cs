@@ -21,6 +21,9 @@ namespace Simulation
         public const float MetersPerPixel = 0.001f;
 
         private const int CornerRadius = 24;
+        // 모서리 크기 손잡이 둘레 판정(px = mm): 크기, 창 안쪽으로 들어오는 만큼
+        private const float CornerHitPixels = 120f;
+        private const float CornerHitInsetPixels = 16f;
 
         private static TMP_FontAsset hudFont;
 
@@ -170,6 +173,20 @@ namespace Simulation
                 image.raycastTarget = true;
                 Track(image, HudTheme.Role.Bar);
                 handles[i] = image;
+
+                // 둘레 판정(2026-12-01): 손잡이는 평소에 숨어 있어, 곡선보다 넓은 보이지 않는 판정에 포인터가 들어오면 보이고 잡힙니다.
+                // 곡선 바깥쪽으로 펼치고 창 안쪽으로는 조금만 들어옵니다(창 내용 클릭을 막지 않게). 손잡이의 자식이라 함께 돌고 함께 켜지고 꺼집니다.
+                GameObject hit = new GameObject("Hit", typeof(RectTransform), typeof(Image));
+                hit.layer = uiLayer;
+                RectTransform hitRect = (RectTransform)hit.transform;
+                hitRect.SetParent(rect, false);
+                hitRect.anchorMin = hitRect.anchorMax = new Vector2(1f, 0f);
+                hitRect.pivot = new Vector2(1f, 0f);
+                hitRect.sizeDelta = new Vector2(CornerHitPixels, CornerHitPixels);
+                hitRect.anchoredPosition = new Vector2(-CornerRadius + CornerHitInsetPixels, CornerRadius - CornerHitInsetPixels);
+                Image hitImage = hit.GetComponent<Image>();
+                hitImage.color = new Color(1f, 1f, 1f, 0f);
+                hitImage.raycastTarget = true;
             }
 
             return handles;
@@ -178,7 +195,7 @@ namespace Simulation
         private static readonly Dictionary<long, Sprite> ArcCache = new Dictionary<long, Sprite>();
 
         /// <summary>왼쪽 위 사분면에 그린 짧은 곡선(15~75도). 곡선 중심은 그림의 오른쪽 아래 모서리입니다.</summary>
-        private static Sprite CornerArc(int radius, int thickness)
+        internal static Sprite CornerArc(int radius, int thickness)
         {
             long key = ((long)radius << 16) | (uint)thickness;
             if (ArcCache.TryGetValue(key, out Sprite cached) && cached != null) return cached;

@@ -73,6 +73,18 @@ namespace Simulation
             Refresh();
         }
 
+        /// <summary>
+        /// 평소에는 숨기고 포인터가 손잡이 둘레(잡기 판정)에 들어오거나 잡고 있을 때만 보입니다(2026-12-01, 위저드 창 모서리 크기 손잡이).
+        /// 모든 창의 모서리 크기 손잡이가 이렇게 동작합니다(HUD 창·위저드 창 통일).
+        /// </summary>
+        public void SetHideWhenIdle(bool hide)
+        {
+            hideWhenIdle = hide;
+            Refresh();
+        }
+
+        private bool hideWhenIdle;
+
         private void Refresh()
         {
             if (visual == null) return;
@@ -80,6 +92,8 @@ namespace Simulation
             // HUD 창이 아닌 곳(위저드 창 이동 막대)은 색만 바로 바꿉니다.
             if (window != null) window.SetRole(visual, role);
             else visual.color = HudTheme.Get(role);
+            // 숨김은 색이 아니라 그리기 투명도로 합니다(테마가 바뀌어 색을 다시 칠해도 숨김이 유지되게).
+            visual.canvasRenderer.SetAlpha(hideWhenIdle && !hover && !grabbing ? 0f : 1f);
         }
     }
 }

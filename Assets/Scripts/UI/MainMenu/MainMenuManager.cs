@@ -64,7 +64,13 @@ public class MainMenuManager : MonoBehaviour
         RefreshSavedRestaurantName();
         if (buttonQuit != null) buttonQuit.onClick.AddListener(HandleQuit);
         if (buttonHelp != null) buttonHelp.onClick.AddListener(HandleHelp);
-        if (buttonContinue != null) buttonContinue.onClick.AddListener(HandleContinue);
+        if (buttonContinue != null)
+        {
+            buttonContinue.onClick.AddListener(HandleContinue);
+            // 한 번도 시뮬레이션을 시작한 적이 없으면(저장된 시뮬레이션 설정 없음) 이어서 진행할 게 없으므로 누를 수 없게 합니다.
+            // 예전에는 눌리면 손님 없는 빈 식당만 열렸습니다(2026-11-30 퀘스트 첫 실행에서 확인).
+            buttonContinue.interactable = !string.IsNullOrEmpty(PlayerPrefs.GetString("SimulationData", string.Empty));
+        }
         if (buttonLoad != null)
         {
             buttonLoad.onClick.RemoveListener(HandleLoad);

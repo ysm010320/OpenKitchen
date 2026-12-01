@@ -94,11 +94,20 @@ public static class IsdkCanvasInput
     /// </summary>
     public static void UpdateBounds(Canvas canvas, float marginPixels)
     {
+        if (canvas == null) return;
+        SetBounds(canvas, ((RectTransform)canvas.transform).rect, marginPixels);
+    }
+
+    /// <summary>
+    /// 레이·찌르기가 닿는 면을 캔버스 안의 주어진 사각형(캔버스 로컬 px) + 여백으로 맞춥니다(2026-11-30).
+    /// 보이는 내용이 캔버스 사각형과 다를 때(위저드: 카드 + 카드 아래 이동 막대) 씁니다.
+    /// </summary>
+    public static void SetBounds(Canvas canvas, Rect rect, float marginPixels)
+    {
         if (canvas == null || !IsAttached(canvas)) return;
         Transform surface = canvas.transform.Find("ISDK Input/Surface");
         BoundsClipper clipper = surface != null ? surface.GetComponent<BoundsClipper>() : null;
         if (clipper == null) return;
-        Rect rect = ((RectTransform)canvas.transform).rect;
         clipper.Position = rect.center;
         clipper.Size = new Vector3(rect.width + marginPixels * 2f, rect.height + marginPixels * 2f, 10f);
     }

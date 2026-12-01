@@ -357,10 +357,29 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
 
         // 위저드: 헤드셋이 켜져 있으면 화면 전체 캔버스를 공간 창 두 개로 나눠 띄웁니다(Meta 리그라 위 XROrigin 경로를 타지 않음).
         // 메인메뉴(2026-11-29)도 같은 방식입니다(MainMenuVrLayout).
-        if (IsPanelScene() && XRSettings.isDeviceActive)
+        if (IsPanelScene())
         {
-            IsdkCanvasInput.ApplyModuleState(EventSystem.current);
-            ApplyPanelVr();
+            DisableTeleport();
+            if (XRSettings.isDeviceActive)
+            {
+                IsdkCanvasInput.ApplyModuleState(EventSystem.current);
+                ApplyPanelVr();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 메인메뉴·위저드에서는 텔레포트를 쓰지 않습니다(2026-11-30). Meta 리그의 텔레포트(맨손 제스처·컨트롤러)만 끄고
+    /// 나머지 손·레이 입력은 그대로 둡니다. 시뮬레이션 씬은 IsdkLocomotionBridge 가 설정대로 켭니다.
+    /// </summary>
+    private static void DisableTeleport()
+    {
+        OVRCameraRig rig = FindFirstObjectByType<OVRCameraRig>(FindObjectsInactive.Include);
+        if (rig == null) return;
+        foreach (Transform t in rig.GetComponentsInChildren<Transform>(true))
+        {
+            if ((t.name == "TeleportMicrogestureInteractor" || t.name == "TeleportControllerInteractor") && t.gameObject.activeSelf)
+                t.gameObject.SetActive(false);
         }
     }
 
@@ -382,8 +401,12 @@ public sealed class HybridVRUIBootstrap : MonoBehaviour
         foreach (Camera sceneCamera in FindObjectsByType<Camera>(
                      FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
+            // Meta 리그는 왼쪽 눈 카메라(LeftEyeAnchor)에도 MainCamera 태그가 붙어 있습니다. 한쪽 눈 전용 카메라를 고르면
+            // 가운데 눈 카메라(CenterEyeAnchor)가 꺼져 위저드 패스스루 배경 등이 엉뚱한 카메라에 걸렸습니다(2026-11-30 퀘스트 빌드).
+            // 찾는 순서는 빌드마다 다를 수 있어 양쪽 눈을 다 그리는 카메라만 고릅니다.
             if (sceneCamera.gameObject.activeInHierarchy &&
-                sceneCamera.CompareTag("MainCamera"))
+                sceneCamera.CompareTag("MainCamera") &&
+                sceneCamera.stereoTargetEye == StereoTargetEyeMask.Both)
             {
                 return sceneCamera;
             }

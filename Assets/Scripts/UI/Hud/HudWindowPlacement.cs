@@ -126,8 +126,12 @@ namespace Simulation
             placement.baseScale = scale;
 
             HudWindowHandle.Add(window.AddMoveBarHitArea(), placement, window, window.MoveBar, false);
+            // 모서리 크기 손잡이는 평소에는 숨고 포인터가 둘레에 오면 보입니다(2026-12-01, 모든 창 통일).
             foreach (UnityEngine.UI.Image corner in window.AddCornerHandles())
-                HudWindowHandle.Add(corner.gameObject, placement, window, corner, true);
+            {
+                HudWindowHandle handle = HudWindowHandle.Add(corner.gameObject, placement, window, corner, true);
+                if (handle != null) handle.SetHideWhenIdle(true);
+            }
 
             placement.Subscribe();
             return placement;
@@ -146,18 +150,28 @@ namespace Simulation
         /// 위저드에는 배치 방식 설정이 없어 늘 직접 놓기(월드 고정)입니다.
         /// </summary>
         public static HudWindowPlacement AttachGroup(GameObject root, Vector3 defaultOffset,
-            GameObject moveBarHit, UnityEngine.UI.Graphic moveBarVisual)
+            GameObject moveBarHit, UnityEngine.UI.Graphic moveBarVisual, float scale = 1f)
         {
             HudWindowPlacement placement = root.AddComponent<HudWindowPlacement>();
             placement.defaultOffset = defaultOffset;
             placement.defaultDistance = Mathf.Max(0.1f, defaultOffset.magnitude);
-            placement.baseScale = 1f;
+            placement.baseScale = scale;
             placement.worldOnly = true;
 
             HudWindowHandle.Add(moveBarHit, placement, null, moveBarVisual, false);
 
             placement.Subscribe();
             return placement;
+        }
+
+        /// <summary>
+        /// 묶음 창(AttachGroup)에 모서리 크기 손잡이를 붙입니다(2026-12-01, 위저드 창). hitArea 를 잡고 끌면 창 크기가 바뀝니다.
+        /// hideWhenIdle 이면 평소에는 안 보이고 포인터가 둘레에 오면 보입니다.
+        /// </summary>
+        public void AddGroupResizeHandle(GameObject hitArea, UnityEngine.UI.Graphic visual, bool hideWhenIdle)
+        {
+            HudWindowHandle handle = HudWindowHandle.Add(hitArea, this, null, visual, true);
+            if (handle != null) handle.SetHideWhenIdle(hideWhenIdle);
         }
 
         /// <summary>처음 자리를 확정했는지(헤드셋 추적·착용 확인 뒤).</summary>
