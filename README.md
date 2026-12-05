@@ -3,6 +3,34 @@
 외식업 창업 시뮬레이션 VR. 가게 조건을 정하고, VR 안에서 가게를 직접 운영해 본 뒤 결과 보고서를 받습니다.
 Unity 6 · Meta Quest · 캡스톤 디자인 팀 프로젝트.
 
+## 시연
+
+<table>
+<tr>
+<td width="50%"><a href="docs/media/final-demo.mp4"><img src="docs/media/final-demo.gif"></a><br><sub>최종 시연 (누르면 영상)</sub></td>
+<td width="50%"><a href="docs/media/prototype.mp4"><img src="docs/media/prototype.gif"></a><br><sub>프로토타입 (누르면 영상)</sub></td>
+</tr>
+<tr>
+<td><a href="docs/media/settings-scene.mp4"><img src="docs/media/settings-scene.gif"></a><br><sub>설정 화면 시연 (누르면 영상)</sub></td>
+<td><img src="docs/media/cost-rate.jpg"><br><sub>원가율 · 메뉴 가격 추천</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/main-menu.jpg"><br><sub>메인 메뉴</sub></td>
+<td><img src="docs/media/settings.jpg"><br><sub>시뮬레이션 설정 · 업종 세부 내용 (성별·연령대, 방문 시간, 비용)</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/loading.jpg"><br><sub>로딩 화면</sub></td>
+<td><img src="docs/media/vr-hud.jpg"><br><sub>VR 운영 현황 · 설정 창</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/passthrough.jpg"><br><sub>패스스루 (실제 조리 공간)</sub></td>
+<td><img src="docs/media/result-report.jpg"><br><sub>결과 보고서</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/media/flow.jpg"><br><sub>시스템 흐름</sub></td>
+</tr>
+</table>
+
 ## 화면 흐름
 
 메인메뉴 → 위저드(가게 설정) → VR 시뮬레이션 → 결과 보고서
