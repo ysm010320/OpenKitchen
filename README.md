@@ -7,11 +7,11 @@ Unity 6 · Meta Quest · 캡스톤 디자인 팀 프로젝트.
 
 <table>
 <tr>
-<td width="50%"><a href="docs/media/final-demo.mp4"><img src="docs/media/final-demo.gif"></a><br><sub>최종 시연 (누르면 영상)</sub></td>
-<td width="50%"><a href="docs/media/prototype.mp4"><img src="docs/media/prototype.gif"></a><br><sub>프로토타입 (누르면 영상)</sub></td>
+<td width="50%"><img src="docs/media/final-demo.gif"><br><sub>최종 시연 (아래 영상)</sub></td>
+<td width="50%"><img src="docs/media/prototype.gif"><br><sub>프로토타입 (아래 영상)</sub></td>
 </tr>
 <tr>
-<td><a href="docs/media/settings-scene.mp4"><img src="docs/media/settings-scene.gif"></a><br><sub>설정 화면 시연 (누르면 영상)</sub></td>
+<td><img src="docs/media/settings-scene.gif"><br><sub>설정 화면 시연 (아래 영상)</sub></td>
 <td><img src="docs/media/cost-rate.jpg"><br><sub>원가율 · 메뉴 가격 추천</sub></td>
 </tr>
 <tr>
@@ -30,6 +30,20 @@ Unity 6 · Meta Quest · 캡스톤 디자인 팀 프로젝트.
 <td colspan="2"><img src="docs/media/flow.jpg"><br><sub>시스템 흐름</sub></td>
 </tr>
 </table>
+
+### 영상
+
+**최종 시연**
+
+https://github.com/user-attachments/assets/275f6c29-3c49-4638-b4f1-2f1938e629b9
+
+**설정 화면 시연**
+
+https://github.com/user-attachments/assets/01cf54d7-aea9-4535-9738-e19ccbe30afa
+
+**프로토타입**
+
+https://github.com/user-attachments/assets/a0788bfd-a9b6-4131-aa74-70e49fc3ce00
 
 ## 화면 흐름
 
